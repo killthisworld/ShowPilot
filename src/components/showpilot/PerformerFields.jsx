@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import VenuePhoto from "@/components/showpilot/VenuePhoto";
 import StageEditor from "@/components/showpilot/StageEditor";
 import { useMyStageColors } from "@/components/showpilot/StagePlotView";
+import { BacklineUseLine } from "@/components/showpilot/BacklinePicker";
 
 // The Performer (artist) fields, shared by a show's act (ShowDetail) and a
 // saved artist template (My Templates) so both ask for exactly the same
@@ -192,6 +193,8 @@ export default function PerformerFields({
   ) : null;
   const plotPart = withStage ? (
     <>
+      {/* The house backline the act said they'll use (job 470). */}
+      {withPlotFiles && <BacklineUseLine use={b.backline_use} />}
       {withPlotFiles && <div className="border-t border-[#222] pt-3">
         <Label className="text-white/30 text-[10px] uppercase tracking-widest font-medium block mb-2">Stage Plot</Label>
         {(b.stage_plot_files || []).length > 0 && (

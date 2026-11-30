@@ -56,6 +56,7 @@ export default function TourManagerIntake({ link } = {}) {
     requested_order: "",
     multitrack_interest: null,
     lighting_cues: null, // an LD's link (job 377)
+    backline_use: [], // the house backline they'll use (job 470)
   });
   const [engineerCard, setEngineerCard] = useState(null);
   const [shareMyCard, setShareMyCard] = useState(false);
@@ -440,6 +441,7 @@ export default function TourManagerIntake({ link } = {}) {
     getInstruments, addMember, updateMember, removeMember, addInstrument, updateInstrument, removeInstrument, setVocals,
     handleStagePlotUpload, removeStagePlotFile,
     stageColors: ec?.stage_plot_colors || null, // the engineer's stage plot colors (job 249)
+    backlineOffer: isLD ? null : tmRequest?.backline_offer || null, // the venue's backline (job 470)
     notesTarget, setNotesTarget, getActiveNotes, setActiveNotes,
     applyTemplate: !isEngineer ? applyTemplate : null,
     formatPhone: formatPhoneNumber,

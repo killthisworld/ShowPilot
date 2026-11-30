@@ -8,6 +8,8 @@ import { ArrowLeft, Copy, Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { TracksChip } from "@/components/showpilot/IntakeTracks";
+import { BacklineOfferEditor, BacklineOfferButton } from "@/components/showpilot/BacklinePicker";
+import { normalizeOffer, sameOffer } from "@/lib/backline";
 
 export default function ManagerLinksPage() {
   const navigate = useNavigate(); const goBack = useGoBack();
@@ -60,7 +62,16 @@ export default function ManagerLinksPage() {
     init();
   }, []);
 
-  const generateOpenerLink = async (request, includeServices = false, askTracks = false) => {
+  // A link's backline, sent or not (job 470).
+  const saveBackline = async (kind, id, offer) => {
+    const { data, error } = await supabase.rpc("set_link_backline", { p_kind: kind, p_id: id, p_offer: offer });
+    if (error) { console.error(error); window.alert("Couldn't change the backline. Try again."); throw error; }
+    const v = data && typeof data === "object" ? data : null;
+    setRequests((list) => list.map((r) => (kind === "main"
+      ? (r.id === id ? { ...r, backline_offer: v } : r)
+      : { ...r, openers: r.openers.map((o) => (o.id === id ? { ...o, backline_offer: v } : o)) })));
+  };
+  const generateOpenerLink = async (request, includeServices = false, askTracks = false, backline = undefined) => {
     if (!user) return;
     setServicesAsk(null);
     setGeneratingFor(request.id);
@@ -74,6 +85,8 @@ export default function ManagerLinksPage() {
           order_index: nextOrder,
           include_services: !isLD && !!includeServices,
           ...(!isLD && askTracks ? { ask_tracks: true } : {}),
+          // Its own backline only when it differs from the main link's (job 470).
+          ...(!isLD && normalizeOffer(backline) && !sameOffer(backline, request.backline_offer) ? { backline_offer: normalizeOffer(backline) } : {}),
         })
         .select()
         .single();
@@ -230,7 +243,10 @@ export default function ManagerLinksPage() {
               ))}
             </div>
             <p className="text-white/35 text-[11px] mt-1.5">Acts with backing tracks or a DJ set can send them to your Google Drive.</p>
-            <Button onClick={() => generateOpenerLink(servicesAsk.request, servicesAsk.include, servicesAsk.tracks)} className="w-full bg-[#8CFF3D] text-black hover:bg-[#7ae62e] font-semibold rounded-xl mt-4">
+            {/* The venue's backline (job 470): the main link's unless changed. */}
+            <label className="block text-white/50 text-xs mt-3">Backline?</label>
+            <div className="mt-1"><BacklineOfferEditor value={servicesAsk.backline === undefined ? normalizeOffer(servicesAsk.request.backline_offer) : servicesAsk.backline} onChange={(v) => setServicesAsk((a) => ({ ...a, backline: v }))} /></div>
+            <Button onClick={() => generateOpenerLink(servicesAsk.request, servicesAsk.include, servicesAsk.tracks, servicesAsk.backline)} className="w-full bg-[#8CFF3D] text-black hover:bg-[#7ae62e] font-semibold rounded-xl mt-4">
               Generate Link
             </Button>
             <button onClick={() => setServicesAsk(null)} className="w-full text-center py-2.5 mt-1 text-white/40 hover:text-white text-sm">
@@ -321,6 +337,7 @@ export default function ManagerLinksPage() {
                   </p>
                   {r.include_services && r.status === "submitted" && <div className="mt-1.5 flex flex-wrap gap-1"><MultitrackChip value={r.multitrack_interest} /><ServiceChips answers={r.service_answers} /></div>}
                   {r.ask_tracks && r.status === "submitted" && <TracksChip value={r.has_tracks} />}
+                  {!isLD && <div className="mt-1.5 flex"><BacklineOfferButton small value={r.backline_offer} onSave={(o) => saveBackline("main", r.id, o)} /></div>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full ${r.status === "submitted" ? "bg-[#8CFF3D]/15 text-[#8CFF3D]" : "bg-white/10 text-white/40"}`}>
@@ -341,6 +358,7 @@ export default function ManagerLinksPage() {
                           <span className="block text-white/70 text-xs truncate">Opener {o.order_index}{o.band_name ? ` — ${o.band_name}` : ""}</span>
                           {o.include_services && o.status === "submitted" && <div className="mt-1 flex flex-wrap gap-1"><MultitrackChip value={o.multitrack_interest} small /><ServiceChips answers={o.service_answers} small /></div>}
                           {o.ask_tracks && o.status === "submitted" && <TracksChip value={o.has_tracks} small />}
+                          {!isLD && <div className="mt-1 flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} onSave={(x) => saveBackline("opener", o.id, x)} /></div>}
                         </div>
                         <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ml-2 ${o.status === "submitted" ? "bg-[#8CFF3D]/15 text-[#8CFF3D]" : "bg-white/10 text-white/40"}`}>
                           {o.status === "submitted" ? "Submitted" : "Pending"}

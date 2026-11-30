@@ -40,6 +40,7 @@ export default function OpenerIntake({ link } = {}) {
     requested_order: "",
     multitrack_interest: null,
     lighting_cues: null, // an LD's link (job 377)
+    backline_use: [], // the house backline they'll use (job 470)
   });
   const [currentUser, setCurrentUser] = useState(null);
   const [engineerCard, setEngineerCard] = useState(null);
@@ -250,6 +251,7 @@ export default function OpenerIntake({ link } = {}) {
     getInstruments, addMember, updateMember, removeMember, addInstrument, updateInstrument, removeInstrument, setVocals,
     handleStagePlotUpload, removeStagePlotFile,
     stageColors: ec?.stage_plot_colors || null, // the engineer's stage plot colors (job 249)
+    backlineOffer: isLD ? null : context.backline_offer || null, // the venue's backline (job 470)
     notesTarget, setNotesTarget, getActiveNotes, setActiveNotes,
     applyTemplate: applyTemplate,
     uploadFile: (file) => uploadFileToBucket(file, "stage-plots"),

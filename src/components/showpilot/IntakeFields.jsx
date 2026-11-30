@@ -3,6 +3,7 @@ import { X, Paperclip, User } from "lucide-react";
 import StagePlotPdfActions from "@/components/showpilot/StagePlotBuilder";
 import StageEditor from "@/components/showpilot/StageEditor";
 import LdMembers3D from "@/components/showpilot/LdMembers3D";
+import { BacklineUse } from "@/components/showpilot/BacklinePicker";
 import CueSheetEditor from "@/components/showpilot/CueSheetEditor";
 import { cueSheetHasAny } from "@/lib/cueSheet";
 import UploadTemplateButton from "@/components/showpilot/UploadTemplate";
@@ -87,6 +88,8 @@ function MembersBody({ h }) {
         colors={stageColors}
         onRemoveMember={removeMember}
       />
+      {/* The venue's backline, when the engineer put it on the link (job 470). */}
+      {h.backlineOffer && <BacklineUse offer={h.backlineOffer} value={form.backline_use} onChange={(v) => update("backline_use", v)} />}
       <div className="pt-3 border-t border-[#222] flex flex-col gap-2">
         <StagePlotBody h={h} />
       </div>
