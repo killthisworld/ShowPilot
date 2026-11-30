@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
-import { ArrowLeft, Copy, Check, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Check, Plus, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { TracksChip } from "@/components/showpilot/IntakeTracks";
@@ -62,6 +62,29 @@ export default function ManagerLinksPage() {
     init();
   }, []);
 
+  // A link's date, fixed after it went out (job 471): the same link keeps
+  // working; the event it's for (or made) moves to the new date with it.
+  const [dateEdit, setDateEdit] = useState(null); // { id, value }
+  const [savingDate, setSavingDate] = useState(false);
+  const saveDate = async (r, value) => {
+    if (!value) return;
+    setSavingDate(true);
+    try {
+      const { error } = await supabase.from("tour_manager_requests").update({ date: value }).eq("id", r.id);
+      if (error) throw error;
+      const showIds = [...new Set([r.target_show_id, r.created_show_id].filter(Boolean))];
+      if (showIds.length) {
+        const { error: sErr } = await supabase.from("shows").update({ date: value, updated_at: new Date().toISOString() }).in("id", showIds).eq("owner_id", user.id);
+        if (sErr) throw sErr;
+      }
+      setRequests((list) => list.map((x) => (x.id === r.id ? { ...x, date: value } : x)));
+      setDateEdit(null);
+    } catch (e) {
+      console.error(e);
+      window.alert("Couldn't change the date. Try again.");
+    }
+    setSavingDate(false);
+  };
   // A link's backline, sent or not (job 470).
   const saveBackline = async (kind, id, offer) => {
     const { data, error } = await supabase.rpc("set_link_backline", { p_kind: kind, p_id: id, p_offer: offer });
@@ -330,11 +353,28 @@ export default function ManagerLinksPage() {
               <div className="flex items-center justify-between mb-2">
                 <div className="min-w-0">
                   <p className="text-white font-semibold text-sm truncate">{r.event_name || r.band_name || "Pending"}</p>
-                  <p className="text-white/40 text-xs">
-                    {r.date
-                      ? new Date(r.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                      : `Sent ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`}
-                  </p>
+                  {dateEdit?.id === r.id ? (
+                    <div className="mt-1 flex flex-col gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input type="date" value={dateEdit.value} onChange={(e) => setDateEdit((d) => ({ ...d, value: e.target.value }))} aria-label="The event's date"
+                          className="h-9 rounded-lg bg-[#0e0e0e] border border-[#2c2c2c] px-2 text-[13px] text-white [color-scheme:dark] focus:outline-none" />
+                        <button type="button" onClick={() => saveDate(r, dateEdit.value)} disabled={savingDate || !dateEdit.value || dateEdit.value === r.date}
+                          className="h-9 px-3 rounded-lg bg-[#8CFF3D] text-black text-[12.5px] font-bold disabled:opacity-40">{savingDate ? "Saving…" : "Save"}</button>
+                        <button type="button" onClick={() => setDateEdit(null)} className="h-9 px-2 text-[12.5px] text-white/45 hover:text-white">Cancel</button>
+                      </div>
+                      <p className="text-white/40 text-[11px] leading-snug">
+                        The link stays the same{r.target_show_id || r.created_show_id ? "; the event moves to this date too" : ""}.
+                      </p>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setDateEdit({ id: r.id, value: r.date || "" })} title="Change the date" aria-label={r.date ? "Change the date" : "Set the date"}
+                      className="text-white/40 text-xs flex items-center gap-1 hover:text-white group">
+                      {r.date
+                        ? new Date(r.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+                        : `Sent ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · set a date`}
+                      <Pencil className="w-3 h-3 opacity-60 group-hover:opacity-100" />
+                    </button>
+                  )}
                   {r.include_services && r.status === "submitted" && <div className="mt-1.5 flex flex-wrap gap-1"><MultitrackChip value={r.multitrack_interest} /><ServiceChips answers={r.service_answers} /></div>}
                   {r.ask_tracks && r.status === "submitted" && <TracksChip value={r.has_tracks} />}
                   {!isLD && <div className="mt-1.5 flex"><BacklineOfferButton small value={r.backline_offer} onSave={(o) => saveBackline("main", r.id, o)} /></div>}
