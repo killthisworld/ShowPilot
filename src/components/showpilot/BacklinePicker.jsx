@@ -43,7 +43,7 @@ export function BacklineOfferEditor({ value, onChange, venueText = "", color = G
             {!items.length && <span className="text-white/40 text-[12.5px]">Add what the venue has for the acts to use.</span>}
           </div>
           <div className="flex gap-1.5">
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Drum kit (shells only)" aria-label="Add backline" maxLength={80}
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Drum kit" aria-label="Add backline" maxLength={80}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); setDraft(""); } }}
               className="flex-1 min-w-0 h-10 rounded-lg bg-[#0e0e0e] border border-[#2c2c2c] px-3 text-[14px] text-white placeholder:text-white/30 focus:outline-none" />
             <button type="button" onClick={() => { add(draft); setDraft(""); }} disabled={!draft.trim()} aria-label="Add"

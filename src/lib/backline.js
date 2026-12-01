@@ -3,10 +3,9 @@
 // backline available), or { items: [{ name }] } (what the venue has).
 // The act picks what they'll use: [{ name, note? }].
 
+// The quick adds when the engineer sets a link's backline (job 473: trimmed).
 export const BACKLINE_SUGGESTIONS = [
-  "Drum kit", "Drum kit (shells only)", "Snare", "Cymbals", "Kick pedal", "Drum throne",
-  "Bass amp", "Bass cab", "Guitar amp", "Guitar cab",
-  "Keyboard", "Keyboard stand", "Piano", "DI boxes", "Mic stands",
+  "Drum kit", "Bass amp", "Bass cab", "Guitar amp", "Guitar cab", "Keyboard", "Piano",
 ];
 
 const clean = (s) => String(s || "").trim().slice(0, 80);
