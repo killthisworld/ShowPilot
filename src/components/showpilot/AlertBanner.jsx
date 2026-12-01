@@ -62,7 +62,7 @@ export default function AlertBanner() {
         className="sp-alert-in pointer-events-auto w-full max-w-[440px] rounded-[18px] border flex items-center gap-3 pl-3 pr-1.5 py-3 cursor-pointer"
         style={{ background: "#000", borderColor: G + "40", boxShadow: "0 12px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04)" }}
         onClick={open}>
-        <img src="/app-icon-192.png?v=5" alt="" width={40} height={40} className="w-10 h-10 rounded-[10px] shrink-0" style={{ boxShadow: `0 0 0 1px ${G}55, 0 0 16px ${G}33` }} />
+        <img src="/app-icon-192.png?v=6" alt="" width={40} height={40} className="w-10 h-10 rounded-[10px] shrink-0" style={{ boxShadow: `0 0 0 1px ${G}55, 0 0 16px ${G}33` }} />
         <div className="flex-1 min-w-0">
           <div className="text-[10px] font-bold tracking-[0.16em] text-white/45">SHOW PILOT</div>
           <div className="text-[14.5px] font-semibold leading-snug" style={{ color: G }}>{alert.title}</div>

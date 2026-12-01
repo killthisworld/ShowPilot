@@ -6,8 +6,8 @@
 // Nothing else is touched: no API calls, no Supabase, no other sites. The
 // app keeps its own copy of the day sheet, contacts and guest list.
 
-const VERSION = "sp-shell-v5";
-const SHELL = ["/", "/index.html", "/site.webmanifest", "/app-icon-192.png?v=5", "/app-icon-512.png?v=5", "/badge-96.png?v=5"];
+const VERSION = "sp-shell-v6";
+const SHELL = ["/", "/index.html", "/site.webmanifest", "/app-icon-192.png?v=6", "/app-icon-512.png?v=6", "/badge-96.png?v=5"];
 const BADGE_KEY = "/__sp-badge-count"; // job 479: unread alerts, for the Home Screen badge
 
 self.addEventListener("install", (event) => {
@@ -67,7 +67,7 @@ self.addEventListener("push", (event) => {
       body: d.body || "",
       tag: d.tag || undefined,
       renotify: !!d.tag,
-      icon: "/app-icon-192.png?v=5",
+      icon: "/app-icon-192.png?v=6",
       badge: "/badge-96.png?v=5",
       data: { url: d.url || "/" },
     }),
