@@ -6,7 +6,7 @@
 // Nothing else is touched: no API calls, no Supabase, no other sites. The
 // app keeps its own copy of the day sheet, contacts and guest list.
 
-const VERSION = "sp-shell-v6";
+const VERSION = "sp-shell-v7";
 const SHELL = ["/", "/index.html", "/site.webmanifest", "/app-icon-192.png?v=6", "/app-icon-512.png?v=6", "/badge-96.png?v=5"];
 const BADGE_KEY = "/__sp-badge-count"; // job 479: unread alerts, for the Home Screen badge
 
@@ -61,17 +61,19 @@ self.addEventListener("push", (event) => {
   const title = d.title || "Show Pilot";
   event.waitUntil(Promise.all([
     // The phone draws the alert itself (its own card and text color); the
-    // starry green Show Pilot icon is what it shows (job 479). Android's
-    // status bar takes a plain white silhouette (badge).
-    self.registration.showNotification(title, {
-      body: d.body || "",
+    // black and green Show Pilot icon is what it shows (job 479). Android's
+    // status bar takes a plain white silhouette (badge). "ShowPilot" is the
+    // bold top line and the message sits under it (Jay 2026-12-01). iPhones
+    // still add their own "from ShowPilot" line; apps can't remove it.
+    self.registration.showNotification("ShowPilot", {
+      body: [d.title, d.body].filter(Boolean).join("\n"),
       tag: d.tag || undefined,
       renotify: !!d.tag,
       icon: "/app-icon-192.png?v=6",
       badge: "/badge-96.png?v=5",
       data: { url: d.url || "/" },
     }),
-    // Show Pilot open on screen: the starry green banner too (job 479).
+    // Show Pilot open on screen: the black banner too (job 479).
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) =>
       list.forEach((c) => c.postMessage({ type: "sp-alert", title, body: d.body || "", url: d.url || "/" }))),
     // The number on the Home Screen icon (job 479).
