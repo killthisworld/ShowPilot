@@ -217,7 +217,7 @@ export default function PerformerFields({
                 {isEngineerAcct && f.url && (/^image\//.test(f.type || "") || /pdf/i.test(f.type || "") || /\.(pdf|png|jpe?g|webp)(\?|$)/i.test(f.url)) && (
                   <PlotToStage file={f} members={members} onApply={setMembers} getInstruments={getInstruments} colors={stageColors} />
                 )}
-                <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#8CFF3D] hover:underline">View</a>
+                <a href={f.url} target="_blank" rel="noopener noreferrer" className="h-10 px-3.5 rounded-lg bg-[#8CFF3D] text-black text-[13px] font-bold flex items-center shrink-0 hover:brightness-110">View</a>
                 <button type="button" onClick={() => onPatch({ stage_plot_files: (b.stage_plot_files || []).filter((_, idx) => idx !== i) })} className="p-1 text-white/30 hover:text-red-400" aria-label="Remove file"><X className="w-3.5 h-3.5" /></button>
               </div>
             ))}

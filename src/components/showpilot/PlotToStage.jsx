@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { ScanLine, X, FileText, RotateCcw } from "lucide-react";
+import { X, FileText, RotateCcw } from "lucide-react";
+import { StageIcon } from "@/components/showpilot/StagePlotView";
 import { supabase } from "@/api/supabaseClient";
 import StageEditor from "@/components/showpilot/StageEditor";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
@@ -58,8 +59,8 @@ export default function PlotToStage({ file, members = [], onApply, getInstrument
   return (
     <>
       <button type="button" onClick={start} title="Read this file and build the interactive stage plot from it"
-        className="h-8 px-2.5 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#8CFF3D]/10" style={{ borderColor: G + "66", color: G }}>
-        <ScanLine className="w-3.5 h-3.5" /><span className="hidden sm:inline">Create Show Pilot stage plot</span><span className="sm:hidden">Create stage plot</span>
+        className="h-10 px-3 rounded-lg border text-[13px] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#8CFF3D]/10" style={{ borderColor: G + "66", color: G }}>
+        <StageIcon className="w-4 h-4" />Create stage
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[90] bg-black/80 flex items-end sm:items-center justify-center sm:p-4" onClick={close}>
