@@ -6,17 +6,18 @@
 // Nothing else is touched: no API calls, no Supabase, no other sites. The
 // app keeps its own copy of the day sheet, contacts and guest list.
 
-const VERSION = "sp-shell-v4";
-const SHELL = ["/", "/index.html", "/site.webmanifest", "/icon-192.png?v=4", "/icon-512.png?v=4"];
+const VERSION = "sp-shell-v5";
+const SHELL = ["/", "/index.html", "/site.webmanifest", "/app-icon-192.png?v=5", "/app-icon-512.png?v=5", "/badge-96.png?v=5"];
+const BADGE_KEY = "/__sp-badge-count"; // job 479: unread alerts, for the Home Screen badge
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "sp-badge").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -57,14 +58,46 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { title: "Show Pilot", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(d.title || "Show Pilot", {
-    body: d.body || "",
-    tag: d.tag || undefined,
-    renotify: !!d.tag,
-    icon: "/icon-192.png?v=4",
-    badge: "/icon-192.png?v=4",
-    data: { url: d.url || "/" },
-  }));
+  const title = d.title || "Show Pilot";
+  event.waitUntil(Promise.all([
+    // The phone draws the alert itself (its own card and text color); the
+    // starry green Show Pilot icon is what it shows (job 479). Android's
+    // status bar takes a plain white silhouette (badge).
+    self.registration.showNotification(title, {
+      body: d.body || "",
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      icon: "/app-icon-192.png?v=5",
+      badge: "/badge-96.png?v=5",
+      data: { url: d.url || "/" },
+    }),
+    // Show Pilot open on screen: the starry green banner too (job 479).
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) =>
+      list.forEach((c) => c.postMessage({ type: "sp-alert", title, body: d.body || "", url: d.url || "/" }))),
+    // The number on the Home Screen icon (job 479).
+    bumpBadge(1),
+  ]));
+});
+
+// Unread alerts on the Home Screen icon (job 479). Kept in a tiny cache
+// entry so it survives the worker stopping; the app clears it when opened.
+async function readBadge() {
+  try {
+    const hit = await (await caches.open("sp-badge")).match(BADGE_KEY);
+    return hit ? Number(await hit.text()) || 0 : 0;
+  } catch { return 0; }
+}
+async function writeBadge(n) {
+  try { await (await caches.open("sp-badge")).put(BADGE_KEY, new Response(String(n))); } catch { /* no cache */ }
+  try {
+    if (n > 0 && self.navigator.setAppBadge) await self.navigator.setAppBadge(n);
+    else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge();
+  } catch { /* no badges on this phone */ }
+}
+async function bumpBadge(by) { await writeBadge(Math.max(0, (await readBadge()) + by)); }
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "sp-clear-badge") event.waitUntil(writeBadge(0));
 });
 
 // Tapping an alert (or a reminder) opens Show Pilot at its page.

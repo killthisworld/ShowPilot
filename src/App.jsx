@@ -72,6 +72,7 @@ import DjShortLink from '@/pages/DjShortLink';
 import DjSetUpload from '@/pages/DjSetUpload';
 import DjDriveCallback from '@/pages/DjDriveCallback';
 import { NavTracker } from '@/lib/navHistory';
+import AlertBanner from '@/components/showpilot/AlertBanner';
 import { FAN_RSVP_OPEN, DIRECT_MESSAGES_OPEN } from '@/lib/hiddenProfiles';
 
 const AuthenticatedApp = () => {
@@ -193,6 +194,7 @@ function App() {
           <ScrollToTop />
           <NavTracker />
           <AuthenticatedApp />
+          <AlertBanner />
         </Router>
         <Toaster />
         <OfflineBanner />
