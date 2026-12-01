@@ -377,6 +377,8 @@ export default function ManagerLinksPage() {
                   )}
                   {r.include_services && r.status === "submitted" && <div className="mt-1.5 flex flex-wrap gap-1"><MultitrackChip value={r.multitrack_interest} /><ServiceChips answers={r.service_answers} /></div>}
                   {r.ask_tracks && r.status === "submitted" && <TracksChip value={r.has_tracks} />}
+                  {/* The act sent an update from the same link (job 472). */}
+                  {r.resubmitted_at && <p className="mt-1 text-[11.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(r.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
                   {!isLD && <div className="mt-1.5 flex"><BacklineOfferButton small value={r.backline_offer} onSave={(o) => saveBackline("main", r.id, o)} /></div>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -398,6 +400,7 @@ export default function ManagerLinksPage() {
                           <span className="block text-white/70 text-xs truncate">Opener {o.order_index}{o.band_name ? ` — ${o.band_name}` : ""}</span>
                           {o.include_services && o.status === "submitted" && <div className="mt-1 flex flex-wrap gap-1"><MultitrackChip value={o.multitrack_interest} small /><ServiceChips answers={o.service_answers} small /></div>}
                           {o.ask_tracks && o.status === "submitted" && <TracksChip value={o.has_tracks} small />}
+                    {o.resubmitted_at && <p className="mt-1 text-[10.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(o.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
                           {!isLD && <div className="mt-1 flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} onSave={(x) => saveBackline("opener", o.id, x)} /></div>}
                         </div>
                         <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ml-2 ${o.status === "submitted" ? "bg-[#8CFF3D]/15 text-[#8CFF3D]" : "bg-white/10 text-white/40"}`}>

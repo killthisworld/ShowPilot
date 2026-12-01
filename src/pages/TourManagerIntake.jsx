@@ -12,6 +12,7 @@ import CollapsibleSection from "@/components/showpilot/CollapsibleSection";
 import { useToast } from "@/components/ui/use-toast";
 import IntakeRating from "@/components/showpilot/IntakeRating";
 import IntakeKeyWeb, { IntakeSent } from "@/components/showpilot/IntakeKeyWeb";
+import { actToForm, sentWhen, SEEN_ALL } from "@/lib/intakeUpdate";
 import { useAsksTracks, intakeCorners, IntakeTracksAfter, rememberNoTracks } from "@/components/showpilot/IntakeTracks";
 import EventOverviewCard from "@/components/showpilot/EventOverviewCard";
 import { intakeCircles } from "@/components/showpilot/IntakeFields";
@@ -76,6 +77,8 @@ export default function TourManagerIntake({ link } = {}) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [sentOff, setSentOff] = useState(false); // the send-off animation has played (job 200)
+  // Sent before (job 472): the act reopened their link to change things.
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState(null);
 
   // Engineer view state
@@ -412,9 +415,21 @@ export default function TourManagerIntake({ link } = {}) {
     );
   }
 
+  // Sent before (job 472): offer to update it, with their answers filled in.
+  const startEditing = () => { setForm((f) => ({ ...f, ...actToForm(tmRequest?.act) })); setEditing(true); };
+  if (!isEngineer && tmRequest?.status === "submitted" && !editing && !submitted) {
+    const when = sentWhen(tmRequest.resubmitted_at);
+    return (
+      <IntakeSent seed={token} title="Already sent" line={`${engineerName.charAt(0).toUpperCase()}${engineerName.slice(1)} has your info${when ? ` (last updated ${when})` : ""}.`}>
+      <button type="button" onClick={startEditing} className="mt-6 w-full min-h-[52px] rounded-[12px] font-bold text-[16px]" style={{ background: "#8CFF3D", color: "#0d0d0d" }}>Update my info</button>
+      <p className="mt-3 text-white/45 text-[13px] leading-snug">Change your stage plot, members, notes or anything else. Your changes go straight onto the event.</p>
+      </IntakeSent>
+    );
+  }
+
   if (submitted && sentOff) {
     const sentScreen = (
-      <IntakeSent seed={token} title="Sent!" line={`Your event info went to ${engineerName}. The event is on their ShowPilot now.`}>
+      <IntakeSent seed={token} title={editing ? "Updated!" : "Sent!"} line={editing ? `Your changes are on ${engineerName}'s event.` : `Your event info went to ${engineerName}. The event is on their ShowPilot now.`}>
         <IntakeRating token={token} />
       </IntakeSent>
     );
@@ -456,7 +471,7 @@ export default function TourManagerIntake({ link } = {}) {
     }
     setShareMyCard((v) => !v);
   };
-  const circles = intakeCircles(h, { seen, card: { onCard, cardOn: shareMyCard, showCard: !isEngineer }, lighting: isLD ? { rig: ldRig } : null });
+  const circles = intakeCircles(h, { seen: editing ? SEEN_ALL : seen, card: { onCard, cardOn: shareMyCard, showCard: !isEngineer }, lighting: isLD ? { rig: ldRig } : null });
   return (
     <IntakeKeyWeb
       seed={token}
@@ -483,7 +498,7 @@ export default function TourManagerIntake({ link } = {}) {
       canSend={!!form.band_name}
       onSend={handleSubmit}
       sending={submitting}
-      sendLabel="Submit"
+      sendLabel={editing ? "Send update" : "Submit"}
       sent={submitted}
       onSentOff={() => setSentOff(true)}
       error={error || ""}

@@ -6,6 +6,7 @@ import { useResumeStageSave } from "@/components/showpilot/SaveStageTemplate";
 
 import IntakeRating from "@/components/showpilot/IntakeRating";
 import IntakeKeyWeb, { IntakeSent } from "@/components/showpilot/IntakeKeyWeb";
+import { actToForm, sentWhen, SEEN_ALL } from "@/lib/intakeUpdate";
 import { useAsksTracks, intakeCorners, IntakeTracksAfter, rememberNoTracks } from "@/components/showpilot/IntakeTracks";
 import EventOverviewCard from "@/components/showpilot/EventOverviewCard";
 import { normalizeRig } from "@/lib/lightingRig";
@@ -60,6 +61,8 @@ export default function OpenerIntake({ link } = {}) {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Sent before (job 472): the act reopened their link to change things.
+  const [editing, setEditing] = useState(false);
   const [sentOff, setSentOff] = useState(false); // the send-off animation has played (job 200)
   const [error, setError] = useState(null);
 
@@ -232,9 +235,21 @@ export default function OpenerIntake({ link } = {}) {
   const ldRig = isLD ? normalizeRig(context.lighting_rig) : null;
   const engineerName = ec?.display_name || (isLD ? "Your LD" : "Your audio engineer");
 
-  if ((submitted && sentOff) || context.status === "submitted") {
+  // Sent before (job 472): offer to update it, with their answers filled in.
+  const startEditing = () => { setForm((f) => ({ ...f, ...actToForm(context.act) })); setEditing(true); };
+  if (context.status === "submitted" && !editing && !submitted) {
+    const when = sentWhen(context.resubmitted_at);
+    return (
+      <IntakeSent seed={token} title="Already sent" line={`${engineerName.charAt(0).toUpperCase()}${engineerName.slice(1)} has your set info${when ? ` (last updated ${when})` : ""}.`}>
+      <button type="button" onClick={startEditing} className="mt-6 w-full min-h-[52px] rounded-[12px] font-bold text-[16px]" style={{ background: "#8CFF3D", color: "#0d0d0d" }}>Update my info</button>
+      <p className="mt-3 text-white/45 text-[13px] leading-snug">Change your stage plot, members, notes or anything else. Your changes go straight onto the event.</p>
+      </IntakeSent>
+    );
+  }
+
+  if (submitted && sentOff) {
     const sentScreen = (
-      <IntakeSent seed={token} title="Sent!" line={`Your set info is on the event${parent?.band_name ? ` with ${parent.band_name}` : ""}.`}>
+      <IntakeSent seed={token} title={editing ? "Updated!" : "Sent!"} line={editing ? "Your changes are on the event." : `Your set info is on the event${parent?.band_name ? ` with ${parent.band_name}` : ""}.`}>
         {submitted && <IntakeRating token={token} />}
       </IntakeSent>
     );
@@ -265,7 +280,7 @@ export default function OpenerIntake({ link } = {}) {
     }
     setShareMyCard((v) => !v);
   };
-  const circles = intakeCircles(h, { seen, card: { onCard, cardOn: shareMyCard, showCard: true }, lighting: isLD ? { rig: ldRig } : null });
+  const circles = intakeCircles(h, { seen: editing ? SEEN_ALL : seen, card: { onCard, cardOn: shareMyCard, showCard: true }, lighting: isLD ? { rig: ldRig } : null });
   return (
     <IntakeKeyWeb
       seed={token}
@@ -292,7 +307,7 @@ export default function OpenerIntake({ link } = {}) {
       canSend={!!form.band_name}
       onSend={handleSubmit}
       sending={submitting}
-      sendLabel="Submit"
+      sendLabel={editing ? "Send update" : "Submit"}
       sent={submitted}
       onSentOff={() => setSentOff(true)}
       error={error || ""}
