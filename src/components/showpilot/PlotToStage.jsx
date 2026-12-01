@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { X, FileText, RotateCcw } from "lucide-react";
+import { X, FileText } from "lucide-react";
 import { StageIcon } from "@/components/showpilot/StagePlotView";
-import { supabase } from "@/api/supabaseClient";
 import StageEditor from "@/components/showpilot/StageEditor";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
 import { starterInstrument } from "@/lib/stagePositions";
 import { SCENE_MONO } from "@/lib/sceneStyle";
+import { loadPlot } from "@/lib/plotLoad";
+import { labelsToPerformers } from "@/lib/plotText";
 
 const G = "#8CFF3D";
 
-// What the reader found, as Show Pilot stage members.
+// What was found on their plot, as Show Pilot stage members.
 function toMembers(performers) {
   return (performers || []).map((p) => {
     let insts = (p.instruments || []).map((name) => ({ name, mic_di: "", phantom_power: false }));
@@ -20,51 +21,61 @@ function toMembers(performers) {
   });
 }
 
-// Create Show Pilot stage plot (job 477): an act's own stage plot (PDF or
-// photo) read and turned into the interactive stage. The engineer checks it
-// (drag, fix, add) before it goes on the act.
+// How strongly their plot shows behind the stage.
+const SHOW = [["faint", "Faint", 0.28], ["strong", "Strong", 0.55], ["off", "Hide", 0]];
+
+// Create stage (jobs 477, 482): the act's own stage plot (PDF or photo) shown
+// behind the interactive stage to trace over. A PDF made in an app has its
+// labels read in the browser ("Drums", "Bass", "Kish - Vox") and the people
+// placed where those labels are; photos and scans are placed by hand. No AI,
+// nothing sent anywhere. The engineer checks it before it goes on the act.
 //   file: { url, name, type }; members: the act's stage now; onApply(list)
 export default function PlotToStage({ file, members = [], onApply, getInstruments, colors }) {
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState("idle"); // reading | ready | error
+  const [state, setState] = useState("idle"); // loading | ready
   const [draft, setDraft] = useState([]);
-  const [notes, setNotes] = useState("");
-  const [err, setErr] = useState("");
+  const [plot, setPlot] = useState(null); // { image, kind, found }
+  const [show, setShow] = useState("faint");
   const [confirmReplace, setConfirmReplace] = useState(false);
 
-  const read = async () => {
-    setState("reading"); setErr(""); setNotes(""); setConfirmReplace(false);
-    const { data, error } = await supabase.functions.invoke("read-stage-plot", { body: { url: file.url } });
-    if (error || data?.error) {
-      let msg = data?.error || "";
-      try { msg = msg || (await error?.context?.json())?.error || ""; } catch { /* keep the default */ }
-      setErr(msg || "Couldn't read the stage plot. Try again.");
-      setState("error");
-      return;
-    }
-    const list = toMembers(data?.performers);
+  const start = async () => {
+    setOpen(true); setState("loading"); setConfirmReplace(false); setShow("faint");
+    let got = { image: null, lines: [], kind: "other" };
+    try { got = await loadPlot(file); } catch (e) { console.error("Stage plot", e); got = { image: null, lines: [], kind: "other" }; }
+    const list = toMembers(labelsToPerformers(got.lines));
     setDraft(list);
-    setNotes(data?.notes || "");
-    if (!list.length) { setErr(data?.notes || "No one was found on this stage plot."); setState("error"); return; }
+    setPlot({ image: got.image, kind: got.kind, found: list.length });
     setState("ready");
   };
-  const start = () => { setOpen(true); read(); };
-  const close = () => { setOpen(false); setState("idle"); };
+  const close = () => { setOpen(false); setState("idle"); setPlot(null); };
   const use = () => {
     if (members.length && !confirmReplace) { setConfirmReplace(true); return; }
     onApply(draft);
     close();
   };
 
+  const opacity = SHOW.find(([k]) => k === show)?.[2] ?? 0.28;
+  // Their plot is usually black lines on white paper: flipped, it reads as
+  // light lines on the black stage.
+  const underlay = plot?.image && opacity > 0 ? (
+    <img src={plot.image} alt="" draggable={false} className="absolute inset-0 w-full h-full rounded-[12px] pointer-events-none select-none"
+      style={{ objectFit: "fill", opacity, filter: "invert(1) grayscale(1)", zIndex: 0 }} />
+  ) : null;
+  const intro = !plot ? "" : plot.found
+    ? `We placed ${plot.found} from the labels on their plot. Drag anyone to match the drawing behind, tap to fix what they play, or add who's missing.`
+    : plot.image
+      ? "Their plot is behind the stage. Add each person and drag them onto where they stand in the drawing."
+      : "This file can't be shown behind the stage. Open it beside this window and add each person.";
+
   return (
     <>
-      <button type="button" onClick={start} title="Read this file and build the interactive stage plot from it"
+      <button type="button" onClick={start} title="Build the interactive stage plot from this file"
         className="h-10 px-3 rounded-lg border text-[13px] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#8CFF3D]/10" style={{ borderColor: G + "66", color: G }}>
         <StageIcon className="w-4 h-4" />Create stage
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[90] bg-black/80 flex items-end sm:items-center justify-center sm:p-4" onClick={close}>
-          <div role="dialog" aria-label="Create Show Pilot stage plot" onClick={(e) => e.stopPropagation()}
+          <div role="dialog" aria-label="Create stage from their stage plot" onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[560px] max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-[#2a2a2a] bg-[#141414] p-4 flex flex-col gap-3">
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
@@ -77,28 +88,29 @@ export default function PlotToStage({ file, members = [], onApply, getInstrument
               <button type="button" onClick={close} aria-label="Close" className="w-9 h-9 -mr-1 flex items-center justify-center text-white/50"><X className="w-5 h-5" /></button>
             </div>
 
-            {state === "reading" && (
+            {state === "loading" && (
               <div className="py-14 flex flex-col items-center gap-3 text-center">
                 <div className="w-7 h-7 border-2 rounded-full animate-spin" style={{ borderColor: G + "44", borderTopColor: G }} />
-                <div className="text-white/80 text-[14px] font-semibold">Reading their stage plot…</div>
-                <div className="text-white/45 text-[12.5px]">Finding who's on stage, what they play and where they stand.</div>
-              </div>
-            )}
-
-            {state === "error" && (
-              <div className="py-8 flex flex-col items-center gap-3 text-center">
-                <p className="text-white/70 text-[14px] leading-snug max-w-[360px]">{err}</p>
-                <button type="button" onClick={read} className="h-10 px-4 rounded-xl border border-[#333] text-white/80 text-[13.5px] font-semibold flex items-center gap-1.5"><RotateCcw className="w-4 h-4" />Try again</button>
+                <div className="text-white/80 text-[14px] font-semibold">Opening their stage plot…</div>
               </div>
             )}
 
             {state === "ready" && (
               <>
-                <p className="text-white/55 text-[13px] leading-snug">
-                  Here's what we read: {draft.length} on stage. Drag anyone to move them, or tap to fix what they play. Nothing changes on the event until you use it.
-                </p>
-                {notes && <p className="text-[12.5px] leading-snug rounded-lg border border-[#3a3420] bg-[#1a170c] text-[#e9d9a0] px-3 py-2">{notes}</p>}
-                <StageEditor members={draft} setMembers={setDraft} getInstruments={getInstruments} colors={colors} />
+                <p className="text-white/55 text-[13px] leading-snug">{intro} Nothing changes on the event until you use it.</p>
+                {plot?.image && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] tracking-[0.16em] text-white/40" style={{ fontFamily: SCENE_MONO }}>THEIR PLOT</span>
+                    <div className="flex gap-1" role="radiogroup" aria-label="Their plot behind the stage">
+                      {SHOW.map(([k, label]) => (
+                        <button key={k} type="button" role="radio" aria-checked={show === k} onClick={() => setShow(k)}
+                          className="h-8 px-2.5 rounded-lg border text-[12px] font-semibold"
+                          style={show === k ? { borderColor: G, color: G, background: G + "14" } : { borderColor: "#333", color: "rgba(255,255,255,0.6)" }}>{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <StageEditor members={draft} setMembers={setDraft} getInstruments={getInstruments} colors={colors} underlay={underlay} />
                 {confirmReplace && (
                   <p className="text-[12.5px] text-[#fca5a5] leading-snug">This replaces the {members.length} {members.length === 1 ? "member" : "members"} on their stage now. Tap again to replace.</p>
                 )}
