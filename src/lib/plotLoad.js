@@ -6,18 +6,18 @@
 // PDFs are drawn and read with PDF.js (page 1, nothing leaves the browser).
 // Photos are cropped the same way when the file can be read; otherwise the
 // picture is shown as it is.
-import { joinLines } from "@/lib/plotText";
+import { joinLines, findTable, stageLines } from "@/lib/plotText";
 
 const isPdf = (file) => /pdf/i.test(file?.type || "") || /\.pdf($|\?)/i.test(file?.name || "") || /\.pdf($|\?)/i.test(file?.url || "");
 const isImage = (file) => /^image\//i.test(file?.type || "") || /\.(png|jpe?g|webp|gif|heic)($|\?)/i.test(file?.name || file?.url || "");
 
 // The drawing's edges: anything darker than the paper, with a little margin.
-function contentBox(canvas) {
+function contentBox(canvas, from = 0, to = canvas.width) {
   const w = canvas.width, h = canvas.height;
   const data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y += 2) {
-    for (let x = 0; x < w; x += 2) {
+    for (let x = Math.max(0, Math.floor(from)); x < Math.min(w, Math.ceil(to)); x += 2) {
       const i = (y * w + x) * 4;
       const luma = data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
       if (data[i + 3] > 20 && luma < 225) {
@@ -26,10 +26,10 @@ function contentBox(canvas) {
       }
     }
   }
-  if (x1 < 0 || (x1 - x0) < w * 0.2 || (y1 - y0) < h * 0.15) return { x: 0, y: 0, w, h };
-  const pad = Math.round(Math.max(w, h) * 0.02);
-  const x = Math.max(0, x0 - pad), y = Math.max(0, y0 - pad);
-  return { x, y, w: Math.min(w, x1 + pad) - x, h: Math.min(h, y1 + pad) - y };
+  if (x1 < 0 || (x1 - x0) < w * 0.2 || (y1 - y0) < h * 0.15) return { x: from, y: 0, w: to - from, h };
+  const pad = Math.round(Math.max(w, h) * 0.01);
+  const x = Math.max(from, x0 - pad), y = Math.max(0, y0 - pad);
+  return { x, y, w: Math.min(to, x1 + pad) - x, h: Math.min(h, y1 + pad) - y };
 }
 
 function crop(canvas, box) {
@@ -58,14 +58,21 @@ async function loadPdf(url) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
     const text = await page.getTextContent();
-    const box = contentBox(canvas);
-    const items = text.items.filter((it) => it.str && it.str.trim()).map((it) => {
+    const W = canvas.width, H = canvas.height;
+    // Labels as 0-1 of the page, then the input list / gear table set aside
+    // and the picture cropped to the stage drawing beside it.
+    const pageLines = joinLines(text.items.filter((it) => it.str && it.str.trim()).map((it) => {
       const t = pdfjs.Util.transform(viewport.transform, it.transform);
       const size = Math.hypot(t[2], t[3]) || 10;
       const w = (it.width || 0) * viewport.scale;
-      return { str: it.str, x: (t[4] + w / 2 - box.x) / box.w, y: (t[5] - size / 2 - box.y) / box.h, w: w / box.w };
-    }).filter((i) => i.x >= -0.05 && i.x <= 1.05 && i.y >= -0.05 && i.y <= 1.05);
-    return { image: crop(canvas, box), lines: joinLines(items), kind: "pdf" };
+      return { str: it.str, x: (t[4] + w / 2) / W, y: (t[5] - size / 2) / H, w: w / W };
+    }));
+    const table = findTable(pageLines);
+    const from = table?.side === "left" ? (table.x1 + 0.005) * W : 0;
+    const to = table?.side === "right" ? (table.x0 - 0.005) * W : W;
+    const box = contentBox(canvas, from, to);
+    const lines = stageLines(pageLines, table, { x0: box.x / W, x1: (box.x + box.w) / W, y0: box.y / H, y1: (box.y + box.h) / H });
+    return { image: crop(canvas, box), lines, kind: "pdf" };
   } finally {
     doc.destroy();
   }

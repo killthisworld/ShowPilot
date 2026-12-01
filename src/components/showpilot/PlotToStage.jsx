@@ -11,14 +11,35 @@ import { labelsToPerformers } from "@/lib/plotText";
 
 const G = "#8CFF3D";
 
+// People drawn close together on their plot would sit on top of each other
+// on the stage: nudge them apart sideways until each can be tapped.
+function spread(list) {
+  const out = list.map((m) => ({ ...m }));
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j];
+      const dx = b.stage_x - a.stage_x;
+      if (Math.abs(dx) >= 0.11 || Math.abs(b.stage_y - a.stage_y) >= 0.14) continue;
+      const push = (0.11 - Math.abs(dx)) / 2 + 0.002;
+      const dir = dx >= 0 ? 1 : -1;
+      a.stage_x = Math.min(0.92, Math.max(0.08, a.stage_x - dir * push));
+      b.stage_x = Math.min(0.92, Math.max(0.08, b.stage_x + dir * push));
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
 // What was found on their plot, as Show Pilot stage members.
 function toMembers(performers) {
-  return (performers || []).map((p) => {
+  return spread((performers || []).map((p) => {
     let insts = (p.instruments || []).map((name) => ({ name, mic_di: "", phantom_power: false }));
     if (!insts.length && p.position !== "vocals") insts = [{ ...starterInstrument(p.position), phantom_power: false }].filter((x) => x.name);
     const m = { name: p.name || "", position: p.position || "other", instruments: insts, stage_x: Math.min(0.9, Math.max(0.1, Number(p.x) || 0.5)), stage_y: Math.min(0.8, Math.max(0.12, Number(p.y) || 0.5)), bus_color: "", bus_type: "" };
     return setMemberVocals(m, insts, !!p.vocals || p.position === "vocals");
-  });
+  }));
 }
 
 // How strongly their plot shows behind the stage.
