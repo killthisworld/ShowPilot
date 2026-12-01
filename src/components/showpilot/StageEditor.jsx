@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, ChevronDown, ChevronsDown, Mic, Pipette, Plus, Settings, Trash2, X } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
@@ -284,16 +284,26 @@ function CustomPositionEditor({ customs, onSave, onClose }) {
   );
 }
 
+// On an act's intake (job 476): a + says "add your own instruments" where
+// the engineer's stage plot has the gear.
+const AddMoreCtx = createContext(false);
+
 // "What do they play?": the grid (with your own instruments), and the gear
 // that opens the window to make more (job 275: it replaces + Add).
 function PickPanel({ colors, onPick, onPickCustom, onClose, value = null, valueCustom = null }) {
   const [customs, saveCustoms] = useCustomPositions();
   const [manage, setManage] = useState(false);
+  const addMore = useContext(AddMoreCtx);
   return (
     <div className="rounded-[14px] border border-[#262626] bg-[#101010] p-3 flex flex-col gap-2.5">
       <div className="flex items-center gap-1">
         <span className="flex-1 text-[14px] font-semibold text-white">What do they play?</span>
-        <button type="button" onClick={() => setManage(true)} aria-label="Your own instruments" title="Make your own instruments" className="w-9 h-9 flex items-center justify-center text-white/55 hover:text-[#8CFF3D]"><Settings className="w-[18px] h-[18px]" /></button>
+        {addMore ? (
+          <button type="button" onClick={() => setManage(true)} aria-label="Add your own instruments" title="Don't see it? Add your own"
+            className="w-9 h-9 rounded-full border border-[#8CFF3D]/60 bg-[#8CFF3D]/10 flex items-center justify-center text-[#8CFF3D] hover:bg-[#8CFF3D]/20"><Plus className="w-[18px] h-[18px]" strokeWidth={2.6} /></button>
+        ) : (
+          <button type="button" onClick={() => setManage(true)} aria-label="Your own instruments" title="Make your own instruments" className="w-9 h-9 flex items-center justify-center text-white/55 hover:text-[#8CFF3D]"><Settings className="w-[18px] h-[18px]" /></button>
+        )}
         <button type="button" onClick={onClose} aria-label="Cancel" className="w-9 h-9 -mr-1 flex items-center justify-center text-white/45"><X className="w-5 h-5" /></button>
       </div>
       <PositionGrid colors={colors} value={value} valueCustom={valueCustom} onPick={onPick} customs={customs} onPickCustom={onPickCustom} />
@@ -470,7 +480,7 @@ function MemberForm({ draft, setDraft, getInstruments, colors, isNew, onSave, on
 // shows their read-only card instead. `canMove` false: nobody can be moved.
 export default function StageEditor({ members = [], setMembers, getInstruments, colors = null, onRemoveMember, onCommit = null, renderMemberExtra = null, busColors = null, onBusSettings = null,
   showAllLines = false, canEdit = true, canMove = true, renderMemberCard = null, stageMaxWidth = null, side = false,
-  lighting = false, underlay = null }) {
+  lighting = false, underlay = null, addMore = false }) {
   // lighting / underlay (job 377): an LD's stage - members without audio
   // details, drawn over the LD's rig (look-only).
   // side (desktop stage page, job 280): the lines sit beside the stage.
@@ -580,6 +590,7 @@ export default function StageEditor({ members = [], setMembers, getInstruments, 
   const onCount = members.filter(placed).length;
 
   return (
+    <AddMoreCtx.Provider value={!!addMore}>
     <div className={side ? "flex flex-row gap-5 h-full min-h-0 items-start" : `flex flex-col gap-2.5 ${showAllLines ? "h-full min-h-0" : ""}`}>
       <div className={side ? "flex-1 min-w-0 flex justify-center" : "contents"}>
       <div className="w-full mx-auto shrink-0 flex flex-col gap-2.5" style={stageMaxWidth ? { maxWidth: stageMaxWidth } : undefined}>
@@ -692,5 +703,6 @@ export default function StageEditor({ members = [], setMembers, getInstruments, 
         </div>
       )}
     </div>
+    </AddMoreCtx.Provider>
   );
 }
