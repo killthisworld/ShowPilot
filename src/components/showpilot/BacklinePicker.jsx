@@ -82,12 +82,13 @@ export function BacklineOfferButton({ value, onSave, venueText = "", inherited =
   };
   return (
     <>
-      <button type="button" onClick={() => { setDraft(own || shown || null); setOpen(true); }} title="Backline for this link"
+      <button type="button" onClick={() => { setDraft(own || shown || null); setOpen(true); }} title="Backline for this link" aria-label={`Backline: ${text}`}
         className={`${small ? "h-7 px-2 text-[11.5px]" : "h-9 px-2.5 text-[13px]"} rounded-lg border flex items-center gap-1.5 max-w-full min-w-0`}
         style={shown ? { borderColor: color + "55", color: "#fff", background: color + "10" } : { borderColor: "#333", color: "rgba(255,255,255,0.6)" }}>
         <Drum className={small ? "w-3 h-3 shrink-0" : "w-3.5 h-3.5 shrink-0"} style={{ color: shown ? color : undefined }} />
-        <span className="shrink-0 text-white/55">{label}:</span>
-        <span className="truncate font-semibold">{text}</span>
+        {/* Small (on a link's row): the icon says backline, the value fits (job 475). */}
+        {!small && <span className="shrink-0 text-white/55">{label}:</span>}
+        <span className="truncate font-semibold">{small && !shown ? "Backline" : text}</span>
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[95] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => setOpen(false)}>

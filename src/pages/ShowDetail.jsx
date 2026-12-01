@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Save, Trash2, Plus, Mail, ImageIcon, StickyNote, Info, Music, Star, Paperclip, FileText, X, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Settings, Building, Mic2, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Plus, Mail, Link2, ImageIcon, StickyNote, Info, Music, Star, Paperclip, FileText, X, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Settings, Building, Mic2, Check, Pencil } from "lucide-react";
 import InviteSheet from "@/components/showpilot/InviteSheet";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import { isDesktopNow } from "@/lib/showRoute";
@@ -45,6 +45,7 @@ import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
 import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
+import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
 
 
 
@@ -103,6 +104,12 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
   // Arriving from the LD desk's 3D / CUES keys (job 453): open that window
   // once the event is loaded, then forget it (a reload doesn't reopen it).
   const [arrivalOpen] = useState(() => location.state?.open || null);
+  // The event's intake links (job 475): the Links sheet from the header.
+  const [linksUser, setLinksUser] = useState(null);
+  const openLinks = async () => {
+    const { data: { user: u } } = await supabase.auth.getUser();
+    if (u) setLinksUser(u);
+  };
   const arrivedRef = useRef(false);
   const isTechProductionAccount = !accountTypeOf(preferences) || accountTypeOf(preferences) === "engineer" || accountTypeOf(preferences) === "lighting";
   // Tech phones: no picture uploads in the Venue / Performer sections (job 148).
@@ -985,10 +992,17 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         </div>
       )}
 
+      {linksUser && (
+        <EventLinksSheet gig={{ ...show, id, band_name: show.band_name || bands?.[0]?.band_name }} user={linksUser} isOwner color="#8CFF3D" onClose={() => setLinksUser(null)} />
+      )}
       {embedded && actionSlot ? createPortal(
         <>
           <button onClick={toggleStar} className={`w-11 h-11 lg:w-9 lg:h-9 flex items-center justify-center rounded-xl transition-colors ${show.starred ? "text-amber-400" : "text-amber-400/70 hover:text-amber-400"}`} aria-label={show.starred ? "Unstar" : "Star"}>
             <Star className="w-5 h-5 lg:w-4 lg:h-4" fill={show.starred ? "currentColor" : "none"} />
+          </button>
+          {/* The event's intake links (job 475), not only from the calendar. */}
+          <button type="button" onClick={openLinks} className="w-11 h-11 lg:w-9 lg:h-9 flex items-center justify-center rounded-xl transition-colors text-white/55 hover:text-white" title="Intake link" aria-label="Intake link">
+            <Link2 className="w-5 h-5 lg:w-4 lg:h-4" />
           </button>
           <InviteSheet
             showId={id}
@@ -1009,6 +1023,9 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         <div className="sticky top-[60px] z-30 -mx-3 -mt-3 px-3 py-2 mb-2 bg-[#111111]/95 backdrop-blur border-b border-[#1f1f1f] rounded-t-2xl flex items-center gap-1">
           <button onClick={toggleStar} className={`p-2 rounded-lg transition-colors ${show.starred ? "text-amber-400" : "text-amber-400/70 hover:text-amber-400"}`} aria-label={show.starred ? "Unstar" : "Star"}>
             <Star className="w-4 h-4" fill={show.starred ? "currentColor" : "none"} />
+          </button>
+          <button type="button" onClick={openLinks} className="p-2 rounded-lg transition-colors text-white/50 hover:text-white" title="Intake link" aria-label="Intake link">
+            <Link2 className="w-4 h-4" />
           </button>
           <InviteSheet
             showId={id}
@@ -1035,6 +1052,11 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
             <button onClick={toggleStar} className={`w-11 h-11 lg:w-9 lg:h-9 flex items-center justify-center rounded-xl transition-colors ${show.starred ? "text-amber-400" : "text-amber-400/70 hover:text-amber-400"}`}>
               <Star className="w-5 h-5 lg:w-4 lg:h-4" fill={show.starred ? "currentColor" : "none"} />
             </button>
+            {!isNew && (
+              <button type="button" onClick={openLinks} className="w-11 h-11 lg:w-9 lg:h-9 flex items-center justify-center rounded-xl transition-colors text-white/50 hover:text-white" title="Intake link" aria-label="Intake link">
+                <Link2 className="w-5 h-5 lg:w-4 lg:h-4" />
+              </button>
+            )}
             <InviteSheet
               showId={isNew ? null : id}
               trigger={

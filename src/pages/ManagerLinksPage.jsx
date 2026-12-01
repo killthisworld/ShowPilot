@@ -8,7 +8,8 @@ import { ArrowLeft, Copy, Check, Plus, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { TracksChip } from "@/components/showpilot/IntakeTracks";
-import { BacklineOfferEditor, BacklineOfferButton } from "@/components/showpilot/BacklinePicker";
+import { BacklineOfferEditor } from "@/components/showpilot/BacklinePicker";
+import { mainUrl, openerUrl } from "@/components/showpilot/EventLinksSheet";
 import { normalizeOffer, sameOffer } from "@/lib/backline";
 
 export default function ManagerLinksPage() {
@@ -18,6 +19,13 @@ export default function ManagerLinksPage() {
   const [user, setUser] = useState(null);
   const [shareMenuLink, setShareMenuLink] = useState(null);
   const [copied, setCopied] = useState(false);
+  // Copy a link straight from its row (job 475).
+  const [copiedId, setCopiedId] = useState(null);
+  const copyRow = async (id, url) => {
+    try { await navigator.clipboard.writeText(url); } catch { window.prompt("Copy the link:", url); return; }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600);
+  };
   const [generatingFor, setGeneratingFor] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [showCleanupMenu, setShowCleanupMenu] = useState(false);
@@ -84,15 +92,6 @@ export default function ManagerLinksPage() {
       window.alert("Couldn't change the date. Try again.");
     }
     setSavingDate(false);
-  };
-  // A link's backline, sent or not (job 470).
-  const saveBackline = async (kind, id, offer) => {
-    const { data, error } = await supabase.rpc("set_link_backline", { p_kind: kind, p_id: id, p_offer: offer });
-    if (error) { console.error(error); window.alert("Couldn't change the backline. Try again."); throw error; }
-    const v = data && typeof data === "object" ? data : null;
-    setRequests((list) => list.map((r) => (kind === "main"
-      ? (r.id === id ? { ...r, backline_offer: v } : r)
-      : { ...r, openers: r.openers.map((o) => (o.id === id ? { ...o, backline_offer: v } : o)) })));
   };
   const generateOpenerLink = async (request, includeServices = false, askTracks = false, backline = undefined) => {
     if (!user) return;
@@ -379,9 +378,12 @@ export default function ManagerLinksPage() {
                   {r.ask_tracks && r.status === "submitted" && <TracksChip value={r.has_tracks} />}
                   {/* The act sent an update from the same link (job 472). */}
                   {r.resubmitted_at && <p className="mt-1 text-[11.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(r.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
-                  {!isLD && <div className="mt-1.5 flex"><BacklineOfferButton small value={r.backline_offer} onSave={(o) => saveBackline("main", r.id, o)} /></div>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <button type="button" onClick={() => copyRow(r.id, mainUrl(r, user?.id))} aria-label={copiedId === r.id ? "Link copied" : "Copy link"} title="Copy link"
+                    className="w-9 h-9 -my-1 rounded-lg flex items-center justify-center text-white/50 hover:text-[#8CFF3D] hover:bg-white/5">
+                    {copiedId === r.id ? <Check className="w-4 h-4 text-[#8CFF3D]" /> : <Copy className="w-4 h-4" />}
+                  </button>
                   <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full ${r.status === "submitted" ? "bg-[#8CFF3D]/15 text-[#8CFF3D]" : "bg-white/10 text-white/40"}`}>
                     {r.status === "submitted" ? "Submitted" : "Pending"}
                   </span>
@@ -401,12 +403,15 @@ export default function ManagerLinksPage() {
                           {o.include_services && o.status === "submitted" && <div className="mt-1 flex flex-wrap gap-1"><MultitrackChip value={o.multitrack_interest} small /><ServiceChips answers={o.service_answers} small /></div>}
                           {o.ask_tracks && o.status === "submitted" && <TracksChip value={o.has_tracks} small />}
                     {o.resubmitted_at && <p className="mt-1 text-[10.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(o.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
-                          {!isLD && <div className="mt-1 flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} onSave={(x) => saveBackline("opener", o.id, x)} /></div>}
                         </div>
                         <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ml-2 ${o.status === "submitted" ? "bg-[#8CFF3D]/15 text-[#8CFF3D]" : "bg-white/10 text-white/40"}`}>
                           {o.status === "submitted" ? "Submitted" : "Pending"}
                         </span>
                       </div>
+                      <button type="button" onClick={() => copyRow(o.id, openerUrl(o))} aria-label={copiedId === o.id ? "Link copied" : "Copy link"} title="Copy link"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white/45 hover:text-[#8CFF3D] hover:bg-white/5 shrink-0">
+                        {copiedId === o.id ? <Check className="w-3.5 h-3.5 text-[#8CFF3D]" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
                       <button onClick={() => setConfirmAction({ type: "opener", target: { opener: o, requestId: r.id } })} className="p-1 text-white/20 hover:text-red-400 shrink-0">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

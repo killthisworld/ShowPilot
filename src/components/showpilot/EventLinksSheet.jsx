@@ -18,11 +18,11 @@ import { normalizeOffer, sameOffer } from "@/lib/backline";
 // Pending, the multi-track answer when services were included. Copy any link,
 // add another act's link, delete, make a new link for this event (the event
 // owner), or open every link in Manage Links.
-const mainUrl = (r, userId) =>
+export const mainUrl = (r, userId) =>
   r.short_code
     ? `${window.location.origin}/intake/${r.short_code}`
     : `${window.location.origin}/tm-intake?token=${r.invite_token}&engineer=${userId}&name=${encodeURIComponent(r.engineer_name || "your engineer")}`;
-const openerUrl = (o) =>
+export const openerUrl = (o) =>
   o.short_code ? `${window.location.origin}/intake/${o.short_code}` : `${window.location.origin}/opener-intake?token=${o.invite_token}`;
 
 function Status({ submitted, small = false }) {
@@ -185,29 +185,32 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
                   {r.ask_tracks && r.status === "submitted" && <TracksChip value={r.has_tracks} />}
                   {/* The act sent an update from the same link (job 472). */}
                   {r.resubmitted_at && <p className="mt-1 text-[11.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(r.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
-                  {!isLD && isOwner && (
-                    <div className="mt-1.5 flex"><BacklineOfferButton small value={r.backline_offer} venueText={venueBackline} color={color} onSave={(o) => saveBackline("main", r.id, o)} /></div>
-                  )}
                 </div>
                 <Status submitted={r.status === "submitted"} />
                 {copyBtn(r.id, mainUrl(r, user.id))}
                 {delBtn("main", r.id)}
               </div>
+              {/* The link's backline, on its own line so it fits (job 475). */}
+              {!isLD && isOwner && (
+                <div className="-mt-1 flex"><BacklineOfferButton small value={r.backline_offer} venueText={venueBackline} color={color} onSave={(o) => saveBackline("main", r.id, o)} /></div>
+              )}
 
               {r.openers.map((o) => (
-                <div key={o.id} className="flex items-center gap-2 bg-[#111] rounded-lg pl-3 pr-1.5 py-2">
+                <div key={o.id} className="bg-[#111] rounded-lg pl-3 pr-1.5 py-2 flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <span className="block text-[13px] text-white/75 truncate">Opener {o.order_index}{o.band_name ? ` — ${o.band_name}` : ""}</span>
                     {o.include_services && o.status === "submitted" && <div className="mt-1 flex flex-wrap gap-1"><MultitrackChip value={o.multitrack_interest} small /><ServiceChips answers={o.service_answers} small /></div>}
                     {o.ask_tracks && o.status === "submitted" && <TracksChip value={o.has_tracks} small />}
                     {o.resubmitted_at && <p className="mt-1 text-[10.5px] font-semibold text-[#8CFF3D]/85">Act updated {new Date(o.resubmitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
-                    {!isLD && isOwner && (
-                      <div className="mt-1 flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} venueText={venueBackline} color={color} onSave={(x) => saveBackline("opener", o.id, x)} /></div>
-                    )}
                   </div>
                   <Status submitted={o.status === "submitted"} small />
                   {copyBtn(o.id, openerUrl(o))}
                   {delBtn("opener", o.id)}
+                </div>
+                {!isLD && isOwner && (
+                  <div className="flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} venueText={venueBackline} color={color} onSave={(x) => saveBackline("opener", o.id, x)} /></div>
+                )}
                 </div>
               ))}
 
