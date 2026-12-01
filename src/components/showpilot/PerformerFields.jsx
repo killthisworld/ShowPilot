@@ -9,6 +9,8 @@ import VenuePhoto from "@/components/showpilot/VenuePhoto";
 import StageEditor from "@/components/showpilot/StageEditor";
 import { useMyStageColors } from "@/components/showpilot/StagePlotView";
 import { BacklineUseLine } from "@/components/showpilot/BacklinePicker";
+import PlotToStage from "@/components/showpilot/PlotToStage";
+import { accountTypeOf } from "@/lib/accountTypeStyle";
 
 // The Performer (artist) fields, shared by a show's act (ShowDetail) and a
 // saved artist template (My Templates) so both ask for exactly the same
@@ -50,6 +52,8 @@ export default function PerformerFields({
   const b = band || {};
   const members = b.band_members || [];
   const stageColors = useMyStageColors();
+  // Create Show Pilot stage plot is the audio engineer's, for now (job 477).
+  const isEngineerAcct = accountTypeOf(null) === "engineer";
   const [collapsed, setCollapsed] = useState({}); // index -> false when open
   const [notesTarget, setNotesTarget] = useState("__general__");
 
@@ -208,7 +212,11 @@ export default function PerformerFields({
                     <FileText className="w-5 h-5 text-white/40" />
                   </div>
                 )}
-                <span className="flex-1 text-sm text-white/60 truncate">{f.name}</span>
+                <span className="flex-1 min-w-0 text-sm text-white/60 truncate">{f.name}</span>
+                {/* Their PDF / photo onto the interactive stage (job 477). */}
+                {isEngineerAcct && f.url && (/^image\//.test(f.type || "") || /pdf/i.test(f.type || "") || /\.(pdf|png|jpe?g|webp)(\?|$)/i.test(f.url)) && (
+                  <PlotToStage file={f} members={members} onApply={setMembers} getInstruments={getInstruments} colors={stageColors} />
+                )}
                 <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#8CFF3D] hover:underline">View</a>
                 <button type="button" onClick={() => onPatch({ stage_plot_files: (b.stage_plot_files || []).filter((_, idx) => idx !== i) })} className="p-1 text-white/30 hover:text-red-400" aria-label="Remove file"><X className="w-3.5 h-3.5" /></button>
               </div>
