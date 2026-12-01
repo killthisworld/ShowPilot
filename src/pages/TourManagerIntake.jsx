@@ -7,7 +7,7 @@ import { useResumeStageSave } from "@/components/showpilot/SaveStageTemplate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Trash2, Music, Users, Wifi, Save } from "lucide-react";
+import { Plus, Trash2, Music, Users, Wifi, Save, Eye } from "lucide-react";
 import CollapsibleSection from "@/components/showpilot/CollapsibleSection";
 import { useToast } from "@/components/ui/use-toast";
 import IntakeRating from "@/components/showpilot/IntakeRating";
@@ -79,6 +79,8 @@ export default function TourManagerIntake({ link } = {}) {
   const [sentOff, setSentOff] = useState(false); // the send-off animation has played (job 200)
   // Sent before (job 472): the act reopened their link to change things.
   const [editing, setEditing] = useState(false);
+  // The engineer looking at their sent link as the act sees it (job 474).
+  const [actPreview, setActPreview] = useState(false);
   const [error, setError] = useState(null);
 
   // Engineer view state
@@ -307,7 +309,18 @@ export default function TourManagerIntake({ link } = {}) {
   }
 
   // Engineer view: logged-in user is the engineer and submission exists
-  const isEngineer = currentUser && currentUser.id === engineerUserId;
+  const isEngineer = currentUser && currentUser.id === engineerUserId && !actPreview;
+  // While previewing (job 474): a bar back to the engineer's own view.
+  const previewPill = (cls) => (
+    <div className={`${cls} flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full border border-[#8CFF3D]/50 bg-[#0d0d0d]/95 backdrop-blur shadow-lg`}>
+      <Eye className="w-4 h-4 text-[#8CFF3D]" />
+      <span className="text-white/80 text-[13px] whitespace-nowrap">What the act sees</span>
+      <button type="button" onClick={() => { setActPreview(false); setEditing(false); }} className="h-9 px-3.5 rounded-full bg-[#8CFF3D] text-black text-[13px] font-bold whitespace-nowrap">Back to my view</button>
+    </div>
+  );
+  // On the Already sent screen it floats at the top; on the web it sits under Send.
+  const previewBar = actPreview ? previewPill("fixed left-1/2 -translate-x-1/2 top-[max(10px,env(safe-area-inset-top))] z-[120]") : null;
+  const previewBelow = actPreview ? <div className="mt-3 flex justify-center">{previewPill("")}</div> : null;
 
   if (isEngineer && tmRequest && tmRequest.status === "submitted") {
     return (
@@ -323,10 +336,14 @@ export default function TourManagerIntake({ link } = {}) {
               <div className="w-8 h-8 rounded-lg bg-[#8CFF3D]/10 flex items-center justify-center">
                 <Music className="w-4 h-4 text-[#8CFF3D]" />
               </div>
-              <div>
+              <div className="flex-1 min-w-0">
                 <h1 className="text-white font-bold text-base leading-tight">Submitted Event Info</h1>
                 <p className="text-white/40 text-xs">Add your details below — syncs to the show</p>
               </div>
+              {/* The link as the act sees it now (job 474): Already sent, Update my info. */}
+              <button type="button" onClick={() => setActPreview(true)} className="h-9 px-3 rounded-lg border border-[#8CFF3D]/40 text-[#8CFF3D] text-[12.5px] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#8CFF3D]/10">
+                <Eye className="w-3.5 h-3.5" />See what the act sees
+              </button>
             </div>
           </div>
         </div>
@@ -420,10 +437,13 @@ export default function TourManagerIntake({ link } = {}) {
   if (!isEngineer && tmRequest?.status === "submitted" && !editing && !submitted) {
     const when = sentWhen(tmRequest.resubmitted_at);
     return (
+      <>
+      {previewBar}
       <IntakeSent seed={token} title="Already sent" line={`${engineerName.charAt(0).toUpperCase()}${engineerName.slice(1)} has your info${when ? ` (last updated ${when})` : ""}.`}>
       <button type="button" onClick={startEditing} className="mt-6 w-full min-h-[52px] rounded-[12px] font-bold text-[16px]" style={{ background: "#8CFF3D", color: "#0d0d0d" }}>Update my info</button>
       <p className="mt-3 text-white/45 text-[13px] leading-snug">Change your stage plot, members, notes or anything else. Your changes go straight onto the event.</p>
       </IntakeSent>
+      </>
     );
   }
 
@@ -473,6 +493,7 @@ export default function TourManagerIntake({ link } = {}) {
   };
   const circles = intakeCircles(h, { seen: editing ? SEEN_ALL : seen, card: { onCard, cardOn: shareMyCard, showCard: !isEngineer }, lighting: isLD ? { rig: ldRig } : null });
   return (
+    <>
     <IntakeKeyWeb
       seed={token}
       image={ec?.profile_photo_url || ""}
@@ -500,8 +521,10 @@ export default function TourManagerIntake({ link } = {}) {
       sending={submitting}
       sendLabel={editing ? "Send update" : "Submit"}
       sent={submitted}
+      belowSend={previewBelow}
       onSentOff={() => setSentOff(true)}
       error={error || ""}
     />
+    </>
   );
 }
