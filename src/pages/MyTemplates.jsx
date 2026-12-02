@@ -3,14 +3,14 @@ import { forgetActs } from "@/lib/acts";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
-import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronRight, ChevronLeft } from "lucide-react";
+import { ArrowLeft, Plus, ChevronDown, ChevronRight, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { usePreferences } from "@/hooks/usePreferences";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import VenueInfoFields from "@/components/showpilot/VenueInfoFields";
 import PerformerFields from "@/components/showpilot/PerformerFields";
-import StageEditor from "@/components/showpilot/StageEditor";
+import StageEditor, { SwipeRemove } from "@/components/showpilot/StageEditor";
 import StagePlotPdfActions from "@/components/showpilot/StagePlotBuilder";
 import { instrumentsOf, StagePlotView, ActStagePlotButton } from "@/components/showpilot/StagePlotView";
 import FxNotesWindow, { ActNotesButton } from "@/components/showpilot/FxNotesWindow";
@@ -426,16 +426,10 @@ export default function MyTemplates() {
     Monitor: busPresets.find((p) => p.bus_type === "Monitor")?.color || "#F97316",
   };
 
-  const deleteControls = (t) => (confirmDeleteKey === t.key ? (
-    <div className="flex items-center gap-1.5 shrink-0">
-      <button onClick={() => deleteTemplate(t.key)} className="text-xs font-bold tracking-[0.06em] px-3 py-2 rounded-xl bg-red-500/20 text-red-400">DELETE</button>
-      <button onClick={() => setConfirmDeleteKey(null)} className="text-xs font-bold tracking-[0.06em] px-3 py-2 rounded-xl bg-white/5 text-white/50">KEEP</button>
-    </div>
-  ) : (
-    <button onClick={() => setConfirmDeleteKey(t.key)} aria-label="Delete template" className="p-2.5 rounded-xl text-white/30 hover:text-red-400 hover:bg-red-500/10 shrink-0">
-      <Trash2 className="w-4 h-4" />
-    </button>
-  ));
+  // Swipe a template's bar left to show Delete (job 486; no trash can).
+  const swipeDelete = (t, bar) => (
+    <SwipeRemove onRemove={() => deleteTemplate(t.key)} label={t.name || "template"} actionLabel="Delete">{bar}</SwipeRemove>
+  );
 
   const listFor = (category) => templates.filter((t) => t.category === category && (t.id || !workspaceKind(category)));
   const listForWallet = (w) => w.cats.flatMap((c) => listFor(c));
@@ -543,10 +537,7 @@ export default function MyTemplates() {
                     />
                   )}
                   {/* No Put on your dates or Save Template here (job 485): edits
-                      save themselves; only delete stays. */}
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    {deleteControls(t)}
-                  </div>
+                      save themselves. Delete is a swipe on the template's bar (job 486). */}
                 </div>
     );
   };
@@ -568,7 +559,8 @@ export default function MyTemplates() {
             const color = g.style.color;
             const kindTag = mixed && <span className="shrink-0 text-[10px] tracking-[0.1em] px-1.5 py-[2px] rounded" style={{ fontFamily: SCENE_MONO, color, background: color + "1f" }}>{g.label.toUpperCase()}</span>;
             return (workspaceKind(category) ? (
-            <div key={t.key} className="flex items-center gap-1 rounded-xl bg-[#161616] border border-[#242424]" style={{ borderLeft: `3px solid ${color}` }}>
+            <React.Fragment key={t.key}>{swipeDelete(t,
+            <div className="flex items-center gap-1 rounded-xl bg-[#161616] border border-[#242424]" style={{ borderLeft: `3px solid ${color}` }}>
               <button type="button" onClick={() => openEditor(t)} className="flex-1 min-w-0 flex items-center gap-2 px-3.5 py-3 text-left">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className="block text-[16px] font-semibold text-white truncate">{t.name}</span>{kindTag}</span>
@@ -576,17 +568,17 @@ export default function MyTemplates() {
                 </span>
                 <ChevronRight className="w-4 h-4 shrink-0" style={{ color: color + "aa" }} />
               </button>
-              <div className="pr-1.5">{deleteControls(t)}</div>
-            </div>
+            </div>)}</React.Fragment>
           ) : (
             <div key={t.key} className="rounded-xl border overflow-hidden" style={{ borderColor: color + "40", borderLeftWidth: 3, borderLeftColor: color }}>
+              {swipeDelete(t,
               <button type="button" onClick={() => toggleOpen(t.key)} className="w-full flex items-center justify-between gap-2 px-3.5 py-3 bg-[#161616]">
                 <div className="min-w-0 text-left">
                   <p className="flex items-center gap-2"><span className="text-[16px] font-semibold text-white truncate">{t.name || `Untitled ${g.label.toLowerCase()}`}</span>{kindTag}</p>
                   {!t.open && summaryLine(t) && <p className="text-[13px] text-white/45 truncate mt-0.5">{summaryLine(t)}</p>}
                 </div>
                 <ChevronDown className={`w-4 h-4 text-white/40 transition-transform shrink-0 ${t.open ? "rotate-180" : ""}`} />
-              </button>
+              </button>)}
               {t.open && editorBody(t)}
             </div>
           ));
@@ -771,7 +763,7 @@ export default function MyTemplates() {
   const actsBlock = !isTech && ownCat === "manager" ? (
     oneAct
       ? (acts[0]
-        ? actRow(acts[0].name || "Your act", summaryLine(acts[0]) || "Members, stage plot, notes", "THE ACT", () => setActOpen(acts[0].key))
+        ? swipeDelete(acts[0], actRow(acts[0].name || "Your act", summaryLine(acts[0]) || "Members, stage plot, notes", "THE ACT", () => setActOpen(acts[0].key)))
         : actRow("Your act", "Add your members, stage plot and notes", "THE ACT", newAct))
       : actRow("Your acts", acts.length ? acts.map((t) => t.name || "Untitled act").join(", ") : "Add the acts you manage", `${acts.length} ACT${acts.length === 1 ? "" : "S"}`, () => setActsOpen(true))
   ) : null;
@@ -788,7 +780,7 @@ export default function MyTemplates() {
           <div className="rounded-xl border" style={{ borderColor: actColor + "40" }}>{editorBody(actT, desktop)}</div>
         ) : (
           <div className="flex flex-col gap-2">
-            {acts.map((t) => actRow(t.name || "Untitled act", summaryLine(t) || "Members, stage plot, notes", "ACT", () => setActOpen(t.key)))}
+            {acts.map((t) => <React.Fragment key={t.key}>{swipeDelete(t, actRow(t.name || "Untitled act", summaryLine(t) || "Members, stage plot, notes", "ACT", () => setActOpen(t.key)))}</React.Fragment>)}
             {!acts.length && <p className="m-0 py-2 text-[14px] text-white/50">No acts yet. Add each act you manage: their members, stage plot and notes load onto their events.</p>}
             <button type="button" onClick={newAct} className="min-h-[48px] rounded-[12px] border-[1.5px] border-dashed text-[14px] font-semibold flex items-center justify-center gap-1.5" style={{ borderColor: actColor + "66", color: actColor }}>
               <Plus className="w-4 h-4" strokeWidth={2.5} />{canAdd("artist") ? "Add an act" : "Host more acts"}

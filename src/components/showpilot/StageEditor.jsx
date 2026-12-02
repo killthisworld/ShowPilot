@@ -324,7 +324,8 @@ const BUS_DEFAULT = { IEM: "#EAB308", Monitor: "#F97316" };
 // instrument: Multi Track; only vocals: a mic.
 // Swipe a picked member's closed line left to show Remove (job 291); swipe
 // back or tap the line to hide it. A swipe isn't a tap, so it won't open them.
-function SwipeRemove({ children, onRemove, label = "member" }) {
+// Also the swipe-to-delete on My Templates' bars (job 486).
+export function SwipeRemove({ children, onRemove, label = "member", actionLabel = "Remove" }) {
   const W = 96;
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
@@ -353,9 +354,9 @@ function SwipeRemove({ children, onRemove, label = "member" }) {
   const swallow = useRef(false);
   return (
     <div className="relative w-full shrink-0 rounded-xl overflow-hidden">
-      <button type="button" onClick={onRemove} tabIndex={open ? 0 : -1} aria-hidden={!open} aria-label={`Remove ${label}`}
+      <button type="button" onClick={onRemove} tabIndex={open ? 0 : -1} aria-hidden={!open} aria-label={`${actionLabel} ${label}`}
         className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 font-semibold text-[14px] text-white" style={{ width: W, background: "#DC2626" }}>
-        <Trash2 className="w-4 h-4" />Remove
+        <Trash2 className="w-4 h-4" />{actionLabel}
       </button>
       <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { g.current = null; setDx(open ? -W : 0); }}
         onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); return; } if (open) { e.stopPropagation(); e.preventDefault(); setOpen(false); setDx(0); } }}
