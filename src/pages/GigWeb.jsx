@@ -782,7 +782,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
             <ShowDetail
               embeddedId={gig.id}
               banner={<EventBanner gig={gig} imageUrl={myIcon} title={title} />}
-              underBanner={<OnCallStrip gig={gig} ownerType={permissions?.owner_account_type || accountTypeOf(preferences)} canEdit onSetLightsToo={setLightsToo} />} actionSlot={actionSlot} beforeSave={<TasksButton token={token} className="w-11 h-11 ml-1" />} onSaved={() => { loadGig(); onGigChanged?.(); }} />
+              underBanner={<OnCallStrip gig={gig} ownerType={permissions?.owner_account_type || accountTypeOf(preferences)} canEdit onSetLightsToo={setLightsToo} />} lightsToo={!!gig?.engineer_info?.lighting?.same_as_audio} actionSlot={actionSlot} beforeSave={<TasksButton token={token} className="w-11 h-11 ml-1" />} onSaved={() => { loadGig(); onGigChanged?.(); }} />
           </Suspense>
         </div>
         {user && <BottomTabs />}
@@ -961,7 +961,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
         ) : editingShow ? (
           <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3 mb-4">
             <Suspense fallback={<div className="py-10 text-center text-white/40 text-sm">Loading show…</div>}>
-                <ShowDetail embeddedId={gig.id} onSaved={() => { loadGig(); onGigChanged?.(); }} />
+                <ShowDetail embeddedId={gig.id} lightsToo={!!gig?.engineer_info?.lighting?.same_as_audio} onSaved={() => { loadGig(); onGigChanged?.(); }} />
               </Suspense>
           </div>
         ) : (

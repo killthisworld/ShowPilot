@@ -8,7 +8,7 @@ import CueSheetWindow, { ActCuesButton, CueSheetButton } from "@/components/show
 import { getLdBandCues, saveLdBandCues } from "@/lib/ldStages";
 import { cueSheetHasAny } from "@/lib/cueSheet";
 import useMyVenueRig from "@/lib/useMyVenueRig";
-import { EventStageBuilder } from "@/components/showpilot/LdStageCard";
+import LdStageCard, { EventStageBuilder } from "@/components/showpilot/LdStageCard";
 import { StagePlotInbox } from "@/components/showpilot/StagePlotShare";
 import { LdActStage } from "@/components/showpilot/LdStageWindow";
 import { openCueSheetPdf } from "@/lib/cueSheetPdf";
@@ -83,7 +83,7 @@ const emptyBand = (role, sortOrder) => ({
 // banner (job 156): a node (the tech phone's EventBanner) shown on top; tapping
 // it opens / closes the event info block, which starts closed.
 // underBanner (job 205): shown right under the banner (engineers on call).
-export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, beforeSave = null, banner = null, underBanner = null } = {}) {
+export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, beforeSave = null, banner = null, underBanner = null, lightsToo: lightsTooProp = undefined } = {}) {
   const [infoOpen, setInfoOpen] = useState(false);
   const routeParams = useParams();
   const id = embeddedId || routeParams.id;
@@ -157,7 +157,12 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
   };
 
   const [show, setShow] = usePersistedState(`${draftKey}_show`, emptyShow);
-  const myVenueRig = useMyVenueRig(show?.venue, isLightingAccount); // the LD's rig here (job 377)
+  // The audio engineer also running lights (job 490): engineer_info.lighting.
+  // same_as_audio ("Also running lights"), live from the event web when it's
+  // embedded there. They get the 3D stage in Venue Info, like an LD's.
+  const engineerLightsToo = !isLightingAccount && (lightsTooProp !== undefined ? !!lightsTooProp : !!show?.engineer_info?.lighting?.same_as_audio);
+  const rigsVenue = isLightingAccount || engineerLightsToo;
+  const myVenueRig = useMyVenueRig(show?.venue, rigsVenue); // the LD's rig here (job 377)
   const [showFanPage, setShowFanPage] = useState(false);
   const [bands, setBands] = usePersistedState(`${draftKey}_bands`, [emptyBand("N/A", 0)]);
   // A stage plot an audio engineer sent this LD (job 400): each act's members
@@ -376,7 +381,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
   // ShowPilot account of their own.
   const loadVenueTemplate = (name, data) => {
     // An LD's venue template brings its 3D stage along (job 383).
-    setShow((s) => ({ ...s, ...venueFromTemplate(name, data, s), ...(isLightingAccount && data?.lighting_rig?.items?.length ? { lighting_rig: data.lighting_rig } : {}) }));
+    setShow((s) => ({ ...s, ...venueFromTemplate(name, data, s), ...(rigsVenue && data?.lighting_rig?.items?.length ? { lighting_rig: data.lighting_rig } : {}) }));
   };
   const loadArtistTemplate = (name, data) => {
     setBands((prev) => {
@@ -1237,8 +1242,15 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
             {/* The LD's 3D stage for this event (job 383). */}
             {/* Stage plots audio engineers sent this LD (job 400). */}
             {isLightingAccount && <div className="mb-3"><StagePlotInbox date={show.date} onLoad={loadSentPlot} /></div>}
-            {/* No 3D stage card here (job 431): the LD opens the stage from
-                each act in Performer; an empty one offers their templates. */}
+            {/* No 3D stage card here for the LD (job 431): they open the stage
+                from each act in Performer. The audio engineer also running
+                lights builds the venue's stage here (job 490); it's saved under
+                the venue's name, so the next event there brings it along. */}
+            {engineerLightsToo && (
+              <div className="mb-3">
+                <LdStageCard rig={show.lighting_rig || myVenueRig} venueName={show.venue} onChange={(r) => update("lighting_rig", r)} acts={bands} onActs={setBands} />
+              </div>
+            )}
             <VenueInfoFields
               value={show}
               onChange={update}
