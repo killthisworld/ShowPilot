@@ -217,7 +217,8 @@ export function SenderCircle({ center, color, desktop, onOpen = null }) {
 }
 
 // circles: [{ key, label, short?, hint?, required?, done, body: () => node,
-//   icon?: node | photo?: url | initials?: text, ring?: color }] (icon / photo: job 321)
+//   icon?: node | photo?: url | initials?: text, ring?: color, tint?: color }] (icon / photo: job 321)
+//   tint (job 488): a dot in that color on a circle added by the event type.
 // corner: { label, icon: Component, done?, body: () => node } for the top right (Additional services).
 // cornerBL: the same, for the bottom left (Tracks; job 224).
 // center.pane (job 332): { label, hint?, required?, done?, body: () => node }.
@@ -370,6 +371,7 @@ export default function IntakeKeyWeb({
             ) : (
               <span className={`${desktop ? "text-[13px]" : "text-[10px]"} font-bold leading-[1.05] text-center px-1 line-clamp-2`}>{c.short || shortLabel(c.label)}</span>
             )}
+            {c.tint && !c.done && <span aria-hidden="true" className="absolute right-[2%] top-[2%] w-[22%] h-[22%] rounded-full border-2 border-black" style={{ background: c.tint }} />}
             {face === "photo" && c.done && (
               <span aria-hidden="true" className="absolute -right-[4%] -top-[4%] w-[30%] h-[30%] rounded-full flex items-center justify-center" style={{ background: GREEN }}>
                 <Check className="w-[70%] h-[70%] text-[#0d0d0d]" strokeWidth={3.5} />

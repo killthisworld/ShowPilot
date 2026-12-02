@@ -43,7 +43,7 @@ import { venueFromTemplate, artistFromTemplate } from "@/lib/showTemplates";
 import { usePreferences } from "@/hooks/usePreferences";
 import { buildEventTypeOptions, addCustomEventType as addTypeToList, removeEventType } from "@/lib/eventTypes";
 import EventTypeIcon, { EventTypeChip } from "@/components/showpilot/EventTypeIcon";
-import EventTypePicker from "@/components/showpilot/EventTypePicker";
+import EventTypePicker, { TypePads } from "@/components/showpilot/EventTypePicker";
 import { metaFor } from "@/lib/eventTypeCatalog";
 import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
@@ -1183,10 +1183,19 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 <Pencil className="w-3 h-3" />
               </button>
             </div>
-            {/* The full picker (job 481): type, optional subcategory, or your own. */}
+            {/* Tech phones (job 488): the types as pads; More opens the full picker. */}
+            {techPhone ? (
+              <div className="mt-1.5">
+                {show.event_subtype && <div className="mb-2"><EventTypeChip type={show.event_type} subtype={show.event_subtype} meta={show.event_type_meta} size="sm" /></div>}
+                <TypePads value={show.event_type} preferences={preferences} onMore={() => setPickingType(true)}
+                  onChange={(t) => setShow((cur) => ({ ...cur, event_type: t, event_subtype: null, event_type_meta: metaFor(t, null, preferences) }))} />
+              </div>
+            ) : (
+            /* The full picker (job 481): type, optional subcategory, or your own. */
             <button type="button" onClick={() => setPickingType(true)} className="mt-1 h-11 w-52 bg-[#111] border border-[#222] rounded-md px-2 flex items-center text-left">
               {show.event_type ? <EventTypeChip type={show.event_type} subtype={show.event_subtype} meta={show.event_type_meta} size="sm" /> : <span className="text-white/60 text-base px-1">Select type</span>}
             </button>
+            )}
             {pickingType && (
               <EventTypePicker variant="sheet" eyebrow={(show.event_name || "THIS EVENT").toUpperCase()} title="Event type" nextLabel="Done"
                 value={{ type: show.event_type || "", subtype: show.event_subtype || "" }}

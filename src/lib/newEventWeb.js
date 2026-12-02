@@ -237,6 +237,15 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
   } else {
     schedule = times.filter(([, t]) => has(t)).map(([label, time]) => ({ id: uid(), label, time }));
   }
+  // The type's Timeline (job 488): each moment joins the run of show, filling
+  // a row with the same name or added after the others, kept in its order.
+  for (const r of (f.timeline || [])) {
+    const label = String(r.label || "").trim();
+    if (!label) continue;
+    const at = schedule.findIndex((x) => String(x.label || "").trim().toLowerCase() === label.toLowerCase());
+    if (at >= 0) { if (has(r.time) && !has(schedule[at].time)) schedule[at] = { ...schedule[at], time: r.time }; }
+    else schedule.push({ id: uid(), label, time: r.time || "" });
+  }
 
   // The techs this side is bringing go straight onto the event's Audio /
   // Lighting spots (job 326): a Fellow Pilot's card, or what was typed in.
@@ -370,6 +379,17 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
   for (const r of files) {
     try { await fileRecord(show.id, r); }
     catch (e) { console.error(e); warnings.push(`${r.title} didn't upload. Add it from the event's Paperwork.`); }
+  }
+
+  // The Board items left on (job 488) become tasks for their profile.
+  const boardTasks = Array.isArray(f.boardTasks) ? f.boardTasks : [];
+  if (boardTasks.length && show.share_token) {
+    let missed = 0;
+    for (const t of boardTasks) {
+      const { error: e } = await supabase.rpc("add_gig_task", { p_token: show.share_token, p_section: t.section, p_title: t.title });
+      if (e) { console.error(e); missed++; }
+    }
+    if (missed) warnings.push(`${missed} of the Board tasks didn't save. Add them from the event's Set up box.`);
   }
 
   return { show, invites, warnings };

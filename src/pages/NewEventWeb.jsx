@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DatesBody } from "@/components/showpilot/BookingFields";
 import { isDateTbd, requestLine } from "@/lib/dateRequest";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Clock, MapPin, Music, SlidersHorizontal, Megaphone, FileText, UserPlus, Building2, Check, X, Plus, MessageSquare, Mail, Copy, ArrowUp, Loader2, Upload } from "lucide-react";
+import { Clock, MapPin, Music, SlidersHorizontal, Megaphone, FileText, UserPlus, Building2, Check, X, Plus, MessageSquare, Mail, Copy, ArrowUp, Loader2, Upload, ListOrdered, ClipboardList } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import IntakeKeyWeb, { IntakeSent, useIsDesktop } from "@/components/showpilot/IntakeKeyWeb";
 import TimeSelect from "@/components/showpilot/TimeSelect";
@@ -15,7 +15,7 @@ import { useGoBack } from "@/lib/navHistory";
 import { usePreferences } from "@/hooks/usePreferences";
 import EventTypePicker from "@/components/showpilot/EventTypePicker";
 import { EventTypeChip } from "@/components/showpilot/EventTypeIcon";
-import { metaFor } from "@/lib/eventTypeCatalog";
+import { metaFor, typeInfo, SECTION_COLORS, SECTION_SHORT } from "@/lib/eventTypeCatalog";
 import {
   emptyForm, eventName, loadSources, actTemplate, onFileItems, uploadPromo, createEventFromWeb,
   PROMO_FORMATS, PROMO_LINK_KINDS, guessPromoLinkKind, has, dateSettled, venueFromSources, venueTimes, venueFileItems, uploadStagePlot,
@@ -643,6 +643,68 @@ export default function NewEventWeb({ side = "manager" }) {
     </div>
   );
 
+  // ---------- shaped by the event type (job 488) ----------
+  // The type adds two circles: Timeline (its run of show, to put times on)
+  // and Board (what it sets up, each item switched on or off; the ones left
+  // on become tasks for the right profile when the event is made).
+  const typeOf = typeVal.type ? typeInfo(typeVal.type, typeVal.subtype || null, metaFor(typeVal.type, typeVal.subtype, preferences), preferences) : null;
+  const rowId = () => Math.random().toString(36).slice(2, 9);
+  const timeline = f.timeline || (typeOf?.ros || []).map((label) => ({ id: `ros-${label}`, label, time: "" }));
+  const setTimeline = (rows) => set({ timeline: rows });
+  const boardItems = typeOf?.setup || [];
+  const boardOff = f.boardOff || {};
+  const boardOn = boardItems.filter((x) => !boardOff[x.title]);
+  const timelineBody = () => (
+    <div className="flex flex-col gap-2.5">
+      <p className={note}>Started from {typeOf.subtype ? `${typeOf.name} · ${typeOf.subtype}` : typeOf.name}. Put a time on each moment; it becomes the event's run of show.</p>
+      {timeline.map((r, i) => (
+        <div key={r.id} className="flex items-center gap-2 rounded-[12px] border border-[#262626] bg-[#101010] p-2">
+          <div className="w-[118px] shrink-0"><TimeSelect value={r.time} onChange={(v) => setTimeline(timeline.map((x) => (x.id === r.id ? { ...x, time: v } : x)))} color={typeOf.color} label={`${r.label || "moment"} time`} /></div>
+          <input value={r.label} onChange={(e) => setTimeline(timeline.map((x) => (x.id === r.id ? { ...x, label: e.target.value } : x)))} placeholder="Moment" aria-label="Moment" className={`${inputCls} min-w-0 flex-1`} />
+          {i > 0 && <button type="button" onClick={() => { const next = [...timeline]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setTimeline(next); }} aria-label={`Move ${r.label || "this moment"} earlier`} className="w-9 h-9 shrink-0 flex items-center justify-center text-white/60"><ArrowUp className="w-4 h-4" /></button>}
+          <button type="button" onClick={() => setTimeline(timeline.filter((x) => x.id !== r.id))} aria-label={`Take ${r.label || "this moment"} off`} className="w-9 h-9 shrink-0 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>
+        </div>
+      ))}
+      <button type="button" onClick={() => setTimeline([...timeline, { id: rowId(), label: "", time: "" }])} className="min-h-[46px] rounded-[12px] border border-dashed text-[14px] font-semibold flex items-center justify-center gap-1.5" style={{ borderColor: GREEN, color: GREEN }}><Plus className="w-4 h-4" />Add a moment</button>
+    </div>
+  );
+  const boardBody = () => (
+    <div className="flex flex-col gap-3">
+      <p className={note}>What {typeOf.subtype || typeOf.name} usually needs. Anything left on goes on the event's Board as a task for that profile. Add more on the event any time.</p>
+      {["venue", "manager", "engineer"].map((sec) => {
+        const items = boardItems.filter((x) => x.section === sec);
+        if (!items.length) return null;
+        return (
+          <div key={sec} className="flex flex-col rounded-[12px] border border-[#262626] bg-[#101010] overflow-hidden" style={{ borderLeft: `3px solid ${SECTION_COLORS[sec]}` }}>
+            <span className="px-3 pt-2.5 pb-1 text-[10.5px] tracking-[0.12em]" style={{ fontFamily: "'JetBrains Mono', monospace", color: SECTION_COLORS[sec] }}>{SECTION_SHORT[sec]}</span>
+            {items.map((x) => {
+              const on = !boardOff[x.title];
+              return (
+                <div key={x.title} className="min-h-[52px] pl-3 flex items-center gap-2 border-t border-[#1c1c1c]">
+                  <span className="flex-1 min-w-0 text-[14.5px] leading-snug" style={{ color: on ? "#fff" : "rgba(255,255,255,0.5)" }}>
+                    {x.title}
+                    {x.fromSub && <span className="block text-[10px] tracking-[0.08em]" style={{ fontFamily: "'JetBrains Mono', monospace", color: typeOf.color }}>{(typeOf.subtype || "").toUpperCase()}</span>}
+                  </span>
+                  <Toggle on={on} color={GREEN} label={x.title} onClick={() => set({ boardOff: { ...boardOff, [x.title]: on } })} />
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {typeOf.asks.length > 0 && (
+        <div className="flex flex-col gap-2 pt-1">
+          <span className={lab + " mb-0"}>INVITES ASK</span>
+          <div className="flex flex-wrap gap-1.5">{typeOf.asks.map((a) => <span key={a} className="h-7 px-2.5 rounded-lg border border-[#2a2a2a] text-[12.5px] text-white/80 inline-flex items-center">{a}</span>)}</div>
+        </div>
+      )}
+    </div>
+  );
+  const typeCircles = typeOf ? [
+    ...(timeline.length || typeOf.ros.length ? [{ key: "timeline", label: "Timeline", short: "Timeline", done: timeline.some((r) => has(r.time)), hint: "The moments of the night", icon: <ListOrdered />, tint: typeOf.color, body: timelineBody }] : []),
+    ...(boardItems.length ? [{ key: "board", label: `Board · ${boardOn.length}`, short: `Board · ${boardOn.length}`, done: boardOn.length > 0, hint: "What goes on the event's Board", icon: <ClipboardList />, tint: typeOf.color, body: boardBody }] : []),
+  ] : [];
+
   // ---------- the web ----------
   const crewDone = true;
   const namedActs = f.acts.filter((a) => has(a.name));
@@ -656,6 +718,7 @@ export default function NewEventWeb({ side = "manager" }) {
     { key: "promo", label: "Promo", short: "Promo", done: uploads.length > 0 || (f.promo.links || []).some((l) => has(l.url)), hint: "This show only", icon: <Megaphone />, body: promoBody },
     { key: "files", label: "House info", short: "House info", done: fileItems.some((it) => f.onFile[it.key] !== false), hint: "From My Template, on every event", icon: <Building2 />, body: filesBody },
     { key: "paper", label: "Paperwork", short: "Paperwork", done: paperCount > 0, hint: "Contract, insurance", icon: <FileText />, body: paperBody },
+    ...typeCircles,
     { key: "people", label: "Co-hosts", short: "Co-hosts", done: f.people.length > 0, hint: "A co-host or promoter", icon: <UserPlus />, body: peopleBody },
   ] : [
     { key: "show", label: "Date & times", short: "Date & times", required: true, done: dateSettled(f) && f.acts.length > 0, hint: pickAct ? "Who's playing, and when" : "When it is", icon: <Clock />, body: showBody },
@@ -664,6 +727,7 @@ export default function NewEventWeb({ side = "manager" }) {
     { key: "crew", label: "Sound / Lights", short: "Sound / Lights", done: crewDone, hint: "Who brings the engineer and the LD", icon: <SlidersHorizontal />, body: crewBody },
     // Create event stays simple (job 331): promo, paperwork and the rest are
     // added on the event afterwards; Book a date carries the full package.
+    ...typeCircles,
     { key: "people", label: "Co-hosts", short: "Co-hosts", done: f.people.length > 0, hint: "Anyone else on it", icon: <UserPlus />, body: peopleBody },
   ];
 
@@ -673,7 +737,11 @@ export default function NewEventWeb({ side = "manager" }) {
     if (!venueSide && !f.acts.length) { setError("Add who's playing first (in Date & times)."); return; }
     setSending(true); setError("");
     try {
-      const typed = typeVal.type ? { ...f, eventType: typeVal.type, eventSubtype: typeVal.subtype || "", eventTypeMeta: metaFor(typeVal.type, typeVal.subtype, preferences) } : f;
+      const typed = typeVal.type ? {
+        ...f, eventType: typeVal.type, eventSubtype: typeVal.subtype || "", eventTypeMeta: metaFor(typeVal.type, typeVal.subtype, preferences),
+        // Job 488: the Timeline's moments join the run of show; the Board items left on become tasks.
+        timeline: timeline.filter((r) => has(r.label)), boardTasks: boardOn.map((x) => ({ section: x.section, title: x.title })),
+      } : f;
       const out = await createEventFromWeb(user.id, sources, typed, side);
       setMade(out);
       setSent(true);
@@ -709,7 +777,7 @@ export default function NewEventWeb({ side = "manager" }) {
   if (typeStep && !made) {
     return (
       <EventTypePicker variant="page" value={typeVal} onChange={setTypeVal} eyebrow="NEW EVENT"
-        nextLabel="Next: the event" onNext={() => setTypeStep(false)} onSkip={() => { setTypeVal({ type: "", subtype: "" }); setTypeStep(false); }}
+        nextLabel="Set it up →" onNext={() => setTypeStep(false)} onSkip={() => { setTypeVal({ type: "", subtype: "" }); setTypeStep(false); }}
         onCancel={() => (tpl?.items?.length ? setChoosing(true) : goBack())} />
     );
   }

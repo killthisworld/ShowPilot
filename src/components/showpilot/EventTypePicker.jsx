@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Plus, X } from "lucide-react";
+import NightSky from "@/components/showpilot/NightSky";
 import { usePreferences } from "@/hooks/usePreferences";
 import { eventTypesFor, canonicalEventType } from "@/lib/eventTypes";
 import {
@@ -52,6 +53,8 @@ export default function EventTypePicker({
   const [err, setErr] = useState("");
   const [nt, setNt] = useState({ name: "", icon: "sparkles", color: CUSTOM_TYPE_COLORS[0], base: "concert" });
   const [ns, setNs] = useState({ name: "", adds: [] });
+  // Phones: what the picked type sets up opens under its summary (job 488).
+  const [details, setDetails] = useState(false);
 
   const type = canonicalEventType(value.type || "");
   const subtype = value.subtype || "";
@@ -223,8 +226,9 @@ export default function EventTypePicker({
             <p className="m-0 text-white font-bold text-[30px] leading-none truncate" style={{ fontFamily: COND }}>{sel.label}</p>
           </div>
         </div>
+        {(() => { const b = cards.find((c) => c.info.key === sel.key)?.blurb; return b ? <p className="m-0 -mt-1 text-[14px] leading-relaxed text-white/70">{b}</p> : null; })()}
         <div>
-          <p className={lbl + " mb-2"} style={{ fontFamily: MONO }}>SUBCATEGORY · OPTIONAL</p>
+          <p className={lbl + " mb-2"} style={{ fontFamily: MONO }}>{`KIND OF ${sel.name.toUpperCase()} · OPTIONAL`}</p>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" aria-pressed={!subtype} onClick={() => set({ subtype: "" })} style={pill(!subtype, sel.color)}>None</button>
             {subs.map((s) => (
@@ -233,62 +237,24 @@ export default function EventTypePicker({
             <button type="button" onClick={() => { setMode("newsub"); setErr(""); }} style={{ ...pill(false, G), color: G, border: `1.5px dashed ${G}` }}>+ Add</button>
           </div>
         </div>
-        {sel.setup.length > 0 && (
-          <div>
-            <p className={lbl + " mb-2"} style={{ fontFamily: MONO }}>ON THE BOARD</p>
-            <div className="flex flex-col gap-1.5">
-              {sel.setup.map((x) => (
-                <div key={x.title} className="flex items-center gap-2.5 text-[14px] text-white">
-                  <Check className="w-4 h-4 shrink-0" style={{ color: x.fromSub ? sel.color : G }} strokeWidth={2.6} />
-                  <span className="min-w-0">{x.title}</span>
-                  <span className="ml-auto shrink-0 text-[9.5px] tracking-[0.08em]" style={{ fontFamily: MONO, color: SECTION_COLORS[x.section] }}>{SECTION_SHORT[x.section]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        {(wide || details) && <TypeDetails sel={sel} />}
+        {!wide && (
+          <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} className="min-h-[44px] -mt-1 flex items-center justify-center gap-1.5 text-[13.5px] font-semibold text-white/75">
+            {details ? "Less" : "What it sets up"}<ChevronDown className={`w-4 h-4 transition-transform ${details ? "rotate-180" : ""}`} />
+          </button>
         )}
-        <div className="flex items-center gap-2.5 pt-3 border-t border-[#1f1f1f]">
-          <span className={lbl} style={{ fontFamily: MONO }}>SHOWS AS</span>
-          {chip(sel)}
-        </div>
       </div>
     );
   } else {
-    panel = <p className="m-0 text-white/50 text-[14px]">Pick a type to see what it sets up.</p>;
+    panel = <p className="m-0 text-white/60 text-[14px]">Tap a type on the web to see what it sets up.</p>;
   }
 
+  // The types as a web (job 488): the picked one sits in the middle, each
+  // type a circle in its own color, New type a dashed circle at the end.
   const grid = (
-    <div className="grid grid-cols-3 gap-2 md:gap-3">
-      {cards.map(({ name, info, mine, blurb, subs: cs }) => {
-        const on = info.key === sel?.key;
-        return (
-          <button key={name} type="button" aria-pressed={on} onClick={() => { set({ type: name, subtype: "" }); setMode("pick"); setErr(""); }}
-            className="rounded-[12px] md:rounded-[14px] flex flex-col md:flex-row items-center md:items-start gap-2 md:gap-3.5 p-2 md:p-4 min-h-[92px] md:min-h-[108px] text-center md:text-left"
-            style={{ background: on ? "#161616" : "#111", border: on ? `2px solid ${info.color}` : "1px solid #242424" }}>
-            <span className="w-9 h-9 md:w-11 md:h-11 rounded-[10px] md:rounded-xl flex items-center justify-center shrink-0" style={{ color: info.color, border: `1px solid ${info.color}`, background: "#0b0b0b" }}>
-              <Glyph icon={info.icon} className="w-5 h-5" />
-            </span>
-            <span className="flex flex-col gap-1 min-w-0">
-              <span className="flex items-center gap-2 justify-center md:justify-start">
-                <span className="text-white font-bold text-[15px] md:text-[22px] leading-none" style={{ fontFamily: COND }}>{name}</span>
-                {mine && <span className="hidden md:inline text-[9.5px] tracking-[0.1em] px-1.5 py-px rounded border" style={{ fontFamily: MONO, color: G, borderColor: G }}>YOURS</span>}
-              </span>
-              <span className="hidden md:block text-[13px] leading-snug text-white/60">{blurb}</span>
-              <span className="hidden md:block text-[10.5px] tracking-[0.06em] text-white/45 truncate" style={{ fontFamily: MONO }}>{cs.length ? cs.map((s) => s.name).join(" · ").toUpperCase() : "NO SUBCATEGORIES YET"}</span>
-            </span>
-          </button>
-        );
-      })}
-      <button type="button" onClick={() => { setMode("newtype"); setErr(""); }}
-        className="rounded-[12px] md:rounded-[14px] flex flex-col md:flex-row items-center justify-center md:justify-start gap-2 md:gap-3 p-2 md:p-4 min-h-[92px] md:min-h-[108px]"
-        style={{ color: G, background: mode === "newtype" ? "#141414" : "transparent", border: `1.5px dashed ${mode === "newtype" ? G : "#3a3a3a"}` }}>
-        <Plus className="w-5 h-5 shrink-0" />
-        <span className="flex flex-col gap-1 text-center md:text-left">
-          <span className="font-bold text-[15px] md:text-[22px] leading-none" style={{ fontFamily: COND }}>New type</span>
-          <span className="hidden md:block text-[13px] leading-snug text-white/60">Name it, pick an icon and color, and the type it starts like.</span>
-        </span>
-      </button>
-    </div>
+    <TypeWeb cards={cards} sel={sel} wide={wide} newOn={mode === "newtype"}
+      onPick={(name) => { set({ type: name, subtype: "" }); setMode("pick"); setErr(""); setDetails(false); }}
+      onNew={() => { setMode("newtype"); setErr(""); }} />
   );
 
   const footer = mode === "pick" && (
@@ -310,12 +276,12 @@ export default function EventTypePicker({
             <h1 className="m-0 mt-0.5 text-white font-bold text-[42px] leading-none" style={{ fontFamily: COND }}>{title}</h1>
           </div>
         </div>
-        <p className="hidden md:block m-0 max-w-[760px] text-[15px] leading-relaxed text-white/65">The type sets up what the event needs. A subcategory is optional and adds a few more things. Make your own type or subcategory any time.</p>
-        {(wide || mode === "pick") && grid}
-        {!wide && <div className="rounded-[14px] bg-[#111] border border-[#232323] p-3.5">{panel}</div>}
+        <p className="hidden md:block m-0 max-w-[760px] text-[15px] leading-relaxed text-white/65">Tap a type and it moves to the middle. It sets up what the event needs; a subcategory is optional and adds a few more things.</p>
+        {(wide || mode === "pick") && <div className="flex-1 flex items-center justify-center min-h-0">{grid}</div>}
+        {!wide && <div className="rounded-[18px] bg-[#0b0b0b]/95 border border-[#262626] p-4">{panel}</div>}
       </div>
       {wide && (
-        <aside className="flex flex-col w-[420px] shrink-0 border-l border-[#1f1f1f] bg-[#101010] min-h-0">
+        <aside className="flex flex-col w-[460px] shrink-0 border-l border-[#1f1f1f] bg-[#0b0b0b]/95 min-h-0">
           <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-8 pb-4">{panel}</div>
           {footer && <div className="px-7 pb-6 pt-2">{footer}</div>}
         </aside>
@@ -334,12 +300,13 @@ export default function EventTypePicker({
       </div>
     </div>
   );
-  const phoneFoot = !wide && footer && <div className=" shrink-0 px-4 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-[#1c1c1c] bg-[#0b0b0b]">{footer}</div>;
+  const phoneFoot = !wide && footer && <div className="shrink-0 px-4 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-[#1c1c1c] bg-[#0b0b0b]/95">{footer}</div>;
 
   if (variant === "sheet") {
     return (
       <div className="fixed inset-0 z-[80] bg-black/70 flex items-stretch md:items-center justify-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="relative w-full md:max-w-[1240px] h-full md:h-[min(860px,92vh)] bg-[#0b0b0b] md:rounded-2xl md:border md:border-[#262626] flex flex-col overflow-hidden text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+        <div className="relative isolate w-full md:max-w-[1240px] h-full md:h-[min(900px,94vh)] bg-black md:rounded-2xl md:border md:border-[#262626] flex flex-col overflow-hidden text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+          <NightSky seed="event-types" dim={0.35} />
           <button type="button" aria-label="Close" onClick={onCancel} className="hidden md:flex absolute top-4 right-4 z-10 w-9 h-9 rounded-full items-center justify-center text-white/70 hover:text-white bg-[#151515] border border-[#2a2a2a]"><X className="w-4 h-4" /></button>
           {phoneHead}
           {body}
@@ -349,10 +316,163 @@ export default function EventTypePicker({
     );
   }
   return (
-    <div className="fixed inset-0 bg-[#0b0b0b] flex flex-col text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div className="fixed inset-0 isolate bg-black flex flex-col text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <NightSky seed="event-types" dim={0.35} />
       {phoneHead}
       {body}
       {phoneFoot}
+    </div>
+  );
+}
+
+// ---------- the type web (job 488) ----------
+// Each type a circle on a ring in its own color; the picked one lit, and the
+// middle shows it (icon, name, subcategory). Phones and laptops share it; it
+// sizes itself to its box (square, up to 620px).
+function TypeWeb({ cards, sel, wide, newOn, onPick, onNew }) {
+  const nodes = [...cards.map((c) => ({ ...c, key: c.info.key })), { key: "__new", isNew: true }];
+  const N = nodes.length;
+  const node = N > 12 ? 13.5 : N > 10 ? 15 : 16.5; // % of the web
+  const R = 39;
+  const pos = (i) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / N;
+    return { x: 50 + R * Math.cos(a), y: 50 + R * Math.sin(a) };
+  };
+  const pts = nodes.map((_, i) => pos(i));
+  const SelIcon = sel ? (TYPE_ICONS[sel.icon] || CalendarDays) : null;
+  return (
+    <div className="relative mx-auto" style={{ width: wide ? "min(620px, 100%, calc(100vh - 250px))" : "min(100%, 400px)", aspectRatio: "1 / 1" }}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+        {pts.map((p, i) => <line key={`s${i}`} x1="50" y1="50" x2={p.x} y2={p.y} stroke="rgba(140,255,61,0.16)" strokeWidth="0.25" />)}
+        {pts.map((p, i) => { const q = pts[(i + 1) % N]; return <line key={`r${i}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="rgba(140,255,61,0.12)" strokeWidth="0.25" />; })}
+      </svg>
+      {nodes.map((n, i) => {
+        const p = pts[i];
+        const style = { left: `${p.x}%`, top: `${p.y}%`, width: `${node}%`, height: `${node}%` };
+        if (n.isNew) {
+          return (
+            <button key={n.key} type="button" onClick={onNew} aria-pressed={newOn} aria-label="New type"
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center"
+              style={{ ...style, color: G, border: `1.5px dashed ${G}`, background: newOn ? "rgba(140,255,61,0.12)" : "rgba(8,8,8,0.85)" }}>
+              <Plus className="w-[40%] h-[40%]" />
+              <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 w-[160%] text-center font-semibold leading-tight ${wide ? "text-[14px]" : "text-[11px]"}`} style={{ fontFamily: COND, color: G }}>New type</span>
+            </button>
+          );
+        }
+        const on = sel?.key === n.info.key;
+        const c = n.info.color;
+        return (
+          <button key={n.key} type="button" onClick={() => onPick(n.name)} aria-pressed={on} aria-label={n.name}
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center transition-[box-shadow,background-color] duration-200"
+            style={{ ...style, background: on ? c : "rgba(10,10,10,0.9)", border: `${on ? 2 : 1.5}px solid ${on ? c : `${c}88`}`, color: on ? "#0d0d0d" : c, boxShadow: on ? `0 0 0 5px ${c}33, 0 0 30px ${c}66` : "none" }}>
+            <Glyph icon={n.info.icon} className="w-[40%] h-[40%]" />
+            {n.mine && <span aria-hidden="true" className="absolute -top-[3%] -right-[3%] w-[24%] h-[24%] rounded-full border-2 border-black" style={{ background: G }} />}
+            <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 w-[170%] text-center font-semibold leading-[1.05] ${wide ? "text-[14.5px]" : "text-[11px]"}`}
+              style={{ fontFamily: COND, color: on ? "#fff" : "rgba(255,255,255,0.75)", textShadow: "0 1px 4px rgba(0,0,0,0.9)" }}>{n.name}</span>
+          </button>
+        );
+      })}
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full flex flex-col items-center justify-center text-center pointer-events-none"
+        style={{ width: "26%", height: "26%", background: "rgba(10,10,10,0.92)", border: `2px solid ${sel ? sel.color : "#333"}`, boxShadow: sel ? `0 0 50px ${sel.color}33` : "none" }}>
+        {sel ? (
+          <>
+            <SelIcon className="w-[30%] h-[30%]" style={{ color: sel.color }} />
+            <span className={`mt-1 px-2 font-bold leading-none text-white ${wide ? "text-[22px]" : "text-[15px]"} line-clamp-2`} style={{ fontFamily: COND }}>{sel.subtype || sel.name}</span>
+            {sel.subtype && <span className={`mt-1 tracking-[0.1em] ${wide ? "text-[10px]" : "text-[8.5px]"}`} style={{ fontFamily: MONO, color: sel.color }}>{sel.name.toUpperCase()}</span>}
+          </>
+        ) : (
+          <span className={`px-3 tracking-[0.12em] leading-snug ${wide ? "text-[11px]" : "text-[9px]"} text-white/60`} style={{ fontFamily: MONO }}>PICK A TYPE</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// What a picked type sets up (job 488): the Board items by profile, the run of
+// show it starts from, and what invites ask.
+function TypeDetails({ sel }) {
+  const lanes = ["venue", "manager", "engineer"].map((sec) => ({ sec, items: sel.setup.filter((x) => x.section === sec) })).filter((l) => l.items.length);
+  return (
+    <>
+      {lanes.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className={lbl} style={{ fontFamily: MONO }}>STARTS THE BOARD WITH · YOU PICK WHAT STAYS</p>
+          {lanes.map((l) => (
+            <div key={l.sec} className="flex flex-col gap-1.5 rounded-xl bg-[#0e0e0e] border border-[#1e1e1e] px-3 py-2.5" style={{ borderLeft: `3px solid ${SECTION_COLORS[l.sec]}` }}>
+              <p className="m-0 text-[10px] tracking-[0.12em]" style={{ fontFamily: MONO, color: SECTION_COLORS[l.sec] }}>{SECTION_SHORT[l.sec]}</p>
+              {l.items.map((x) => (
+                <div key={x.title} className="flex items-start gap-2 text-[13.5px] leading-snug text-white">
+                  <Check className="w-4 h-4 mt-px shrink-0" style={{ color: x.fromSub ? sel.color : G }} strokeWidth={2.6} />
+                  <span className="min-w-0 flex-1">{x.title}</span>
+                  {x.fromSub && <span className="shrink-0 text-[9.5px] tracking-[0.08em] pt-0.5" style={{ fontFamily: MONO, color: sel.color }}>{(sel.subtype || "").toUpperCase()}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {sel.ros.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <p className={lbl} style={{ fontFamily: MONO }}>RUN OF SHOW STARTS AS</p>
+          <div className="relative flex gap-1">
+            <span aria-hidden="true" className="absolute left-[8%] right-[8%] top-[5px] h-[2px]" style={{ background: `${sel.color}55` }} />
+            {sel.ros.map((t, i) => (
+              <div key={t} className="relative flex-1 min-w-0 flex flex-col items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full border-2" style={{ borderColor: sel.color, background: i === 0 ? sel.color : "#0b0b0b" }} />
+                <span className="text-[13px] font-semibold leading-[1.05] text-center text-white/80" style={{ fontFamily: COND }}>{t}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {sel.asks.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className={lbl} style={{ fontFamily: MONO }}>INVITES ASK</p>
+          <div className="flex flex-wrap gap-1.5">
+            {sel.asks.map((a) => <span key={a} className="h-7 px-2.5 rounded-lg border border-[#2a2a2a] bg-[#101010] inline-flex items-center text-[12.5px] text-white/85">{a}</span>)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Tech phones (job 488): the types as pads, like the lighting desk's cue pads.
+// One tap sets it; the lit pad is the event's type. "More" opens the full
+// picker for subcategories and your own types. Under it, the tech's side of
+// that type: their Board items and the run of show it starts from.
+export function TypePads({ value, onChange, onMore, preferences }) {
+  const type = canonicalEventType(value || "");
+  const list = eventTypesFor(preferences, [], type || null);
+  const sel = type ? typeInfo(type, null, null, preferences) : null;
+  const mine = sel ? sel.setup.filter((x) => x.section === "engineer") : [];
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-3 gap-2">
+        {list.map((name) => {
+          const info = typeInfo(name, null, null, preferences);
+          const on = info.key === sel?.key;
+          return (
+            <button key={name} type="button" aria-pressed={on} onClick={() => onChange(name)}
+              className="min-h-[76px] rounded-xl p-2.5 flex flex-col justify-between items-start text-left"
+              style={{ background: on ? info.color : "#0e0e0e", border: `1.5px solid ${on ? info.color : `${info.color}66`}`, color: on ? "#0d0d0d" : "#fff", boxShadow: on ? `0 0 22px ${info.color}55` : "none" }}>
+              <span className="w-full flex items-center justify-between">
+                <Glyph icon={info.icon} className="w-5 h-5" style={{ color: on ? "#0d0d0d" : info.color }} />
+                <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: on ? "#0d0d0d" : "#333" }} />
+              </span>
+              <span className="text-[15px] font-bold leading-none" style={{ fontFamily: COND }}>{name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" onClick={onMore} className="min-h-[44px] rounded-xl border border-dashed border-[#3a3a3a] text-[13.5px] font-semibold text-white/80">More: kind of event, or your own type</button>
+      {sel && (mine.length > 0 || sel.ros.length > 0) && (
+        <div className="rounded-xl bg-[#0b0b0b] border border-[#222] px-3 py-2.5 flex flex-col gap-1">
+          <p className="m-0 text-[10px] tracking-[0.12em]" style={{ fontFamily: MONO, color: SECTION_COLORS.engineer }}>{`YOUR SIDE OF ${(sel.subtype || sel.name).toUpperCase()}`}</p>
+          {mine.map((x) => <span key={x.title} className="text-[14px] text-white">{x.title}</span>)}
+          {sel.ros.length > 0 && <span className="text-[12.5px] text-white/60 leading-snug">Run of show: {sel.ros.join(" · ")}</span>}
+        </div>
+      )}
     </div>
   );
 }
