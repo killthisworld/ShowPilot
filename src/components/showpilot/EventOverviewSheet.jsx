@@ -17,7 +17,7 @@ import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import { usePreferences } from "@/hooks/usePreferences";
 import { feedRows, canWorkSection } from "@/lib/eventFeed";
 import { roleStatus } from "@/lib/inviteGroups";
-import { eventTypeColor } from "@/lib/eventTypes";
+import { eventTypeColor, eventTypeLabel } from "@/lib/eventTypes";
 import { HOLDERS, WEB_ROLES, WEB_LABELS } from "@/lib/eventRoles";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
@@ -161,7 +161,7 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
           </button>
         )}
         {gig.event_type && (
-          <span className="self-start text-[10px] tracking-[0.1em] px-2 py-[3px] rounded mb-2" style={{ fontFamily: SCENE_MONO, color, background: "rgba(0,0,0,0.55)", border: `1px solid ${color}66` }}>{gig.event_type.toUpperCase()}</span>
+          <span className="self-start text-[10px] tracking-[0.1em] px-2 py-[3px] rounded mb-2" style={{ fontFamily: SCENE_MONO, color, background: "rgba(0,0,0,0.55)", border: `1px solid ${color}66` }}>{eventTypeLabel(gig).toUpperCase()}</span>
         )}
         <h1 className="m-0 text-[32px] leading-[1.05] font-bold text-white tracking-[0.02em]" style={{ fontFamily: SCENE_FONT }}>{title}</h1>
         <p className="m-0 mt-1.5 text-[12px] tracking-[0.08em] text-white/75 uppercase" style={{ fontFamily: SCENE_MONO }}>

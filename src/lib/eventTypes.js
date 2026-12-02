@@ -5,23 +5,41 @@
 // one of their events (including linked gigs someone else typed in).
 export const BUILT_IN_EVENT_TYPES = [
   "Concert",
-  "Comedy Show",
-  "Theatre Play",
-  "Corporate Event",
-  "Private Party",
+  "Club / DJ Night",
   "Festival",
+  "Comedy Show",
+  "Theatre",
+  "Corporate Event",
+  "Private Event",
   "Open Mic",
+  "Livestream",
 ];
+
+// Old names for built-ins (job 481 renamed two). Events and preferences that
+// still say the old name are read as the new one everywhere: lists, filters,
+// colors, icons and the type's setup.
+const TYPE_ALIASES = {
+  "theatre play": "Theatre",
+  "private party": "Private Event",
+};
+export function canonicalEventType(type) {
+  const t = typeof type === "string" ? type.trim() : "";
+  if (!t) return "";
+  const lower = t.toLowerCase();
+  if (TYPE_ALIASES[lower]) return TYPE_ALIASES[lower];
+  const built = BUILT_IN_EVENT_TYPES.find((b) => b.toLowerCase() === lower);
+  return built || t;
+}
 
 // `hidden` is preferences.hidden_event_types: types this person deleted from
 // their list (built-ins included). They drop out of every list and filter;
 // `keep` (an event's current type) always stays so its picker still shows it.
 export function buildEventTypeOptions(shows = [], customTypes = [], hidden = [], keep = null) {
-  const gone = new Set((hidden || []).map((h) => String(h).trim().toLowerCase()));
-  const keepKey = typeof keep === "string" ? keep.trim().toLowerCase() : "";
+  const gone = new Set((hidden || []).map((h) => canonicalEventType(String(h)).toLowerCase()));
+  const keepKey = typeof keep === "string" ? canonicalEventType(keep).toLowerCase() : "";
   const seen = new Map();
   const add = (t) => {
-    const trimmed = typeof t === "string" ? t.trim() : "";
+    const trimmed = typeof t === "string" ? canonicalEventType(t) : "";
     if (!trimmed) return;
     const key = trimmed.toLowerCase();
     if (gone.has(key) && key !== keepKey) return;
@@ -38,9 +56,13 @@ export function buildEventTypeOptions(shows = [], customTypes = [], hidden = [],
 export const eventTypesFor = (preferences, shows = [], keep = null) =>
   buildEventTypeOptions(shows, preferences?.custom_event_types, preferences?.hidden_event_types, keep);
 
+// What an event's type reads as (job 481): its subcategory if it has one
+// ("Wedding"), else the type ("Private Event"). The icon stays the type's.
+export const eventTypeLabel = (show) => (show?.event_subtype || "").trim() || canonicalEventType(show?.event_type || "");
+
 export function matchesEventType(show, filter) {
   if (!filter || filter === "all") return true;
-  return (show.event_type || "").trim().toLowerCase() === filter.toLowerCase();
+  return canonicalEventType(show.event_type || "").toLowerCase() === canonicalEventType(filter).toLowerCase();
 }
 
 // ---- Genres -------------------------------------------------------------
@@ -92,7 +114,7 @@ export async function addCustomEventType(preferences, rawName) {
   const existing = preferences?.custom_event_types || [];
   const hidden = preferences?.hidden_event_types || [];
   const k = name.toLowerCase();
-  const wasHidden = hidden.some((h) => String(h).trim().toLowerCase() === k);
+  const wasHidden = hidden.some((h) => canonicalEventType(String(h)).toLowerCase() === canonicalEventType(k).toLowerCase());
   const all = buildEventTypeOptions([], existing);
   const dupe = all.find((t) => t.toLowerCase() === k);
   if (dupe && !wasHidden) return dupe;
@@ -101,7 +123,7 @@ export async function addCustomEventType(preferences, rawName) {
   // Adding a name that was deleted brings it back.
   const patch = { user_id: user.id };
   if (!dupe) patch.custom_event_types = [...existing, name];
-  if (wasHidden) patch.hidden_event_types = hidden.filter((h) => String(h).trim().toLowerCase() !== k);
+  if (wasHidden) patch.hidden_event_types = hidden.filter((h) => canonicalEventType(String(h)).toLowerCase() !== canonicalEventType(k).toLowerCase());
   const { error } = await supabase.from("user_preferences").upsert(patch, { onConflict: "user_id" });
   if (error) throw error;
   announceTypes(dupe || name);
@@ -128,7 +150,7 @@ export async function removeEventType(preferences, rawName) {
   };
   // Always remembered as hidden too: built-ins are always offered, and any
   // type still on an event would otherwise come back into the lists.
-  if (!hidden.some((h) => String(h).trim().toLowerCase() === k)) patch.hidden_event_types = [...hidden, name];
+  if (!hidden.some((h) => canonicalEventType(String(h)).toLowerCase() === canonicalEventType(name).toLowerCase())) patch.hidden_event_types = [...hidden, name];
   const { error } = await supabase.from("user_preferences").upsert(patch, { onConflict: "user_id" });
   if (error) throw error;
   setMyEventTypeColors(colors, { announce: true });
@@ -140,7 +162,7 @@ export async function restoreEventType(preferences, rawName) {
   const k = (rawName || "").trim().toLowerCase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not logged in");
-  const hidden = (preferences?.hidden_event_types || []).filter((h) => String(h).trim().toLowerCase() !== k);
+  const hidden = (preferences?.hidden_event_types || []).filter((h) => canonicalEventType(String(h)).toLowerCase() !== canonicalEventType(k).toLowerCase());
   const { error } = await supabase.from("user_preferences").upsert({ user_id: user.id, hidden_event_types: hidden }, { onConflict: "user_id" });
   if (error) throw error;
   announceTypes(rawName);
@@ -174,10 +196,12 @@ export const EVENT_TYPE_COLORS = {
   "concert": "#A78BFA",
   "comedy show": "#F87171",
   "festival": "#2DD4BF",
-  "theatre play": "#D946EF",
+  "theatre": "#D946EF",
   "corporate event": "#22D3EE",
-  "private party": "#FF7A45",
+  "private event": "#FF7A45",
   "open mic": "#E8D5A6",
+  "club / dj night": "#F472B6",
+  "livestream": "#FBBF24",
   "other": "#CBD5E1",
 };
 const CUSTOM_TYPE_PALETTE = ["#F87171", "#2DD4BF", "#A78BFA", "#22D3EE", "#D946EF", "#FF7A45", "#E8D5A6"];
@@ -196,7 +220,7 @@ export function typeBarBackground(color, base = "#111111") {
   return `linear-gradient(90deg, ${color}2e 0%, ${color}12 45%, ${base} 100%), ${base}`;
 }
 
-const typeKey = (type) => (type || "").trim().toLowerCase();
+const typeKey = (type) => canonicalEventType(type || "").toLowerCase();
 const HEX = /^#[0-9a-f]{6}$/i;
 
 // The signed-in person's own picks, keyed by lowercased type. Kept in
@@ -228,6 +252,17 @@ export function setMyEventTypeColors(map, { announce = false } = {}) {
 }
 export function getMyEventTypeColors() {
   return myColors;
+}
+
+// The signed-in person's own custom types and subcategories
+// (user_preferences.event_type_settings; job 481), kept in memory so icons
+// and labels on screens without preferences still resolve them.
+let myTypeSettings = {};
+export function setMyEventTypeSettings(settings) {
+  myTypeSettings = settings && typeof settings === "object" ? settings : {};
+}
+export function getMyEventTypeSettings() {
+  return myTypeSettings;
 }
 
 // The built-in or name-derived color, ignoring anyone's own picks - for

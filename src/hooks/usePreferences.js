@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { readPendingAccountType, clearPendingAccountType } from "@/lib/pendingAccountType";
 import { readPendingDj, clearPendingDj, rememberDj, isDjMode } from "@/lib/djMode";
-import { setMyEventTypeColors, EVENT_COLORS_EVENT, EVENT_TYPES_EVENT } from "@/lib/eventTypes";
+import { setMyEventTypeColors, setMyEventTypeSettings, EVENT_COLORS_EVENT, EVENT_TYPES_EVENT } from "@/lib/eventTypes";
 import { rememberProfile } from "@/lib/accounts";
 import { rememberAccountType } from "@/lib/accountTypeStyle";
 
@@ -54,6 +54,7 @@ export function usePreferences() {
         // This person's own event-type colors, set before the state update so
         // everything that re-renders with it already uses them.
         setMyEventTypeColors(existing.event_type_colors);
+        setMyEventTypeSettings(existing.event_type_settings);
         rememberProfile(user.id, existing);
         rememberAccountType(existing.account_type || "engineer");
         rememberDj(isDjMode(existing));
@@ -96,6 +97,7 @@ export function usePreferences() {
         }
         clearPendingDj();
         setMyEventTypeColors(row?.event_type_colors);
+        setMyEventTypeSettings(row?.event_type_settings);
         rememberProfile(user.id, row);
         rememberAccountType(row?.account_type || accountType);
         setPreferences(row);

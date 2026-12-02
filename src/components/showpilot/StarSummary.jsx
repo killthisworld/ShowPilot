@@ -3,7 +3,7 @@ import { eventTitle } from "@/lib/eventTitle";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { X, MapPin, Link2 } from "lucide-react";
-import { eventTypeColor } from "@/lib/eventTypes";
+import { eventTypeColor, eventTypeLabel } from "@/lib/eventTypes";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 
 // What opens when you tap a star in a Logbook: your own (/logbook), a fellow
@@ -85,7 +85,7 @@ export default function StarSummary({ show, color, onClose, children }) {
             <div className="flex items-center gap-1.5 flex-wrap mb-2">
               {gig.event_type && (
                 <span className="text-[10px] tracking-[0.1em] px-2 py-[3px] rounded" style={{ fontFamily: SCENE_MONO, color: typeColor, background: "rgba(0,0,0,0.55)", border: `1px solid ${typeColor}66` }}>
-                  {gig.event_type.toUpperCase()}
+                  {eventTypeLabel(gig).toUpperCase()}
                 </span>
               )}
               {gig.is_linked && (

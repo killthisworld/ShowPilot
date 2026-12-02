@@ -1,4 +1,5 @@
 import { normalizeRig } from "@/lib/lightingRig";
+import { BUILT_IN_EVENT_TYPES } from "@/lib/eventTypes";
 import React, { useState, useEffect } from "react";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
 import { usePersistedState, clearPersistedState } from "@/hooks/usePersistedState";
@@ -18,7 +19,7 @@ import EventOverviewCard from "@/components/showpilot/EventOverviewCard";
 import { intakeCircles } from "@/components/showpilot/IntakeFields";
 import { Disc3 } from "lucide-react";
 
-const EVENT_TYPES = ["Concert", "Comedy Show", "Theatre Play", "Corporate Event", "Private Party", "Festival", "Open Mic", "Other"];
+const EVENT_TYPES = [...BUILT_IN_EVENT_TYPES, "Other"];
 
 
 const formatPhoneNumber = (value) => {

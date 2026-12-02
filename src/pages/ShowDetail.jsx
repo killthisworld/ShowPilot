@@ -42,7 +42,9 @@ import PerformerFields from "@/components/showpilot/PerformerFields";
 import { venueFromTemplate, artistFromTemplate } from "@/lib/showTemplates";
 import { usePreferences } from "@/hooks/usePreferences";
 import { buildEventTypeOptions, addCustomEventType as addTypeToList, removeEventType } from "@/lib/eventTypes";
-import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
+import EventTypeIcon, { EventTypeChip } from "@/components/showpilot/EventTypeIcon";
+import EventTypePicker from "@/components/showpilot/EventTypePicker";
+import { metaFor } from "@/lib/eventTypeCatalog";
 import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
@@ -348,6 +350,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
   }, [bands, activeBandIndex]);
 
   const update = (field, val) => setShow((s) => ({ ...s, [field]: val }));
+  const [pickingType, setPickingType] = useState(false);
 
   // The fan page is published from its own sheet; after it closes, re-read
   // whether it's live so the LIVE / OFF label here stays right.
@@ -521,7 +524,11 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         contacts: show.contacts, power_notes: show.power_notes, date: show.date,
         ...(show.icon_url !== undefined ? { icon_url: show.icon_url } : {}),
         ...(show.lighting_rig ? { lighting_rig: show.lighting_rig } : {}), // the LD's 3D stage (job 383)
-        venue_checklist: show.venue_checklist, event_type: show.event_type, frequency_scope: show.frequency_scope, done: show.done, event_name: show.event_name,
+        venue_checklist: show.venue_checklist, event_type: show.event_type,
+        // Subcategory + custom-type snapshot (job 481), once the event has them.
+        ...(show.event_subtype !== undefined ? { event_subtype: show.event_subtype || null } : {}),
+        ...(show.event_type_meta !== undefined ? { event_type_meta: show.event_type_meta || null } : {}),
+        frequency_scope: show.frequency_scope, done: show.done, event_name: show.event_name,
         band_name: headliner.band_name, genre_tag: headliner.genre_tag,
         genre_tags: headliner.genre_tags, genre_color: headliner.genre_color,
         stage_plot_url: headliner.stage_plot_url, stage_plot_files: headliner.stage_plot_files,
@@ -874,7 +881,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
           <div>
             <Label className="text-white/50 text-xs">Event Icon</Label>
             <div className="mt-1 flex items-center gap-3">
-              <EventTypeIcon type={show.event_type || "Other"} imageUrl={show.icon_url} size={44} />
+              <EventTypeIcon type={show.event_type || "Other"} meta={show.event_type_meta} imageUrl={show.icon_url} size={44} />
               <label className="text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 text-white/70 hover:text-white hover:border-white/30 cursor-pointer">
                 {uploadingIcon ? "Uploading..." : show.icon_url ? "Change image" : "Upload image"}
                 <input type="file" accept="image/*" className="hidden" disabled={uploadingIcon} onChange={handleIconUpload} />
@@ -1176,23 +1183,16 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 <Pencil className="w-3 h-3" />
               </button>
             </div>
-            <Select
-              value={show.event_type || ""}
-              onValueChange={(v) => {
-                if (v === "__add_new__") addCustomEventType();
-                else update("event_type", v);
-              }}
-            >
-              <SelectTrigger className="mt-1 h-11 bg-[#111] border-[#222] text-white text-base w-52">
-                <SelectValue placeholder="Select type" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
-                {buildEventTypeOptions([], preferences?.custom_event_types, preferences?.hidden_event_types, show.event_type).map((t) => (
-                  <SelectItem key={t} value={t}>{t}</SelectItem>
-                ))}
-              <SelectItem value="__add_new__">Other / Add New</SelectItem>
-              </SelectContent>
-            </Select>
+            {/* The full picker (job 481): type, optional subcategory, or your own. */}
+            <button type="button" onClick={() => setPickingType(true)} className="mt-1 h-11 w-52 bg-[#111] border border-[#222] rounded-md px-2 flex items-center text-left">
+              {show.event_type ? <EventTypeChip type={show.event_type} subtype={show.event_subtype} meta={show.event_type_meta} size="sm" /> : <span className="text-white/60 text-base px-1">Select type</span>}
+            </button>
+            {pickingType && (
+              <EventTypePicker variant="sheet" eyebrow={(show.event_name || "THIS EVENT").toUpperCase()} title="Event type" nextLabel="Done"
+                value={{ type: show.event_type || "", subtype: show.event_subtype || "" }}
+                onChange={(v) => setShow((cur) => ({ ...cur, event_type: v.type || null, event_subtype: v.subtype || null, event_type_meta: v.type ? metaFor(v.type, v.subtype, preferences) : null }))}
+                onNext={() => setPickingType(false)} onCancel={() => setPickingType(false)} />
+            )}
           </div>
           {!techPhone && eventIconField}
           {/* Fan page: set up from the event once it exists, not while creating it.

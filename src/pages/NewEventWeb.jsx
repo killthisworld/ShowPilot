@@ -12,6 +12,10 @@ import { TemplateChooser, SaveAsTemplate } from "@/components/showpilot/Template
 import { eventSnapshot, eventTemplateLine } from "@/lib/eventTemplate";
 import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
 import { useGoBack } from "@/lib/navHistory";
+import { usePreferences } from "@/hooks/usePreferences";
+import EventTypePicker from "@/components/showpilot/EventTypePicker";
+import { EventTypeChip } from "@/components/showpilot/EventTypeIcon";
+import { metaFor } from "@/lib/eventTypeCatalog";
 import {
   emptyForm, eventName, loadSources, actTemplate, onFileItems, uploadPromo, createEventFromWeb,
   PROMO_FORMATS, PROMO_LINK_KINDS, guessPromoLinkKind, has, dateSettled, venueFromSources, venueTimes, venueFileItems, uploadStagePlot,
@@ -112,6 +116,11 @@ export default function NewEventWeb({ side = "manager" }) {
   // pick-a-template screen first; fromTpl is the name of the one in use.
   const [tpl, setTpl] = useState(null);
   const [choosing, setChoosing] = useState(false);
+  // What kind of event (job 481): its own first step, before the web.
+  // Skippable; changeable later from the web or the event page.
+  const { preferences } = usePreferences();
+  const [typeVal, setTypeVal] = useState({ type: "", subtype: "" });
+  const [typeStep, setTypeStep] = useState(true);
   const [fromTpl, setFromTpl] = useState("");
   const promoInput = useRef(null);
   const promoFor = useRef("");
@@ -664,7 +673,8 @@ export default function NewEventWeb({ side = "manager" }) {
     if (!venueSide && !f.acts.length) { setError("Add who's playing first (in Date & times)."); return; }
     setSending(true); setError("");
     try {
-      const out = await createEventFromWeb(user.id, sources, f, side);
+      const typed = typeVal.type ? { ...f, eventType: typeVal.type, eventSubtype: typeVal.subtype || "", eventTypeMeta: metaFor(typeVal.type, typeVal.subtype, preferences) } : f;
+      const out = await createEventFromWeb(user.id, sources, typed, side);
       setMade(out);
       setSent(true);
     } catch (e) {
@@ -693,6 +703,14 @@ export default function NewEventWeb({ side = "manager" }) {
         line="Start from one of your event templates and just add the date, or start fresh."
         items={tpl.items.map((x) => ({ ...x, line: eventTemplateLine(x) }))}
         onPick={pickTemplate} onFresh={() => pickTemplate("")} onBack={() => goBack()} />
+    );
+  }
+
+  if (typeStep && !made) {
+    return (
+      <EventTypePicker variant="page" value={typeVal} onChange={setTypeVal} eyebrow="NEW EVENT"
+        nextLabel="Next: the event" onNext={() => setTypeStep(false)} onSkip={() => { setTypeVal({ type: "", subtype: "" }); setTypeStep(false); }}
+        onCancel={() => (tpl?.items?.length ? setChoosing(true) : goBack())} />
     );
   }
 
@@ -757,6 +775,10 @@ export default function NewEventWeb({ side = "manager" }) {
         sendLabel="Create event"
         belowSend={tpl ? (
           <>
+          {/* The event's type (job 481): change it here before creating. */}
+          <button type="button" onClick={() => setTypeStep(true)} className="min-h-[44px] flex items-center justify-center gap-2 text-[14px] font-semibold text-white/80">
+            {typeVal.type ? <><EventTypeChip type={typeVal.type} subtype={typeVal.subtype} size="sm" /><span style={{ color: ACCENT }}>Change type</span></> : <span style={{ color: ACCENT }}>Pick the event type</span>}
+          </button>
           {/* Use a template (job 447): back to the list of event templates. */}
           {tpl.items.length > 0 && <button type="button" onClick={() => setChoosing(true)} className="min-h-[44px] text-[14px] font-semibold" style={{ color: ACCENT }}>Use a template</button>}
           <SaveAsTemplate color={ACCENT} current={fromTpl} names={tpl.items.map((x) => x.name)}

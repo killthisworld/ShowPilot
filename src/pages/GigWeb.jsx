@@ -29,8 +29,10 @@ import { profilePercent } from "@/lib/profileProgress";
 const OWNER_ROLE = { venue: "venue", manager: "manager", band: "band", engineer: "engineer", lighting: "lighting" };
 import BoardOverview from "@/components/showpilot/BoardOverview";
 import ImageCropModal from "@/components/showpilot/ImageCropModal";
-import EventTypeIcon, { EventTypeGlyph } from "@/components/showpilot/EventTypeIcon";
-import { eventTypeColor, buildEventTypeOptions } from "@/lib/eventTypes";
+import EventTypeIcon, { EventTypeGlyph, EventTypeChip } from "@/components/showpilot/EventTypeIcon";
+import EventTypePicker from "@/components/showpilot/EventTypePicker";
+import { metaFor, typeInfo } from "@/lib/eventTypeCatalog";
+import { eventTypeColor, buildEventTypeOptions, canonicalEventType } from "@/lib/eventTypes";
 import { fetchMyIcons, uploadIconImage, saveMyIcon } from "@/lib/eventIcons";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { normalizeLink, isTruncatedLink } from "@/lib/links";
@@ -45,6 +47,7 @@ import { TasksButton } from "@/components/showpilot/TasksPopup";
 import { myOpenTasks } from "@/lib/myTasks";
 import { WEB_ROLES, WEB_CIRCLES, CIRCLE_SIDES, WEB_LABELS, HOLDERS, SECTION_HOLDERS, sectionOf } from "@/lib/eventRoles";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
+import EventTypeSetup from "@/components/showpilot/EventTypeSetup";
 
 // Short console-style codes for the role channel buttons.
 const ROLE_CODES = { venue: "VENUE", manager: "MGMT", band: "ARTIST", engineer: "AUDIO", lighting: "LIGHTS" };
@@ -795,10 +798,10 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           <button onClick={goBack} className="p-1 text-white/60 hover:text-white shrink-0">
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <EventTypeIcon type={gig.event_type} imageUrl={myIcon || gig.icon_url} size={36} />
+          <EventTypeIcon type={gig.event_type} meta={gig.event_type_meta} imageUrl={myIcon || gig.icon_url} size={36} />
           <div className="min-w-0">
             <h1 className="text-white font-semibold text-xl leading-tight truncate tracking-wide">{title}</h1>
-            <p className="text-white/40 text-[10px] mt-0.5 truncate uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[gig.event_type, dateLabel, gig.venue].filter(Boolean).join(" · ") || "Tap a role to see status"}</p>
+            <p className="text-white/40 text-[10px] mt-0.5 truncate uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[gig.event_subtype || canonicalEventType(gig.event_type || ""), dateLabel, gig.venue].filter(Boolean).join(" · ") || "Tap a role to see status"}</p>
           </div>
           {actionButtons}
         </div>
@@ -895,7 +898,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
             {(myIcon || gig.icon_url) ? (
               <img src={myIcon || gig.icon_url} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
             ) : (
-              <EventTypeGlyph type={gig.event_type} className="relative pointer-events-none" style={{ width: "48%", height: "48%", color: eventTypeColor(gig.event_type) || "#FFFFFF", opacity: 0.6, strokeWidth: 1.5 }} />
+              <EventTypeGlyph type={gig.event_type} meta={gig.event_type_meta} className="relative pointer-events-none" style={{ width: "48%", height: "48%", color: typeInfo(gig.event_type, null, gig.event_type_meta).color || "#FFFFFF", opacity: 0.6, strokeWidth: 1.5 }} />
             )}
             <span className="sr-only">{title}</span>
           </button>
@@ -965,7 +968,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           <div className="mb-4 flex flex-col gap-3">
             {!selectedRole && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
-                <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} />
+                <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
               </div>
             )}
             <EventSections
@@ -1127,14 +1130,37 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
   const [eventName, setEventName] = useState(gig.event_name || "");
   const [date, setDate] = useState(realDate(gig.date));
   // Event type, editable here too (the phone's shared event page has it).
-  const [eventType, setEventType] = useState(gig.event_type || "");
-  const typeOptions = [...new Set([...buildEventTypeOptions([], preferences?.custom_event_types, preferences?.hidden_event_types, gig.event_type), "Other"])];
+  // Type + subcategory (job 481): picked in the full picker and saved right
+  // away, with the snapshot that lets everyone on the event see a custom one.
+  const [picking, setPicking] = useState(false);
+  const [pickVal, setPickVal] = useState({ type: gig.event_type || "", subtype: gig.event_subtype || "" });
+  const [typeErr, setTypeErr] = useState("");
+  const openPicker = () => { setPickVal({ type: gig.event_type || "", subtype: gig.event_subtype || "" }); setTypeErr(""); setPicking(true); };
+  const saveType = async () => {
+    if (!pickVal.type) return;
+    try {
+      const { error } = await supabase.rpc("update_shared_gig", { p_token: token, p_updates: {
+        event_type: pickVal.type, event_subtype: pickVal.subtype || null, event_type_meta: metaFor(pickVal.type, pickVal.subtype, preferences),
+      } });
+      if (error) throw error;
+      setPicking(false);
+      onChanged?.();
+    } catch (e) { console.error(e); setTypeErr("Couldn't save the event type. Try again."); }
+  };
+  const typeButton = (cls) => (
+    <button type="button" onClick={openPicker} aria-label="Event type" className={cls}>
+      {gig.event_type ? <EventTypeChip type={gig.event_type} meta={gig.event_type_meta} subtype={gig.event_subtype} meta={gig.event_type_meta} size="sm" /> : <span className="text-white/60 text-[13px]">Event type</span>}
+    </button>
+  );
+  const typePicker = picking && (
+    <EventTypePicker variant="sheet" eyebrow={(gig.event_name || "THIS EVENT").toUpperCase()} title="Event type" nextLabel={typeErr || "Save"}
+      value={pickVal} onChange={setPickVal} onNext={saveType} onCancel={() => setPicking(false)} />
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => { setEventName(gig.event_name || ""); }, [gig.event_name]);
   useEffect(() => { setDate(realDate(gig.date)); }, [gig.date]);
-  useEffect(() => { setEventType(gig.event_type || ""); }, [gig.event_type]);
 
   // Ticket link and venue website, under the event icon (job 73). The ticket
   // link is the same one the fan page's Get Tickets opens (promoter_info);
@@ -1148,7 +1174,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
   useEffect(() => { setTicketLink(savedTicket); }, [savedTicket]);
   useEffect(() => { setVenueSite(savedSite); }, [savedSite]);
 
-  const detailsDirty = eventName !== (gig.event_name || "") || date !== realDate(gig.date) || eventType !== (gig.event_type || "");
+  const detailsDirty = eventName !== (gig.event_name || "") || date !== realDate(gig.date);
   const ticketDirty = ticketLink.trim() !== savedTicket;
   const siteDirty = venueSite.trim() !== savedSite;
   const dirty = detailsDirty || ticketDirty || siteDirty;
@@ -1224,7 +1250,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
     setSaving(true);
     try {
       if (detailsDirty) {
-        const { error } = await supabase.rpc("update_shared_gig", { p_token: token, p_updates: { event_name: eventName, date: date || (isDateTbd(gig.date) ? gig.date : null), ...(eventType ? { event_type: eventType } : {}) } });
+        const { error } = await supabase.rpc("update_shared_gig", { p_token: token, p_updates: { event_name: eventName, date: date || (isDateTbd(gig.date) ? gig.date : null) } });
         if (error) throw error;
       }
       if (ticketDirty) {
@@ -1261,7 +1287,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
         {/* Wraps on a narrow board, so the name, date and type always stay inside it (job 382). */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-2 rounded-xl border border-[#262626] bg-[#111]">
           <label className="relative shrink-0 cursor-pointer group" title={gig.icon_url ? "Change event image" : "Add an event image"}>
-            <EventTypeIcon type={gig.event_type || "Other"} imageUrl={gig.icon_url} size={36} />
+            <EventTypeIcon type={gig.event_type || "Other"} meta={gig.event_type_meta} imageUrl={gig.icon_url} size={36} />
             <span className="absolute inset-0 rounded-lg flex items-center justify-center bg-black/60 text-[9px] font-bold tracking-[0.06em] text-white opacity-0 group-hover:opacity-100 transition-opacity" style={{ fontFamily: SCENE_MONO }}>{iconBusy ? "..." : "EDIT"}</span>
             <input type="file" accept="image/*" className="hidden" disabled={iconBusy} onChange={uploadIcon} />
           </label>
@@ -1281,15 +1307,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
             className={`${inCls} flex-1 min-w-[132px] max-w-[160px] text-[14px] text-white/80 [color-scheme:dark]`}
             style={{ fontFamily: SCENE_MONO }}
           />
-          <select
-            value={eventType}
-            onChange={(e) => setEventType(e.target.value)}
-            aria-label="Event type"
-            className={`${inCls} flex-1 min-w-[110px] max-w-[140px] text-[14px] text-white/80 bg-[#111]`}
-          >
-            {!eventType && <option value="">Event type</option>}
-            {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          {typeButton("shrink-0 px-1 py-1 rounded-md hover:bg-white/5")}
           {(dirty || saved) && (
             <button
               type="button"
@@ -1311,6 +1329,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
           </div>
         )}
         {cropper}
+        {typePicker}
       </div>
     );
   }
@@ -1323,15 +1342,12 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
         <Field label="Date" value={date} onChange={setDate} editable type="date" />
         <label className="block">
           <span className="text-white/50 text-xs">Event Type</span>
-          <select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-48 h-10 rounded-md bg-[#111] border border-[#222] text-white text-sm px-2">
-            {!eventType && <option value="">Select type</option>}
-            {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <div className="mt-1">{typeButton("h-10 px-2 rounded-md bg-[#111] border border-[#222] flex items-center")}</div>
         </label>
         <div>
           <p className="text-white/50 text-xs mb-1">Event Icon</p>
           <div className="flex items-center gap-3">
-            <EventTypeIcon type={gig.event_type || "Other"} imageUrl={gig.icon_url} size={44} />
+            <EventTypeIcon type={gig.event_type || "Other"} meta={gig.event_type_meta} imageUrl={gig.icon_url} size={44} />
             <label className="text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 text-white/70 hover:text-white hover:border-white/30 cursor-pointer">
               {iconBusy ? "Working..." : gig.icon_url ? "Change image" : "Upload image"}
               <input type="file" accept="image/*" className="hidden" disabled={iconBusy} onChange={uploadIcon} />
@@ -1344,6 +1360,7 @@ function EventDetailsEditor({ token, gig, onChanged, onIconChanged, compact = fa
             )}
           </div>
           {cropper}
+        {typePicker}
           {iconError && <p className="text-red-400 text-[11px] mt-1">{iconError}</p>}
           <p className="text-white/25 text-[10px] mt-1">Shows on your lists and for everyone linked to this gig.</p>
           {linkFields}
@@ -1415,7 +1432,7 @@ function MyIconControl({ gig, myIcon, onChanged }) {
     <div className="mb-4 pb-4 border-b border-[#1f1f1f]">
       <p className="text-white/30 text-[10px] font-bold uppercase tracking-wide mb-2">My Icon For This Gig</p>
       <div className="flex items-center gap-3">
-        <EventTypeIcon type={gig.event_type || "Other"} imageUrl={myIcon || gig.icon_url} size={44} />
+        <EventTypeIcon type={gig.event_type || "Other"} meta={gig.event_type_meta} imageUrl={myIcon || gig.icon_url} size={44} />
         <label className="text-xs font-semibold px-3 py-2 rounded-lg border border-white/15 text-white/70 hover:text-white hover:border-white/30 cursor-pointer">
           {busy ? "Working..." : myIcon ? "Change image" : "Upload image"}
           <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={upload} />
@@ -1504,7 +1521,7 @@ function ProfileStrips({ nodes, tasks, onSelectRole }) {
 // which only shows one tile per section regardless of how many people
 // hold it - so this is what actually scales as a gig grows past one
 // person per role.
-function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null }) {
+function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null, onAddTask = null }) {
   // Desktop board: the event's name / date / icon editor is one compact row
   // (always open, no dropdown) so the role tiles and tasks lead. Phones keep
   // the full editor, as before.
@@ -1517,6 +1534,8 @@ function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged
     <div>
       {/* Pinned sheets (job 314), live, for everyone on the event. */}
       {gig && <PinnedBoard gig={gig} canEdit={canEditSection || (() => false)} onEdit={onSelectRole ? (role, key) => onSelectRole(role, key) : null} />}
+      {/* What this kind of event needs (job 481). */}
+      {gig && <EventTypeSetup gig={gig} isOwner={!!permissions?.is_owner} onAddTask={onAddTask} />}
       {permissions?.is_owner && gig && (
         <EventDetailsEditor token={token} gig={gig} onChanged={onChanged} onIconChanged={onGigChanged} compact={!!foldDetails} />
       )}
@@ -1901,7 +1920,7 @@ function TaskNote({ i, title, color, label, onClick, onDone, doneBusy, claimedBy
 
 function DesktopHub({ nodes, selectedRole, selectRole, gig, title, myIcon, hubM }) {
   const iconUrl = myIcon || gig.icon_url;
-  const typeColor = eventTypeColor(gig.event_type);
+  const typeColor = typeInfo(gig.event_type, null, gig.event_type_meta).color;
   const n = nodes.length || 1;
   // The boxes scale with the space the web actually gets (full size at 520px
   // across), and the roles sit a little further out, so they never crowd the
@@ -1968,7 +1987,7 @@ function DesktopHub({ nodes, selectedRole, selectRole, gig, title, myIcon, hubM 
         {iconUrl ? (
           <img src={iconUrl} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
         ) : (
-          <EventTypeGlyph type={gig.event_type} className="relative pointer-events-none" style={{ width: "46%", height: "46%", color: typeColor || "#FFFFFF", opacity: 0.6, strokeWidth: 1.5 }} />
+          <EventTypeGlyph type={gig.event_type} meta={gig.event_type_meta} className="relative pointer-events-none" style={{ width: "46%", height: "46%", color: typeColor || "#FFFFFF", opacity: 0.6, strokeWidth: 1.5 }} />
         )}
         <span className="sr-only">{title}</span>
       </button>
@@ -2054,10 +2073,10 @@ function DesktopGigWeb({
       )}
       <div className={`flex items-center gap-4 px-6 py-3 border-b border-[#1a1a1a] shrink-0 ${bgUrl ? "bg-[#0d0d0d]/70 backdrop-blur-lg" : ""}`}>
         <button onClick={goBack} className="p-1 text-white/60 hover:text-white shrink-0"><ArrowLeft className="w-5 h-5" /></button>
-        <EventTypeIcon type={gig.event_type} imageUrl={myIcon || gig.icon_url} size={42} />
+        <EventTypeIcon type={gig.event_type} meta={gig.event_type_meta} imageUrl={myIcon || gig.icon_url} size={42} />
         <div className="min-w-0">
           <h1 className="text-white font-bold text-3xl leading-tight truncate tracking-wide">{title}</h1>
-          <p className="text-white/50 text-[11px] mt-0.5 truncate uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[gig.event_type, dateLabel, gig.venue].filter(Boolean).join(" · ") || "Select a role to see its status"}</p>
+          <p className="text-white/50 text-[11px] mt-0.5 truncate uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[gig.event_subtype || canonicalEventType(gig.event_type || ""), dateLabel, gig.venue].filter(Boolean).join(" · ") || "Select a role to see its status"}</p>
         </div>
         <div className="flex-1 max-w-[560px] ml-6 min-w-[300px]"><StatusStrip cells={stripCells} /></div>
         <div className="ml-auto flex items-center gap-1 [&_svg]:!w-5 [&_svg]:!h-5 [&_span]:!text-[10px]">
@@ -2113,7 +2132,7 @@ function DesktopGigWeb({
             <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-5 border-t border-dashed border-[#2a2a2a] pt-3">
               <div className="flex flex-col gap-4">
                 {!selectedRole && (
-                  <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideInvite hideStrips foldDetails nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !isOwner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} />
+                  <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideInvite hideStrips foldDetails nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !isOwner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
                 )}
                 {/* Run of show + one To do list; every row opens the page where it gets done (job 120). */}
                 {!selectedRole && (

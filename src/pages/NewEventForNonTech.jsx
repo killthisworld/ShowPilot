@@ -12,7 +12,9 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { buildEventTypeOptions, addCustomEventType, ADD_NEW_VALUE } from "@/lib/eventTypes";
 import { uploadIconImage } from "@/lib/eventIcons";
 import { autoFillNewEvent } from "@/lib/templatePage";
-import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
+import EventTypeIcon, { EventTypeChip } from "@/components/showpilot/EventTypeIcon";
+import EventTypePicker from "@/components/showpilot/EventTypePicker";
+import { metaFor } from "@/lib/eventTypeCatalog";
 import NewEventWeb from "@/pages/NewEventWeb";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 
@@ -46,6 +48,8 @@ function NewEventForm() {
   const mySection = ACCOUNT_TYPE_TO_SECTION[accountTypeOf(preferences)] || "manager";
   const [eventName, setEventName] = useState("");
   const [eventType, setEventType] = useState("");
+  const [eventSubtype, setEventSubtype] = useState("");
+  const [picking, setPicking] = useState(false);
   const [date, setDate] = useState(location.state?.prefillDate || "");
   // Optional links under the event icon (job 73): the ticket link (the fan
   // page's Get Tickets, promoter_info) and the venue website (venue_info).
@@ -125,6 +129,7 @@ function NewEventForm() {
           event_name: eventName.trim(),
           band_name: "",
           event_type: eventType || null,
+          ...(eventType ? { event_subtype: eventSubtype || null, event_type_meta: metaFor(eventType, eventSubtype, preferences) } : {}),
           ...(iconUrl ? { icon_url: iconUrl } : {}),
           ...(ticket ? { promoter_info: { ticket_link: ticket } } : {}),
           ...(site ? { venue_info: { website: site } } : {}),
@@ -164,13 +169,15 @@ function NewEventForm() {
           </div>
           <div>
             <Label className="text-white/50 text-xs">Event Type</Label>
-            <select value={eventType} onChange={(e) => handleEventTypeChange(e.target.value)} className="mt-1 w-full h-10 bg-[#0d0d0d] border border-[#222] rounded-md text-white text-sm px-3">
-              <option value="">Select type</option>
-              {eventTypeOptions.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-              <option value={ADD_NEW_VALUE}>+ Add new…</option>
-            </select>
+            {/* The full picker (job 481): type, optional subcategory, or your own. */}
+            <button type="button" onClick={() => setPicking(true)} className="mt-1 w-full h-10 bg-[#0d0d0d] border border-[#222] rounded-md text-left px-2 flex items-center">
+              {eventType ? <EventTypeChip type={eventType} subtype={eventSubtype} size="sm" /> : <span className="text-white/60 text-sm px-1">Select type</span>}
+            </button>
+            {picking && (
+              <EventTypePicker variant="sheet" eyebrow="NEW EVENT" title="What kind of event?" nextLabel="Done"
+                value={{ type: eventType, subtype: eventSubtype }} onChange={(v) => { setEventType(v.type); setEventSubtype(v.subtype || ""); }}
+                onNext={() => setPicking(false)} onCancel={() => setPicking(false)} />
+            )}
           </div>
           <div>
             <Label className="text-white/50 text-xs">Event Icon (optional)</Label>

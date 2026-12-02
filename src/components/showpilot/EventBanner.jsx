@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { isDateTbd, dateText } from "@/lib/dateRequest";
 import { eventTitle } from "@/lib/eventTitle";
 import { MapPin } from "lucide-react";
-import { eventTypeColor } from "@/lib/eventTypes";
+import { eventTypeColor, eventTypeLabel } from "@/lib/eventTypes";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { sectionPhoto } from "@/lib/sectionPhotos";
 
@@ -33,7 +33,7 @@ export default function EventBanner({ gig, imageUrl, title }) {
       <span className="absolute inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgba(13,13,13,0.15) 0%, rgba(13,13,13,0.55) 45%, rgba(13,13,13,0.95) 100%)" }} />
       {gig.event_type && (
         <span className="self-start text-[10px] tracking-[0.1em] px-2 py-[3px] rounded mb-2" style={{ fontFamily: SCENE_MONO, color, background: "rgba(0,0,0,0.55)", border: `1px solid ${color}66` }}>
-          {gig.event_type.toUpperCase()}
+          {eventTypeLabel(gig).toUpperCase()}
         </span>
       )}
       <h1 className="m-0 text-[30px] leading-[1.05] font-bold text-white tracking-[0.02em] break-words" style={{ fontFamily: SCENE_FONT }}>{name}</h1>

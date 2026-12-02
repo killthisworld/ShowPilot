@@ -34,7 +34,7 @@ import useIsDesktop from "@/hooks/useIsDesktop";
 import EventBanner from "@/components/showpilot/EventBanner";
 import { fetchMyIcons } from "@/lib/eventIcons";
 import { TasksButton } from "@/components/showpilot/TasksPopup";
-import { buildEventTypeOptions } from "@/lib/eventTypes";
+import { buildEventTypeOptions, eventTypeLabel } from "@/lib/eventTypes";
 import { ACCOUNT_TYPE_STYLES, accountTypeOf } from "@/lib/accountTypeStyle";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import EventInviteView from "@/pages/EventInviteView";
@@ -1432,7 +1432,7 @@ export default function SharedGig() {
                   <span>{new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span>
                 </div>
               )}
-              {gig.event_type && <p className="text-white/40 text-xs">{gig.event_type}</p>}
+              {gig.event_type && <p className="text-white/40 text-xs">{eventTypeLabel(gig)}</p>}
             </>
           )}
           {/* Engineers on call, in the event dropdown (job 302). */}
