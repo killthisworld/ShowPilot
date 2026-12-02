@@ -254,11 +254,12 @@ export default function Stage3D({
         const wx = press.right.x * mx * press.unit - press.fwd.x * my * press.unit / press.elev;
         const wz = press.right.z * mx * press.unit - press.fwd.z * my * press.unit / press.elev;
         let dx = wx / W, dy = wz / D;
-        // Line a truss / screen up as it goes (job 399).
+        // Line it up as it goes (job 399: trusses / screens; job 491: everything
+        // else too, but not a light hung on a truss, which goes with it).
         const lead = (cb.current.rig?.items || []).find((it) => it.id === press.id);
-        if (lead && spinsFully(lead.type) && press.start?.[lead.id]) {
+        if (lead && !lead.on && press.start?.[lead.id]) {
           const [sx0, sy0] = press.start[lead.id];
-          const sn = snapPlace(clamp01(sx0 + dx), clamp01(sy0 + dy), cb.current.rig, press.ids);
+          const sn = snapPlace(clamp01(sx0 + dx), clamp01(sy0 + dy), cb.current.rig, press.ids, lead);
           dx = sn.x - sx0; dy = sn.y - sy0;
           const lvl = DECK + 0.08;
           guideDown.visible = sn.gx !== null; guideAcross.visible = sn.gy !== null;

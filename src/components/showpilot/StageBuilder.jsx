@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Tag, Music2, Power, FlipVertical2, UserRound, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Copy, Trash2, RotateCw, RotateCcw, Minus, Plus, Move, Check, Lightbulb } from "lucide-react";
+import { Tag, Music2, Power, FlipVertical2, UserRound, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Copy, Trash2, RotateCw, RotateCcw, Minus, Plus, Move, Check, Lightbulb, AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
-import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace } from "@/lib/lightingRig";
+import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";
 import { stageIconSvg } from "@/lib/stageIcons";
@@ -210,6 +210,33 @@ export default function StageBuilder({
     });
     return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
   });
+  // Type the height (job 491): every picked one goes to that height, lights
+  // hung on a picked truss rise or drop with it.
+  const setHeight = (v) => {
+    const want = clamp(Math.round((Number(v) || 0) * 2) / 2, 0, 80);
+    setRig((r) => {
+      const byId = Object.fromEntries(r.items.map((i) => [i.id, i]));
+      const out = {};
+      sel.forEach((id) => {
+        const t = byId[id];
+        if (!t || isPerson(t.type) || isRiser(t.type) || isInstrument(t.type)) return;
+        out[id] = { h: want };
+        r.items.filter((c) => c.on === id && !sel.includes(c.id)).forEach((c) => { out[c.id] = { h: clamp((c.h || 0) + want - (t.h || 0), 0, 80) }; });
+      });
+      return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
+    });
+  };
+  // Align (job 491): the picked ones in a row, a column, or spaced evenly;
+  // lights hung on a picked truss move with it.
+  const align = (how) => {
+    const list = picked.filter((i) => !(i.on && sel.includes(i.on)));
+    const at = alignItems(list, how);
+    setRig((r) => ({ ...r, items: r.items.map((i) => {
+      if (at[i.id]) return { ...i, ...at[i.id] };
+      const host = i.on && at[i.on] ? r.items.find((t) => t.id === i.on) : null;
+      return host ? { ...i, x: clamp(i.x + at[i.on].x - host.x, -0.5, 1.5), y: clamp(i.y + at[i.on].y - host.y, -0.5, 1.5) } : i;
+    }) }));
+  };
   const undo = () => {
     const h = hist.current;
     if (!h.past.length) return;
@@ -266,7 +293,8 @@ export default function StageBuilder({
       let cy = picked.reduce((n, i) => n + i.y, 0) / picked.length;
       // One truss / screen: click to place, lined up with the stage and the
       // rest of the rig (job 399).
-      if (one && spinsFully(one.type)) { const sn = snapPlace(x, y, rig, [...sel, ...hungOn(sel)]); x = sn.x; y = sn.y; cx = one.x; cy = one.y; }
+      // Anything else lines up too (job 491), not a light hung on a truss.
+      if (one && !one.on) { const sn = snapPlace(x, y, rig, [...sel, ...hungOn(sel)], one); x = sn.x; y = sn.y; cx = one.x; cy = one.y; }
       patchMany([...sel, ...hungOn(sel)], (i) => ({ x: clamp(i.x + x - cx, i.on ? -0.5 : 0, i.on ? 1.5 : 1), y: clamp(i.y + y - cy, i.on ? -0.5 : 0, i.on ? 1.5 : 1) }));
       return;
     }
@@ -558,7 +586,24 @@ export default function StageBuilder({
                 {stepRow("TURN", turnShown, () => nudge("rot", -15), () => nudge("rot", 15), "Turn left", "Turn right", RotateCcw, RotateCw)}
                 {aimable.length > 0 && stepRow("TILT", tiltShown, () => nudge("tilt", trussesPicked ? -15 : -10, -90, 90), () => nudge("tilt", trussesPicked ? 15 : 10, -90, 90), "Tilt up / upstage", "Tilt down / downstage", ChevronUp, ChevronDown)}
                 {trussesPicked && stepRow("ROLL", picked.every((i) => (i.roll || 0) === (picked[0].roll || 0)) ? `${picked[0].roll || 0}°` : "±", () => nudge("roll", -15), () => nudge("roll", 15), "Roll left", "Roll right", RotateCcw, RotateCw)}
-                {aimable.length > 0 && stepRow("HEIGHT", picked.every((i) => i.h === picked[0].h) ? `${picked[0].h} ft` : "±1", () => nudge("h", -1, 0, 80), () => nudge("h", 1, 0, 80), "Lower", "Higher", Minus, Plus)}
+                {aimable.length > 0 && (
+                  // HEIGHT: - / + a foot, or type it (job 491).
+                  <div className="flex items-center gap-1.5">
+                    <span className={lbl + " w-12"} style={mono}>HEIGHT</span>
+                    <button type="button" className={aimKey} style={keyOff} aria-label="Lower" onClick={() => nudge("h", -1, 0, 80)}><Minus className="w-4 h-4" /></button>
+                    <HeightInput value={aimable.every((i) => (i.h || 0) === (aimable[0].h || 0)) ? aimable[0].h || 0 : null} onSet={setHeight} />
+                    <button type="button" className={aimKey} style={keyOff} aria-label="Higher" onClick={() => nudge("h", 1, 0, 80)}><Plus className="w-4 h-4" /></button>
+                  </div>
+                )}
+                {picked.filter((i) => !(i.on && sel.includes(i.on))).length > 1 && (
+                  // ALIGN (job 491): line the picked ones up.
+                  <div className="flex items-center gap-1.5">
+                    <span className={lbl + " w-12"} style={mono}>ALIGN</span>
+                    {[["row", "Row", "Line up across (in a row)", AlignHorizontalJustifyCenter], ["column", "Column", "Line up front to back (in a column)", AlignVerticalJustifyCenter], ["even", "Even", "Space evenly", AlignHorizontalSpaceAround]].map(([how, word, name, Ic]) => (
+                      <button key={how} type="button" className="h-9 px-2 rounded-[6px] border flex items-center gap-1 text-[12px] font-semibold text-white/80 shrink-0" style={keyOff} aria-label={name} title={name} onClick={() => align(how)}><Ic className="w-4 h-4" />{word}</button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -945,5 +990,22 @@ function PartChips({ value, onChange, small = false, noNone = false }) {
           style={value === p.key ? { background: p.color + "33", borderColor: p.color } : { background: "#161616", borderColor: "#333" }}><PartIcon part={p.key} color={p.color} size={30} /></button>
       ))}
     </div>
+  );
+}
+
+// The height you can type (job 491): feet, to the half foot, 0-80. Blank
+// when the picked ones are at different heights. Saved on Enter or leaving.
+function HeightInput({ value, onSet }) {
+  const [draft, setDraft] = useState(null);
+  const shown = draft ?? (value === null ? "" : String(value));
+  const done = () => { if (draft !== null && draft.trim() !== "") onSet(draft); setDraft(null); };
+  return (
+    <span className="relative w-16 shrink-0">
+      <input type="number" inputMode="decimal" min="0" max="80" step="0.5" value={shown} placeholder="mixed"
+        aria-label="Height in feet" onChange={(e) => setDraft(e.target.value)} onBlur={done}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); } }}
+        className="w-full h-9 rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] pl-2 pr-5 text-center text-white text-[14px] font-semibold tabular-nums placeholder:text-white/30 placeholder:text-[11px] focus:outline-none focus:border-[#8CFF3D] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-white/45 pointer-events-none">ft</span>
+    </span>
   );
 }

@@ -202,15 +202,46 @@ export function rigSummary(r) {
 // the trusses / screens already there - in line with them, level with them,
 // or mirrored across the middle from them. -> { x, y, gx, gy } (gx / gy: the
 // line it snapped to, for a guide; null when it didn't).
-export function snapPlace(x, y, rig, skip = []) {
+// Every other item lines up too (job 491): a light, riser, person or
+// instrument snaps (within 1 ft) to the stage's middle and quarter lines and
+// to everything else on the stage, a truss's line included.
+export function snapPlace(x, y, rig, skip = [], lead = null) {
   const W = rig?.width_ft || 32, D = rig?.depth_ft || 24;
-  const others = (rig?.items || []).filter((i) => spinsFully(i.type) && !skip.includes(i.id));
+  const big = !lead || spinsFully(lead.type);
+  const others = (rig?.items || []).filter((i) => !skip.includes(i.id) && (big ? spinsFully(i.type) : true) && i.x >= 0 && i.x <= 1 && i.y >= 0 && i.y <= 1);
   const xs = [0.5, 0.25, 0.75, ...others.map((o) => o.x), ...others.map((o) => 1 - o.x)];
-  const ys = [0.5, ...others.map((o) => o.y)];
+  const ys = [0.5, ...(big ? [] : [0.25, 0.75]), ...others.map((o) => o.y)];
   const near = (v, list, tol) => list.reduce((best, c) => (Math.abs(v - c) <= tol && (best === null || Math.abs(v - c) < Math.abs(v - best)) ? c : best), null);
-  const gx = near(x, xs, 1.5 / W);
-  const gy = near(y, ys, 1.5 / D);
+  const tol = big ? 1.5 : 1;
+  const gx = near(x, xs, tol / W);
+  const gy = near(y, ys, tol / D);
   return { x: gx ?? x, y: gy ?? y, gx, gy };
+}
+
+// Line the picked items up (job 491): "row" (one line across, level with
+// each other), "column" (one line front to back) or "even" (spaced evenly
+// along the way they're spread). -> { [id]: { x, y } }, or {} for < 2.
+export function alignItems(list, how) {
+  if (!list || list.length < 2) return {};
+  const out = {};
+  const avg = (k) => list.reduce((n, i) => n + i[k], 0) / list.length;
+  const span = (k) => Math.max(...list.map((i) => i[k])) - Math.min(...list.map((i) => i[k]));
+  // Along one way: kept where they are, unless they'd sit on top of each
+  // other - then spread evenly over the middle of the stage.
+  const along = (k, fixed, at) => {
+    const sorted = [...list].sort((a, b) => a[k] - b[k] || a[fixed] - b[fixed]);
+    const tight = span(k) < 0.04 * (list.length - 1);
+    const [lo, hi] = tight ? [0.5 - Math.min(0.35, 0.08 * (list.length - 1)), 0.5 + Math.min(0.35, 0.08 * (list.length - 1))] : [sorted[0][k], sorted[sorted.length - 1][k]];
+    sorted.forEach((i, n) => {
+      const v = at === "even" || tight ? lo + ((hi - lo) * n) / (sorted.length - 1) : i[k];
+      out[i.id] = { x: i.x, y: i.y, [k]: v, ...(at === "even" ? {} : { [fixed]: at }) };
+    });
+    return out;
+  };
+  if (how === "row") return along("x", "y", avg("y"));       // one line across
+  if (how === "column") return along("y", "x", avg("x"));    // one line front to back
+  // Evenly: along the way they're spread most; ends stay put.
+  return along(span("x") >= span("y") ? "x" : "y", null, "even");
 }
 
 // Groups the LD named (job 402) - "Front spots", "Back wash" - for picking
