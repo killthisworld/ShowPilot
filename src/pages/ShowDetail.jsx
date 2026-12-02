@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Save, Trash2, Plus, Mail, Link2, ImageIcon, StickyNote, Info, Music, Star, Paperclip, FileText, X, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Settings, Building, Mic2, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Plus, Mail, Link2, ImageIcon, StickyNote, Info, Music, Star, Paperclip, FileText, X, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Settings, Building, Mic2, Check, Pencil, Box } from "lucide-react";
 import InviteSheet from "@/components/showpilot/InviteSheet";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import { isDesktopNow } from "@/lib/showRoute";
@@ -1246,11 +1246,32 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 from each act in Performer. The audio engineer also running
                 lights builds the venue's stage here (job 490); it's saved under
                 the venue's name, so the next event there brings it along. */}
-            {engineerLightsToo && (
-              <div className="mb-3">
-                <LdStageCard rig={show.lighting_rig || myVenueRig} venueName={show.venue} onChange={(r) => update("lighting_rig", r)} acts={bands} onActs={setBands} />
-              </div>
-            )}
+            {engineerLightsToo && (() => {
+              // Optional (job 492): the 3D stage key lights up and shows the
+              // stage under it; tapped again it goes dark and the stage hides.
+              // Kept on the event as lighting_rig.engineer_stage (the rig stays).
+              const rig = show.lighting_rig;
+              const on = !!rig && rig.engineer_stage !== false && (rig.engineer_stage === true || rigHasItems(rig));
+              const G = "#8CFF3D";
+              return (
+                <div className="mb-3 flex flex-col gap-2">
+                  <button type="button" onClick={() => update("lighting_rig", { ...(rig || {}), engineer_stage: !on })} aria-pressed={on}
+                    aria-label={on ? "3D stage on: tap to turn it off" : "3D stage off: tap to add a 3D stage"}
+                    className="self-start flex items-center gap-2.5 rounded-[12px] border pl-1.5 pr-3 py-1.5 transition-colors"
+                    style={on ? { borderColor: G, background: G + "14" } : { borderColor: "#2c2c2c", background: "#121212" }}>
+                    <span className="w-10 h-10 rounded-[9px] border flex items-center justify-center shrink-0"
+                      style={on ? { borderColor: G, background: G, boxShadow: `0 0 14px ${G}66` } : { borderColor: "#333", background: "#0d0d0d" }}>
+                      <Box className="w-5 h-5" style={{ color: on ? "#0d0d0d" : "rgba(255,255,255,0.45)" }} />
+                    </span>
+                    <span className="text-left">
+                      <span className="block text-[13.5px] font-semibold" style={{ color: on ? G : "rgba(255,255,255,0.8)" }}>3D stage</span>
+                      <span className="block text-[11.5px] text-white/45">{on ? "On for this event" : "Off · tap to add"}</span>
+                    </span>
+                  </button>
+                  {on && <LdStageCard rig={rigHasItems(rig) ? rig : myVenueRig} venueName={show.venue} onChange={(r) => update("lighting_rig", { ...r, engineer_stage: true })} acts={bands} onActs={setBands} />}
+                </div>
+              );
+            })()}
             <VenueInfoFields
               value={show}
               onChange={update}
