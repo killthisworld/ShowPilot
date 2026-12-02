@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, Check, ChevronDown, ChevronsDown, Mic, Pipette, Plus, Settings, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronsDown, Maximize2, Mic, Pipette, Plus, Settings, Trash2, X } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 import { STAGE_POSITIONS, positionOfMember, positionColor, positionLabel, starterInstrument, inkOn } from "@/lib/stagePositions";
 import { stageIconSvg, ICON_CHOICES } from "@/lib/stageIcons";
@@ -55,7 +55,7 @@ function clearStraySelection() {
   } catch {}
 }
 
-export function StageFloor({ members, getInstruments, colors, picked = null, onTapMember, onTapEmpty, onDrag, onDragEnd, dragOnly = null, labels = true, underlay = null }) {
+export function StageFloor({ members, getInstruments, colors, picked = null, onTapMember, onTapEmpty, onDrag, onDragEnd, dragOnly = null, labels = true, underlay = null, zoom = 1 }) {
   const canDrag = (i) => !!onDrag && (dragOnly === null || dragOnly === i);
   const ref = useRef(null);
   const press = useRef(null); // { i, x, y, moved }
@@ -97,6 +97,11 @@ export function StageFloor({ members, getInstruments, colors, picked = null, onT
     if (p && !p.moved) onTapMember?.(p.i);
     else if (p && p.moved) onDragEnd?.(p.i);
   };
+  // A crowded stage (job 483): icons and names get smaller as people are added.
+  // Zoomed in, there's that much more room per person.
+  const count = members.filter(placed).length / (zoom * zoom);
+  const iconSize = count <= 6 ? 46 : count <= 9 ? 38 : count <= 13 ? 32 : 27;
+  const [nameSize, instSize, labelW] = iconSize >= 46 ? [11, 10, 96] : iconSize >= 38 ? [10.5, 9.5, 84] : iconSize >= 32 ? [10, 9, 72] : [9, 8.5, 62];
   return (
     <div
       ref={ref}
@@ -125,9 +130,9 @@ export function StageFloor({ members, getInstruments, colors, picked = null, onT
             <button type="button" onPointerDown={down(i)} aria-label={`${m.name || `Member ${i + 1}`}, ${memberPositionLabel(m, pos)}`} aria-pressed={on}
               onContextMenu={(e) => e.preventDefault()}
               className="flex flex-col items-center rounded-lg select-none" style={{ touchAction: canDrag(i) ? "none" : "manipulation", cursor: canDrag(i) ? "grab" : "pointer", outline: on ? `2px dashed ${pc}` : "none", outlineOffset: 4, WebkitTouchCallout: "none", WebkitUserSelect: "none" }}>
-              <Icon pos={icon} color={pc} size={46} glow={on} />
-              {labels && <span className="mt-0.5 max-w-[96px] text-center text-[11px] font-semibold text-white leading-tight truncate">{m.name || `Member ${i + 1}`}</span>}
-              {labels && inst && <span className="max-w-[96px] text-center text-[10px] leading-tight truncate" style={{ color: pc }}>{inst}</span>}
+              <Icon pos={icon} color={pc} size={iconSize} glow={on} />
+              {labels && <span className="mt-0.5 text-center font-semibold text-white leading-tight truncate" style={{ fontSize: nameSize, maxWidth: labelW }}>{m.name || `Member ${i + 1}`}</span>}
+              {labels && inst && <span className="text-center leading-tight truncate" style={{ fontSize: instSize, maxWidth: labelW, color: pc }}>{inst}</span>}
             </button>
           </div>
         );
@@ -478,9 +483,47 @@ function MemberForm({ draft, setDraft, getInstruments, colors, isNew, onSave, on
 // above them; `stageMaxWidth` keeps the stage small enough for a still page.
 // `canEdit` false: no Add or details form; `renderMemberCard(member, i, close)`
 // shows their read-only card instead. `canMove` false: nobody can be moved.
-export default function StageEditor({ members = [], setMembers, getInstruments, colors = null, onRemoveMember, onCommit = null, renderMemberExtra = null, busColors = null, onBusSettings = null,
+// The stage with room to work (job 483): the expand key opens the same stage
+// over the whole screen, zoomed in (2x on a phone) so a crowded stage has
+// space; it saves as it goes, like the stage it came from.
+export default function StageEditor(props) {
+  const [full, setFull] = useState(false);
+  const [zoom, setZoom] = useState(() => (typeof window !== "undefined" && window.innerWidth < 700 ? 2 : 1.5));
+  useEffect(() => {
+    if (!full) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [full]);
+  return (
+    <>
+      <StageEditorCore {...props} onExpand={() => setFull(true)} />
+      {full && createPortal(
+        <div role="dialog" aria-label="Stage plot, full screen" className="fixed inset-0 z-[92] bg-[#0d0d0d] flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-[#222]">
+            <div className="flex-1 text-[10px] tracking-[0.18em] text-white/50" style={{ fontFamily: SCENE_MONO }}>STAGE PLOT</div>
+            <div className="flex gap-1" role="radiogroup" aria-label="Zoom">
+              {[1, 1.5, 2, 3].map((z) => (
+                <button key={z} type="button" role="radio" aria-checked={zoom === z} onClick={() => setZoom(z)}
+                  className="h-8 min-w-[40px] px-2 rounded-lg border text-[12.5px] font-semibold"
+                  style={zoom === z ? { borderColor: G, color: G, background: G + "14" } : { borderColor: "#333", color: "rgba(255,255,255,0.6)" }}>{z}×</button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setFull(false)} className="h-9 px-4 rounded-xl font-bold text-[14px]" style={{ background: G, color: "#0d0d0d" }}>Done</button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3" style={{ overscrollBehavior: "contain" }}>
+            <StageEditorCore {...props} side={false} stageMaxWidth={null} zoom={zoom} />
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
+function StageEditorCore({ members = [], setMembers, getInstruments, colors = null, onRemoveMember, onCommit = null, renderMemberExtra = null, busColors = null, onBusSettings = null,
   showAllLines = false, canEdit = true, canMove = true, renderMemberCard = null, stageMaxWidth = null, side = false,
-  lighting = false, underlay = null, addMore = false }) {
+  lighting = false, underlay = null, addMore = false, zoom = 1, onExpand = null }) {
   // lighting / underlay (job 377): an LD's stage - members without audio
   // details, drawn over the LD's rig (look-only).
   // side (desktop stage page, job 280): the lines sit beside the stage.
@@ -593,7 +636,10 @@ export default function StageEditor({ members = [], setMembers, getInstruments, 
     <AddMoreCtx.Provider value={!!addMore}>
     <div className={side ? "flex flex-row gap-5 h-full min-h-0 items-start" : `flex flex-col gap-2.5 ${showAllLines ? "h-full min-h-0" : ""}`}>
       <div className={side ? "flex-1 min-w-0 flex justify-center" : "contents"}>
-      <div className="w-full mx-auto shrink-0 flex flex-col gap-2.5" style={stageMaxWidth ? { maxWidth: stageMaxWidth } : undefined}>
+      <div className="relative w-full mx-auto shrink-0 flex flex-col gap-2.5" style={stageMaxWidth ? { maxWidth: stageMaxWidth } : undefined}>
+      {/* Zoomed (full screen): the stage is wider than the screen and scrolls sideways. */}
+      <div className={zoom > 1 ? "w-full overflow-x-auto [scrollbar-width:thin]" : "contents"} style={zoom > 1 ? { overscrollBehaviorX: "contain" } : undefined}>
+      <div className={zoom > 1 ? "flex flex-col gap-2.5" : "contents"} style={zoom > 1 ? { width: `${zoom * 100}%` } : undefined}>
       <StageFloor
         members={members}
         getInstruments={getInstruments}
@@ -606,8 +652,17 @@ export default function StageEditor({ members = [], setMembers, getInstruments, 
         onDrag={(step === "place" || step === "lift") && sel !== null ? drag : null}
         dragOnly={sel}
         underlay={underlay}
+        zoom={zoom}
       />
       <AudienceLine />
+      </div>
+      </div>
+      {onExpand && (
+        <button type="button" onClick={onExpand} aria-label="Open the stage full screen" title="Full screen"
+          className="absolute top-2 right-2 z-10 w-8 h-8 rounded-lg border border-[#3a3a3a] bg-black/70 flex items-center justify-center text-white/70 hover:text-white">
+          <Maximize2 className="w-4 h-4" />
+        </button>
+      )}
       </div>
       </div>
 
