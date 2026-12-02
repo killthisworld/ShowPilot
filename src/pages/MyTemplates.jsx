@@ -204,6 +204,13 @@ export default function MyTemplates() {
     });
   };
   const setData = (key, field, val) => setTemplate(key, (t) => ({ ...t, data: { ...t.data, [field]: val } }));
+  // Changes made inside a template save themselves (job 485: no Save
+  // Template button). Each edit bumps `dirty`; the effect below saves it.
+  const editTemplate = (key, updater) => setTemplate(key, (t) => {
+    const next = typeof updater === "function" ? updater(t) : { ...t, ...updater };
+    return { ...next, dirty: (t.dirty || 0) + 1 };
+  });
+  const editData = (key, field, val) => editTemplate(key, (t) => ({ ...t, data: { ...t.data, [field]: val } }));
 
   const openEditor = (t, tab = null) => {
     setEdSaved(false);
@@ -249,7 +256,7 @@ export default function MyTemplates() {
       try {
         const file_url = await uploadFileToBucket(file);
         const isImage = file.type.startsWith("image/");
-        setTemplate(key, (t) => ({
+        editTemplate(key, (t) => ({
           ...t,
           data: {
             ...t.data,
@@ -307,6 +314,42 @@ export default function MyTemplates() {
     }
     if (!isTech) reloadPlan();
   };
+
+  // Autosave (job 485): a template with unsaved edits saves ~0.8s after
+  // the last change, quietly (a toast only if it fails). A template with no
+  // name yet waits for one. Edits made while a save is running stay dirty and
+  // save on the next round; leaving the page saves anything still pending.
+  const latest = useRef(templates);
+  latest.current = templates;
+  const autoTimers = useRef({});
+  const autosave = async (key) => {
+    const t = latest.current.find((tt) => tt.key === key);
+    if (!t || !user || !t.dirty || t.autosaving || !t.name.trim()) return;
+    const mark = t.dirty;
+    setTemplate(key, { autosaving: true });
+    try {
+      const finalKey = await writeTemplate(t, t.name.trim(), t.data);
+      setTemplate(finalKey, (cur) => ({ ...cur, autosaving: false, dirty: cur.dirty === mark ? 0 : cur.dirty }));
+    } catch (e) {
+      console.error(e);
+      setTemplate(key, { autosaving: false, dirty: 0 });
+      if (!limitToast(e, t.category)) toast({ title: "Couldn't save your template. Check your signal.", variant: "destructive" });
+    }
+    if (!isTech) reloadPlan();
+  };
+  useEffect(() => {
+    for (const t of templates) {
+      if (!t.dirty || t.autosaving || !t.name.trim()) continue;
+      clearTimeout(autoTimers.current[t.key]);
+      autoTimers.current[t.key] = setTimeout(() => autosave(t.key), 800);
+    }
+  }, [templates]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    Object.values(autoTimers.current).forEach(clearTimeout);
+    for (const t of latest.current) {
+      if (t.dirty && !t.autosaving && t.name.trim() && user) writeTemplate(t, t.name.trim(), t.data).catch(() => {});
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save from the workspace editor.
   const saveEditor = async () => {
@@ -421,7 +464,7 @@ export default function MyTemplates() {
                   {category === "venue" ? (
                     <VenueInfoFields
                       value={{ ...t.data, venue: t.name }}
-                      onChange={(field, val) => (field === "venue" ? setTemplate(t.key, { name: val }) : setData(t.key, field, val))}
+                      onChange={(field, val) => (field === "venue" ? editTemplate(t.key, { name: val }) : editData(t.key, field, val))}
                       namePlaceholder="e.g. The Fillmore"
                       // An LD's venue: no Venue provides (job 407).
                       withProvides={accountType !== "lighting"}
@@ -454,7 +497,7 @@ export default function MyTemplates() {
                       // An LD's act: the band is on the 3D stage above, no
                       // stage plot here (job 407).
                       withStage={accountType !== "lighting"}
-                      onPatch={({ band_name, ...rest }) => setTemplate(t.key, (cur) => ({
+                      onPatch={({ band_name, ...rest }) => editTemplate(t.key, (cur) => ({
                         ...cur,
                         ...(band_name !== undefined ? { name: band_name } : {}),
                         data: { ...cur.data, ...rest },
@@ -480,10 +523,10 @@ export default function MyTemplates() {
                       membersSlot={(
                         <StageEditor
                           members={t.data.band_members || []}
-                          setMembers={(list) => setData(t.key, "band_members", list)}
+                          setMembers={(list) => editData(t.key, "band_members", list)}
                           getInstruments={instrumentsOf}
                           colors={preferences?.stage_plot_colors || null}
-                          onRemoveMember={(i) => setData(t.key, "band_members", (t.data.band_members || []).filter((_, k) => k !== i))}
+                          onRemoveMember={(i) => editData(t.key, "band_members", (t.data.band_members || []).filter((_, k) => k !== i))}
                         />
                       )}
                       stagePlotExtra={(
@@ -492,27 +535,16 @@ export default function MyTemplates() {
                           getInstruments={instrumentsOf}
                           actName={t.name}
                           files={t.data.stage_plot_files || []}
-                          onRemoveFile={(i) => setTemplate(t.key, (cur) => ({ ...cur, data: { ...cur.data, stage_plot_files: (cur.data.stage_plot_files || []).filter((_, k) => k !== i) } }))}
+                          onRemoveFile={(i) => editTemplate(t.key, (cur) => ({ ...cur, data: { ...cur.data, stage_plot_files: (cur.data.stage_plot_files || []).filter((_, k) => k !== i) } }))}
                           onAddFile={(file) => handleStagePlotUpload(t.key, { target: { files: [file], value: "" } })}
                           colors={preferences?.stage_plot_colors || null}
                         />
                       )}
                     />
                   )}
-                  {t.category === "artist" && t.name.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setApplyKey(t.key)}
-                      className="w-full h-12 rounded-xl border text-[15px] font-semibold"
-                      style={{ borderColor: GROUP.artist.style.color, color: GROUP.artist.style.color }}
-                    >
-                      Put on your dates
-                    </button>
-                  )}
-                  <div className="flex items-center gap-2 pt-1">
-                    <Button onClick={() => saveTemplate(t.key)} disabled={t.saving} className="flex-1 bg-[#8CFF3D] text-black font-semibold hover:bg-[#7ae62e] rounded-xl">
-                      {t.saving ? "Saving..." : t.saved ? "Saved ✓" : "Save Template"}
-                    </Button>
+                  {/* No Put on your dates or Save Template here (job 485): edits
+                      save themselves; only delete stays. */}
+                  <div className="flex items-center justify-end gap-2 pt-1">
                     {deleteControls(t)}
                   </div>
                 </div>
