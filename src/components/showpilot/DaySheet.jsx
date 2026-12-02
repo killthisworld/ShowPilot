@@ -8,6 +8,7 @@ import { dayTimes, nextCall, venueAddress, directionsUrl, dayContacts, daySheetT
 import useTouringParty, { textLink, emailLink } from "@/lib/touringParty";
 import { keep, kept } from "@/lib/offline";
 import { actsOnGig, forActs } from "@/lib/acts";
+import { CateringButtons, cateringOf, hasCatering } from "@/components/showpilot/CateringMenu";
 
 const has = (v) => v != null && String(v).trim() !== "";
 
@@ -136,6 +137,13 @@ export default function DaySheet({ gig: base, accent = "#8CFF3D", onClose }) {
                 <span className="text-[16px] text-white whitespace-pre-line break-words">{v}</span>
               </div>
             ))}
+          </div>
+        )}
+        {/* The day's catering menu (job 487). */}
+        {hasCatering(vi) && (
+          <div className="px-6 pt-5 flex flex-col gap-2">
+            <span className="text-[13px] text-white/50">Catering menu</span>
+            <CateringButtons catering={cateringOf(vi)} />
           </div>
         )}
       </div>

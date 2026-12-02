@@ -72,6 +72,8 @@ export function daySheetText(gig, title) {
   const extra = [
     ["Load-in", vi.load_in_location], ["Parking", vi.parking],
     ["Wi-Fi", [gig.wifi_network, gig.wifi_password].filter(has).join(" / ")],
+    // The day's catering menu (job 487).
+    ["Catering menu", gig.venue_info?.catering?.link || gig.venue_info?.catering?.file_url || ""],
   ].filter(([, v]) => has(v));
   if (extra.length) lines.push("", ...extra.map(([k, v]) => `${k}: ${v}`));
   const people = dayContacts(gig).filter((c) => c.phone);

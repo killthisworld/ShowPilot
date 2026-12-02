@@ -36,6 +36,7 @@ import { isDesktopNow } from "@/lib/showRoute";
 import EventLinkBuilder from "@/components/showpilot/EventLinkBuilder";
 import TechAssign from "@/components/showpilot/TechAssign";
 import { keepNamed } from "@/lib/namedTemplates";
+import CateringMenu, { cateringOf, hasCatering } from "@/components/showpilot/CateringMenu";
 
 // Desktop workspace for one company role's section of an event (venue,
 // manager/artist), laid out like Fan page
@@ -411,12 +412,14 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       },
       {
         key: "hospitality", label: "Hospitality",
-        summary: [vi.green_room, vi.meals].filter(Boolean).join(" · ") || "Green room, meals, drink tickets",
+        summary: [vi.green_room, vi.meals, hasCatering(vi) && "catering menu"].filter(Boolean).join(" · ") || "Green room, meals, drink tickets",
         state: stateOf(countFilled([vi.green_room, vi.meals, vi.drink_tickets]), 3),
         render: () => (
           <>
             <In label="Green room" value={vi.green_room} onChange={(v) => setVi("green_room", v)} disabled={off} placeholder="Upstairs, one room, shower" />
             <Grid><In label="Meals" value={vi.meals} onChange={(v) => setVi("meals", v)} disabled={off} placeholder="Dinner buyout $15 per person" /><In label="Drink tickets" value={vi.drink_tickets} onChange={(v) => setVi("drink_tickets", v)} disabled={off} placeholder="2 per member" /></Grid>
+            {/* The day's catering menu, a link and / or a PDF (job 487). Not in templates: it's this day's. */}
+            {!template && <CateringMenu value={cateringOf(vi)} onChange={(v) => setVi("catering", v)} editable={!off} gigId={gig.id} />}
             <Area label="Notes" value={vi.hospitality_notes} onChange={(v) => setVi("hospitality_notes", v)} disabled={off} placeholder="Towels, water on stage, guest wristbands at the box office" />
           </>
         ),
