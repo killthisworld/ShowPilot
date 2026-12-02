@@ -497,13 +497,14 @@ export default function StageEditor(props) {
   }, [full]);
   return (
     <>
-      <StageEditorCore {...props} onExpand={() => setFull(true)} />
+      {/* expandable false (the Performer tab): no expand key; the stage page keeps it. */}
+      <StageEditorCore {...props} onExpand={props.expandable === false ? null : () => setFull(true)} />
       {full && createPortal(
         <div role="dialog" aria-label="Stage plot, full screen" className="fixed inset-0 z-[92] bg-[#0d0d0d] flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
           <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-[#222]">
             <div className="flex-1 text-[10px] tracking-[0.18em] text-white/50" style={{ fontFamily: SCENE_MONO }}>STAGE PLOT</div>
             <div className="flex gap-1" role="radiogroup" aria-label="Zoom">
-              {[1, 1.5, 2, 3].map((z) => (
+              {[1, 1.5, 2].map((z) => (
                 <button key={z} type="button" role="radio" aria-checked={zoom === z} onClick={() => setZoom(z)}
                   className="h-8 min-w-[40px] px-2 rounded-lg border text-[12.5px] font-semibold"
                   style={zoom === z ? { borderColor: G, color: G, background: G + "14" } : { borderColor: "#333", color: "rgba(255,255,255,0.6)" }}>{z}×</button>
@@ -511,8 +512,10 @@ export default function StageEditor(props) {
             </div>
             <button type="button" onClick={() => setFull(false)} className="h-9 px-4 rounded-xl font-bold text-[14px]" style={{ background: G, color: "#0d0d0d" }}>Done</button>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto p-3" style={{ overscrollBehavior: "contain" }}>
-            <StageEditorCore {...props} side={false} stageMaxWidth={null} zoom={zoom} />
+          {/* Only the stage zooms: it sits in its own window (scroll around in
+              it); + Add and the strips below keep their size. */}
+          <div className="flex-1 min-h-0 w-full max-w-[1000px] mx-auto p-3 flex flex-col overflow-y-auto" style={{ overscrollBehavior: "contain" }}>
+            <StageEditorCore {...props} side={false} stageMaxWidth={null} zoom={zoom} fullView />
           </div>
         </div>,
         document.body
@@ -523,7 +526,7 @@ export default function StageEditor(props) {
 
 function StageEditorCore({ members = [], setMembers, getInstruments, colors = null, onRemoveMember, onCommit = null, renderMemberExtra = null, busColors = null, onBusSettings = null,
   showAllLines = false, canEdit = true, canMove = true, renderMemberCard = null, stageMaxWidth = null, side = false,
-  lighting = false, underlay = null, addMore = false, zoom = 1, onExpand = null }) {
+  lighting = false, underlay = null, addMore = false, zoom = 1, onExpand = null, fullView = false }) {
   // lighting / underlay (job 377): an LD's stage - members without audio
   // details, drawn over the LD's rig (look-only).
   // side (desktop stage page, job 280): the lines sit beside the stage.
@@ -634,12 +637,15 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
 
   return (
     <AddMoreCtx.Provider value={!!addMore}>
-    <div className={side ? "flex flex-row gap-5 h-full min-h-0 items-start" : `flex flex-col gap-2.5 ${showAllLines ? "h-full min-h-0" : ""}`}>
+    <div className={side ? "flex flex-row gap-5 h-full min-h-0 items-start" : `flex flex-col gap-2.5 ${showAllLines ? "h-full min-h-0" : ""} ${fullView && showAllLines ? "flex-1" : ""}`}>
       <div className={side ? "flex-1 min-w-0 flex justify-center" : "contents"}>
       <div className="relative w-full mx-auto shrink-0 flex flex-col gap-2.5" style={stageMaxWidth ? { maxWidth: stageMaxWidth } : undefined}>
       {/* Zoomed (full screen): the stage is wider than the screen and scrolls sideways. */}
-      <div className={zoom > 1 ? "w-full overflow-x-auto [scrollbar-width:thin]" : "contents"} style={zoom > 1 ? { overscrollBehaviorX: "contain" } : undefined}>
-      <div className={zoom > 1 ? "flex flex-col gap-2.5" : "contents"} style={zoom > 1 ? { width: `${zoom * 100}%` } : undefined}>
+      {/* Full screen: the stage's own window, as tall as the zoomed stage up
+          to 60% of the screen; wider / taller stages scroll inside it. */}
+      <div className={fullView ? "w-full overflow-auto rounded-[14px] [scrollbar-width:thin]" : "contents"}
+        style={fullView ? { height: `min(60dvh, calc(min(100vw - 24px, 976px) * ${0.75 * zoom} + 44px))`, overscrollBehavior: "contain" } : undefined}>
+      <div className={fullView ? "flex flex-col gap-2.5" : "contents"} style={fullView ? { width: `${zoom * 100}%` } : undefined}>
       <StageFloor
         members={members}
         getInstruments={getInstruments}

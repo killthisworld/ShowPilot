@@ -184,6 +184,7 @@ export default function PerformerFields({
       <div className="border-t border-[#222] pt-3">
         {membersSlot || (
           <StageEditor
+            expandable={false}
             members={members}
             setMembers={setMembers}
             getInstruments={getInstruments}
