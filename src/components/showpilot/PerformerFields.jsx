@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import VocalsQuestion, { isVocalInput, memberSings, setMemberVocals } from "@/components/showpilot/VocalsQuestion";
-import { Trash2, Plus, ChevronDown, Settings, Paperclip, FileText, X } from "lucide-react";
+import { Trash2, Plus, ChevronDown, Paperclip, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +48,7 @@ export default function PerformerFields({
   withStage = true,      // false: no stage / stage plot (an LD's artist templates, job 407)
   withPlotFiles = true,  // false: no Stage Plot uploads (the LD's event, job 431)
   wide = false,          // a computer's full page: the act's details left, the stage right (job 446)
+  footer = null,         // last, under everything (the event's Save as template, job 484)
 }) {
   const b = band || {};
   const members = b.band_members || [];
@@ -126,10 +127,10 @@ export default function PerformerFields({
       {/* Genre / Tag is a dropdown (job 270): closed, it shows what's picked. */}
       <div className="rounded-xl border border-[#222] bg-[#111]">
         <div className="flex items-center">
-        {/* The gear adds a genre to their list (job 271). */}
+        {/* The + adds a genre to their list (job 271; a + since job 484, the gear read as settings). */}
         {onAddGenre && (
           <button type="button" onClick={onAddGenre} className="w-10 min-h-[44px] pl-2 shrink-0 flex items-center justify-center text-white/40 hover:text-[#8CFF3D]" aria-label="Add a genre">
-            <Settings className="w-4 h-4" />
+            <Plus className="w-4 h-4" />
           </button>
         )}
         <button type="button" onClick={() => setGenreOpen((o) => !o)} aria-expanded={genreOpen} className={`flex-1 min-w-0 min-h-[44px] ${onAddGenre ? "pl-1.5" : "pl-3"} pr-3 py-2 flex items-center gap-2 text-left`}>
@@ -264,7 +265,7 @@ export default function PerformerFields({
   if (wide) {
     return (
       <div className="grid gap-6 items-start" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)" }}>
-        <div className="space-y-3 min-w-0">{infoPart}{plotPart}{notesPart}</div>
+        <div className="space-y-3 min-w-0">{infoPart}{plotPart}{notesPart}{footer}</div>
         <div className="min-w-0 lg:sticky lg:top-16 [&>div]:border-t-0 [&>div]:pt-0">{stagePart}</div>
       </div>
     );
@@ -275,6 +276,7 @@ export default function PerformerFields({
       {stagePart}
       {plotPart}
       {notesPart}
+      {footer}
     </div>
   );
 }

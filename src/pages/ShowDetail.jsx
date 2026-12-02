@@ -35,6 +35,7 @@ import CollapsibleSection from "@/components/showpilot/CollapsibleSection";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import StatusBadge from "@/components/showpilot/StatusBadge";
+import SaveArtistTemplateButton from "@/components/showpilot/SaveArtistTemplate";
 import LoadTemplateButton from "@/components/showpilot/LoadTemplateButton";
 import VenueInfoFields from "@/components/showpilot/VenueInfoFields";
 import PerformerFields from "@/components/showpilot/PerformerFields";
@@ -705,8 +706,10 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     updateBandField("artist_fx_notes", existing);
   };
 
+  // The + beside Genre / Tag (job 484): the list opens with a new genre on
+  // top, ready to type (a blank one is dropped when saved).
   const openGenreSettings = () => {
-    setGenreDraft(preferences?.genre_tags ? [...preferences.genre_tags] : []);
+    setGenreDraft([{ name: "", color: "#8CFF3D", fresh: Date.now() }, ...(preferences?.genre_tags ? [...preferences.genre_tags] : [])]);
     setShowGenreSettings(true);
   };
   const openGenreSettingsWithNewTag = (tagName) => {
@@ -714,7 +717,8 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     setGenreDraft([...existing, { name: tagName, color: "#8CFF3D" }]);
     setShowGenreSettings(true);
   };
-  const addGenreDraftTag = () => setGenreDraft((d) => [...d, { name: "", color: "#8CFF3D" }]);
+  // A new genre goes on top, ready to type (job 484).
+  const addGenreDraftTag = () => setGenreDraft((d) => [{ name: "", color: "#8CFF3D", fresh: Date.now() }, ...d]);
   const updateGenreDraftTag = (i, field, val) => setGenreDraft((d) => { const next = [...d]; next[i] = { ...next[i], [field]: val }; return next; });
   const removeGenreDraftTag = (i) => setGenreDraft((d) => d.filter((_, idx) => idx !== i));
   const saveGenreSettings = async () => {
@@ -724,7 +728,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
       if (!user) throw new Error("Not logged in");
       const { error } = await supabase
         .from("user_preferences")
-        .upsert({ user_id: user.id, genre_tags: genreDraft }, { onConflict: "user_id" });
+        .upsert({ user_id: user.id, genre_tags: genreDraft.filter((t) => (t.name || "").trim()).map(({ fresh, ...t }) => ({ ...t, name: t.name.trim() })) }, { onConflict: "user_id" });
       if (error) throw error;
       await reloadPreferences();
       setShowGenreSettings(false);
@@ -928,6 +932,9 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <Button variant="ghost" size="sm" onClick={addGenreDraftTag} className="text-[#8CFF3D] hover:bg-[#8CFF3D]/10 w-full mb-3">
+              <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Genre
+            </Button>
             <div className="space-y-2 mb-3">
               {genreDraft.map((tag, i) => (
                 <div key={i} className="flex items-center gap-2 bg-[#1a1a1a] rounded-xl p-2">
@@ -936,6 +943,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                     value={tag.name}
                     onChange={(e) => updateGenreDraftTag(i, "name", e.target.value)}
                     placeholder="Genre name"
+                    autoFocus={!!tag.fresh}
                     className="flex-1 h-8 bg-transparent border-0 text-white text-sm"
                   />
                   <button onClick={() => removeGenreDraftTag(i)} className="p-1 text-white/30 hover:text-red-400">
@@ -947,9 +955,6 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 <p className="text-xs text-white/30 text-center py-3">No genre tags yet</p>
               )}
             </div>
-            <Button variant="ghost" size="sm" onClick={addGenreDraftTag} className="text-[#8CFF3D] hover:bg-[#8CFF3D]/10 w-full mb-3">
-              <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Genre
-            </Button>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setShowGenreSettings(false)} className="flex-1 border-[#2a2a2a] text-white/60 hover:bg-white/5">
                 Back
@@ -1342,6 +1347,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
             }
             onPatch={(patch) => setBands((prev) => { const next = [...prev]; next[activeBandIndex] = { ...next[activeBandIndex], ...patch }; return next; })}
             nameAction={isTechProductionAccount ? <LoadTemplateButton category="artist" label="Load Artist" onLoad={loadArtistTemplate} /> : null}
+            footer={isTechProductionAccount && !isLightingAccount ? <SaveArtistTemplateButton key={activeBandIndex} act={activeBand} /> : null}
             afterName={<>
           <SubmittedBy
             name={activeBand.submitter_name}

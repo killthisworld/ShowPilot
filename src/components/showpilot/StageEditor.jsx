@@ -592,6 +592,8 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
   // Picked up (job 256): drag them or tap a spot; tap them again to set them down.
   const lift = (i) => { setSwap(false); setSel(i); setStep("lift"); };
   const drop = () => { setSel(null); setStep(null); onCommit?.(members); };
+  // + Add stays while someone is picked up (job 484): it sets them down first.
+  const addNew = () => { if (sel !== null && step === "lift") onCommit?.(members); startAdd(); };
   const remove = () => {
     const list = members.filter((_, k) => k !== editing);
     onRemoveMember ? onRemoveMember(editing) : setMembers(list);
@@ -654,7 +656,8 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
         onTapMember={(i) => (swap ? tapInSwap(i) : step === "place" ? (i === sel ? drop() : setSel(i)) : step === "lift" ? (i === sel ? drop() : setSel(i))
           : step === "form" && editing !== null ? (editing === i ? collapse() : switchTo(i))
           : step ? null : canMove ? lift(i) : edit(i))}
-        onTapEmpty={swap ? moveTo : step === "place" ? placeAt : step === "lift" ? (x, y) => drag(sel, x, y) : null}
+        // Picked up (job 484): an empty spot sets them down where they are; dragging moves them.
+        onTapEmpty={swap ? moveTo : step === "place" ? placeAt : step === "lift" ? () => drop() : null}
         onDrag={(step === "place" || step === "lift") && sel !== null ? drag : null}
         dragOnly={sel}
         underlay={underlay}
@@ -684,9 +687,9 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
               <p className="flex-1 text-[14px] leading-snug" style={{ color: G }}>Tap where {members[sel].name || "they"} stand{members[sel].name ? "s" : ""} on the stage, or drag them there.</p>
               <button type="button" onClick={drop} className="min-h-[40px] px-4 rounded-xl font-semibold text-[14px]" style={{ background: G, color: "#0d0d0d" }}>Done</button>
             </div>
-          ) : canEdit && sel === null && !(step === "form" && editing !== null) ? (
-            // + Add sits above the lines and goes away while someone is picked.
-            <button type="button" onClick={startAdd} className="w-full min-h-[46px] shrink-0 rounded-xl font-semibold text-[15px] flex items-center justify-center gap-1.5" style={{ background: "#60A5FA", color: "#0d0d0d" }}><Plus className="w-4 h-4" />Add</button>
+          ) : canEdit && (sel === null || step === "lift") && !(step === "form" && editing !== null) ? (
+            // + Add sits above the lines, also while someone is picked (job 484).
+            <button type="button" onClick={addNew} className="w-full min-h-[46px] shrink-0 rounded-xl font-semibold text-[15px] flex items-center justify-center gap-1.5" style={{ background: "#60A5FA", color: "#0d0d0d" }}><Plus className="w-4 h-4" />Add</button>
           ) : null}
           {members.length === 0 && step !== "pick" && step !== "form" && <p className="text-center text-[12.5px] text-white/50">{canEdit ? "Add each member, then tap where they stand." : "No one is on this stage yet."}</p>}
           {step !== "pick" && !(step === "form" && editing === null) && members.map((m, i) => {
@@ -729,6 +732,7 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
       ) : step === "lift" && sel !== null && members[sel] ? (
         // Picked up: the dashed outline says it; tap them again to set them down.
         // Their line, like the old member rows; tap to open their details (job 271).
+        <>
         <SwipeRemove onRemove={() => removeAt(sel)} label={members[sel].name || "member"}>
           <button type="button" onClick={() => edit(sel)} aria-label={`${members[sel].name || "Member"}: details`} aria-expanded={false}
             className="w-full min-h-[48px] rounded-xl border bg-[#111] px-3 py-2 flex items-center gap-2 text-left select-none"
@@ -737,6 +741,9 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
             <ChevronDown className="w-5 h-5 shrink-0 text-white/40" />
           </button>
         </SwipeRemove>
+        <p className="text-center text-[12px] text-white/45 -mt-1">Drag to move them. Tap an empty spot to set them down.</p>
+        {canEdit && <button type="button" onClick={addNew} className="w-full min-h-[46px] rounded-xl font-semibold text-[15px] flex items-center justify-center gap-1.5" style={{ background: "#60A5FA", color: "#0d0d0d" }}><Plus className="w-4 h-4" />Add</button>}
+        </>
       ) : step === "pick" ? (
         <PickPanel colors={colors} onPick={pickPos} onPickCustom={pickCustom} onClose={close} />
       ) : step === "form" && draft ? (
