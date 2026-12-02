@@ -25,6 +25,8 @@ const BY_KEY = {
   people: Users, role: UserCircle, artist: Music, members: Guitar, notes: StickyNote,
   // Venue packages
   venue_info: MapPin, venue: MapPin, house: SlidersHorizontal, parking: Truck, power: Wifi,
+  // An act's own pages (job 494)
+  all_acts: Users, act_profile: UserCircle, act_contact: Phone, act_stage: Guitar, act_set: Clock, act_notes: StickyNote, act_pay: Receipt,
 };
 
 // Words in a label that say what it is, used when the key isn't listed.

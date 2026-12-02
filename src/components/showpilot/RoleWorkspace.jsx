@@ -29,6 +29,7 @@ import EventPaperwork, { paperworkState, paperworkSummary } from "@/components/s
 import { useEventBusiness, saveDeal, dealSummary, fileRecord } from "@/lib/eventBusiness";
 import { saveEventLink } from "@/lib/eventLink";
 import SectionPhotoButton from "@/components/showpilot/SectionPhotoButton";
+import { actsOf, isMultiAct, actLevelTabs, actPageTabs, ActsList } from "@/components/showpilot/ActPages";
 import { sectionPhoto, ownSectionPhoto } from "@/lib/sectionPhotos";
 import { isPageMarkedDone } from "@/lib/donePages";
 import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
@@ -958,7 +959,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       </button>
     );
   };
-  const tabs = useMemo(
+  const baseTabs = useMemo(
     () => {
       let list = builders[role]();
       if (template) {
@@ -1035,7 +1036,48 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [role, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
   );
-  const [active, setActive] = useState(initialTab || null);
+  const [active, setActiveRaw] = useState(initialTab || null);
+  // Several acts (job 494): the Artist / Management web opens a web of the
+  // acts first. Each act opens its own pages; "All acts" is the Artist /
+  // Management web as it was (lineup order, guest list, documents...). With
+  // one act none of this shows.
+  const multiAct = !template && (role === "manager" || role === "band") && isMultiAct(gig);
+  const [actWeb, setActWeb] = useState("acts"); // "acts" | "all" | an act's index in gig.bands
+  const level = multiAct ? actWeb : "all";
+  const goLevel = (lv) => { setActWeb(lv); setActiveRaw(null); };
+  const setActive = (k) => {
+    if (multiAct && level === "acts" && k) {
+      if (k === "all_acts") { goLevel("all"); return; }
+      const hit = /^act:(\d+)$/.exec(k);
+      if (hit) { goLevel(Number(hit[1])); return; }
+    }
+    setActiveRaw(k);
+  };
+  const actIdx = typeof level === "number" && has((gig.bands || [])[level]?.band_name) ? level : null;
+  const actBand = actIdx !== null ? gig.bands[actIdx] : null;
+  const actTimes = (gig.manager_info || {}).set_times || {};
+  const tabs = !multiAct || level === "all" || (typeof level === "number" && !actBand) ? baseTabs
+    : level === "acts"
+      ? actLevelTabs({ gig, renderList: () => <ActsList gig={gig} color={color} onOpen={(i) => goLevel(i)} onAll={() => goLevel("all")} /> })
+      : actPageTabs({
+        gig, i: actIdx, color, edit: lineupEd, editTimes: !off, canPay: !!biz?.can_view, ui: { In, Grid },
+        update: (field, v) => p.updateBand(actIdx, field, v),
+        rename: (v) => {
+          const old = actBand.band_name;
+          p.updateBand(actIdx, "band_name", v);
+          if (old && has(actTimes[old])) { const t = { ...actTimes, [v]: actTimes[old] }; delete t[old]; setMi("set_times", t); }
+        },
+        setSetTime: (v) => setMi("set_times", { ...actTimes, [actBand.band_name]: v }),
+        openStage: () => setStageAt(actIdx),
+        openNotes: () => { setFxAct(actIdx); setFxTarget(actIdx); },
+      });
+  // Picked again from the event web: back to the acts (or straight to an
+  // All acts page the event web asked for).
+  useEffect(() => {
+    if (!focus?.n) return;
+    setActWeb(focus.key && baseTabs.some((t) => t.key === focus.key) ? "all" : "acts");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
   // "pages" layout (the event's main space): this profile is one dropdown, its
   // pages are dropdowns inside it. The web is only a way to reach them.
   const [blockOpen, setBlockOpen] = useState(!!defaultOpen);
@@ -1327,7 +1369,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   // on the web; tap again to undo.
   const [markBusy, setMarkBusy] = useState(null);
   const markDoneBtn = (page) => {
-    if (!ed || template || !p.markPage || !page || page.key === "tasks") return null;
+    if (!ed || template || !p.markPage || !page || page.key === "tasks" || page.noMark) return null;
     const on = !!page.marked;
     const toggle = async () => {
       setMarkBusy(page.key);
@@ -1355,6 +1397,26 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     />
   ) : null;
 
+  // The middle of the web: the act when one is open (job 494).
+  const actCount = actsOf(gig).length;
+  const webTitle = actBand ? actBand.band_name : ROLE_TITLE[role];
+  const webSub = !multiAct ? (ed ? "CAN EDIT" : "VIEW ONLY")
+    : level === "acts" ? `${actCount} ACTS`
+    : level === "all" ? "ALL ACTS"
+    : (actBand?.role && actBand.role !== "N/A" ? actBand.role.replace("Performer/Group", "Performer").toUpperCase() : "ACT");
+  const webImage = actBand ? actBand.photo_url || "" : sectionPhoto(role, gig);
+  const webBack = multiAct && level !== "acts" ? () => goLevel("acts") : onBack;
+  const webPhotoCtl = multiAct && level !== "all" ? null : photoControl;
+  const webDcas = actBand ? [] : featureDcas;
+
+  // Inside an act or All acts: a way back to the acts in the page lists (job 494).
+  const actsBackRow = multiAct && level !== "acts" ? (
+    <button type="button" onClick={() => goLevel("acts")} className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl border text-left" style={{ borderColor: color + "55", color }}>
+      <ArrowLeft className="w-4 h-4 shrink-0" />
+      <span className="min-w-0 truncate text-[15px] font-semibold">{actBand ? `All the acts · now ${actBand.band_name}` : "All the acts · now All acts"}</span>
+    </button>
+  ) : null;
+
   // One page's fields by themselves: My Template's section sheet edits them
   // in place (job 303), with no tabs, header or save button around them.
   if (onlyTab) {
@@ -1368,17 +1430,17 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       ? createPortal(
           <ProfileWeb
             color={color}
-            title={ROLE_TITLE[role]}
-            sub={ed ? "CAN EDIT" : "VIEW ONLY"}
+            title={webTitle}
+            sub={webSub}
             tabs={webTabs}
             activeKey={active}
             onPick={(k) => reveal(k)}
-            dcas={featureDcas}
-            onBack={onBack}
+            dcas={webDcas}
+            onBack={webBack}
             leaving={leaving}
             home={{ title: gig.event_name || gig.band_name, imageUrl: homeIcon || gig.icon_url, eventType: gig.event_type, onClick: onBack }}
-            imageUrl={sectionPhoto(role, gig)}
-            photoControl={photoControl}
+            imageUrl={webImage}
+            photoControl={webPhotoCtl}
           />,
           webSlot
         )
@@ -1411,7 +1473,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                   <>
                     {/* No page status in the header (job 305); a page's own button
                         (e.g. the guest list's Create PDF) sits by Mark as done. */}
-                    {tplHeadBtn}
+                    {multiAct && level !== "all" ? null : tplHeadBtn}
                     {page.headAction?.()}
                     {markDoneBtn(page)}
                     {topSave}
@@ -1429,14 +1491,15 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                     {topSave}
                   </>
                 )}
+                {actsBackRow}
                 {/* Two cards a row, each with an icon for what's on the page (job 168). */}
                 <div className="grid gap-2" style={{ gridTemplateColumns: wide ? "repeat(3, minmax(0, 1fr))" : "repeat(auto-fill, minmax(220px, 1fr))" }}>
                   {webTabs.map((t) => {
                     const Icon = PAGE_ICONS[t.key] || FileText;
                     return (
                       <button key={t.key} type="button" onClick={() => setActive(t.key)} className="relative min-w-0 flex items-center gap-2.5 pl-2.5 pr-3 py-2.5 rounded-xl border border-[#232323] bg-[#151515] hover:border-white/25 text-left">
-                        <span className="w-9 h-9 shrink-0 rounded-[9px] flex items-center justify-center" style={{ background: color + "1a", color }}>
-                          <Icon className="w-[18px] h-[18px]" />
+                        <span className={`w-9 h-9 shrink-0 ${t.imageUrl || t.place ? "rounded-full overflow-hidden" : "rounded-[9px]"} flex items-center justify-center`} style={{ background: color + "1a", color }}>
+                          {t.imageUrl ? <img src={t.imageUrl} alt="" className="w-full h-full object-cover" /> : t.place ? <span className="text-[15px] font-bold">{t.place}</span> : <Icon className="w-[18px] h-[18px]" />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-semibold leading-tight truncate pr-3">{t.label}</span>
@@ -1474,6 +1537,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
           </div>
           {blockOpen && (
             <div className="px-3 pb-3 flex flex-col gap-1.5">
+              {actsBackRow}
               {tabs.map((t) => {
                 const on = active === t.key;
                 return (
@@ -1508,22 +1572,22 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
 
   if (layout === "web") {
     // Features (DCAs) sit in the web's four corners (featureDcas, above).
-    const dcas = featureDcas;
+    const dcas = webDcas;
     const web = webSlot
       ? createPortal(
           <ProfileWeb
             color={color}
-            title={ROLE_TITLE[role]}
-            sub={ed ? "CAN EDIT" : "VIEW ONLY"}
+            title={webTitle}
+            sub={webSub}
             tabs={webTabs}
             activeKey={current?.key}
             onPick={setActive}
             dcas={dcas}
-            onBack={onBack}
+            onBack={webBack}
             leaving={leaving}
             home={{ title: gig.event_name || gig.band_name, imageUrl: homeIcon || gig.icon_url, eventType: gig.event_type, onClick: onBack }}
-            imageUrl={sectionPhoto(role, gig)}
-            photoControl={photoControl}
+            imageUrl={webImage}
+            photoControl={webPhotoCtl}
           />,
           webSlot
         )
@@ -1605,7 +1669,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
           <div className="flex items-center gap-3">
             <h2 className="text-[24px] font-bold leading-none">{current?.label}</h2>
             <span className="ml-auto" />
-            {tplHeadBtn}
+            {multiAct && level !== "all" ? null : tplHeadBtn}
             {current?.headAction?.()}
             {current && markDoneBtn(current)}
             {includeToggle(current)}

@@ -90,7 +90,7 @@ const SHORT = {
   marketing: "Marketing", guests: "Guests", settlement: "Settle", deal: "Deal", holds: "Holds", contract: "Contract",
   deposit: "Payments", lineup: "Performers", advance: "Advance", travel: "Travel", merch: "Merch",
 };
-export const shortTabLabel = (t) => SHORT[t.key] || String(t.label || "").split(/[\s&]/)[0];
+export const shortTabLabel = (t) => t.short || SHORT[t.key] || String(t.label || "").split(/[\s&]/)[0];
 
 // A role color mixed into the dark background, for filled centers.
 export function tintOnDark(hex, a) {
@@ -156,7 +156,7 @@ export default function ProfileWeb({
               onClick={() => onPick?.(t.key)}
               aria-pressed={on}
               aria-label={`${t.label}, ${STATE_WORD[t.state] || ""}`}
-              className="absolute rounded-full flex flex-col items-center justify-center gap-[3px] p-0"
+              className="absolute rounded-full flex flex-col items-center justify-center gap-[3px] p-0 overflow-hidden"
               style={{
                 left: `${x}%`, top: `${y}%`,
                 width: nodeSize, height: nodeSize, ...m.node(((x - 50) / 100) * size, ((y - 50) / 100) * size),
@@ -165,12 +165,22 @@ export default function ProfileWeb({
                 boxShadow: on ? `0 0 16px ${color}66` : "none",
               }}
             >
+              {/* A circle can be a person or an act with a picture (job 494): the
+                  picture fills it and the name sits over it. */}
+              {t.imageUrl ? (
+                <>
+                  <img src={t.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: on ? 0.55 : 0.85 }} />
+                  <span aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0) 35%, rgba(0,0,0,0.75))" }} />
+                  <span className="relative mt-auto mb-[12%] font-bold leading-[1.05] tracking-[0.02em] px-1 text-center text-white line-clamp-2 break-words" style={{ fontSize: Math.round((t.wrap ? 9.5 : shortTabLabel(t).length > 9 ? 9 : shortTabLabel(t).length > 7 ? 10 : 11.5) * k), textShadow: "0 1px 4px #000" }}>{shortTabLabel(t)}</span>
+                </>
+              ) : <>
               {(() => {
                 // What the circle is for (lib/circleIcons.js), in the state's color: green done, orange partly, grey not started.
                 const TabIcon = circleIconFor(t.key, t.label);
                 return <TabIcon aria-hidden="true" strokeWidth={2.2} style={{ width: Math.round(15 * k), height: Math.round(15 * k), color: on ? "#0d0d0d" : DOT[t.state] || DOT.empty }} />;
               })()}
-              <span className="font-bold leading-none tracking-[0.02em] px-0.5 text-center whitespace-nowrap" style={{ fontSize: Math.round((shortTabLabel(t).length > 9 ? 9 : shortTabLabel(t).length > 7 ? 10 : 11.5) * k) }}>{shortTabLabel(t)}</span>
+              <span className={`font-bold tracking-[0.02em] text-center ${t.wrap ? "leading-[1.05] px-1 line-clamp-2 break-words" : "leading-none px-0.5 whitespace-nowrap"}`} style={{ fontSize: Math.round((t.wrap ? 9.5 : shortTabLabel(t).length > 9 ? 9 : shortTabLabel(t).length > 7 ? 10 : 11.5) * k) }}>{shortTabLabel(t)}</span>
+              </>}
             </button>
           );
         })}

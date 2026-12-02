@@ -16,10 +16,24 @@
 // upload a circle picture: only the event's own picture is uploaded.
 const ENGINEER_KEY = { engineer: "audio", lighting: "lighting" };
 
+// With two or more acts on the event (job 494): the headliner's picture, else
+// the first act in the lineup that has one. "" with one act or none.
+export function mainActPhoto(gig) {
+  const acts = (gig?.bands || []).filter((b) => String(b.band_name || "").trim());
+  if (acts.length < 2) return "";
+  const head = acts.find((b) => b.role === "Headliner" && b.photo_url);
+  return (head || acts.find((b) => b.photo_url) || {}).photo_url || "";
+}
+
 // `profile: false` leaves out the profile-photo fallback (the event banner
 // uses that: its picture is the event's own, not a person's profile photo).
 export function sectionPhoto(role, gig, { profile = true } = {}) {
   if (!gig) return "";
+  // Several acts (job 494): the Artist / Management circle shows the main act.
+  if (profile && (role === "manager" || role === "band")) {
+    const main = mainActPhoto(gig);
+    if (main) return main;
+  }
   const tp = profile ? gig.tech_photos || {} : {};
   if (role === "venue") return gig.venue_info?.photo_url || tp.venue || "";
   if (role === "manager") return gig.manager_info?.photo_url || tp.manager || "";
