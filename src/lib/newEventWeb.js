@@ -263,6 +263,8 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
     state: (venueSide ? house.state : f.venue.state).trim() || null,
     date: requesting ? DATE_TBD : f.date,
     ...(icon ? { icon_url: icon } : {}),
+    // Type + optional subcategory (job 481), with the snapshot of a custom one.
+    ...(f.eventType ? { event_type: f.eventType, event_subtype: f.eventSubtype || null, event_type_meta: f.eventTypeMeta || null } : {}),
     included_sections: ["venue", "manager", "engineer"],
     status: "not_started",
     venue_info: schedule.length ? { schedule } : {},

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { eventTypeLabel } from "@/lib/eventTypes";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/api/supabaseClient";
 import { MapPin, Ticket, Navigation, Image as ImageIcon, X, ArrowLeft, Mail, Check } from "lucide-react";
@@ -237,7 +238,7 @@ export default function FanEvent() {
               <span className="text-[10px] tracking-[0.14em] text-white/55" style={{ fontFamily: SCENE_MONO }}>SHOWPILOT · EVENT</span>
             </div>
             {ev.event_type && (
-              <span className="text-[9px] tracking-[0.1em] px-[7px] py-[3px] rounded-[3px] uppercase" style={{ fontFamily: SCENE_MONO, color, background: color + "24" }}>{ev.event_type}</span>
+              <span className="text-[9px] tracking-[0.1em] px-[7px] py-[3px] rounded-[3px] uppercase" style={{ fontFamily: SCENE_MONO, color, background: color + "24" }}>{eventTypeLabel(ev)}</span>
             )}
           </div>
           <div className="mt-5" style={{ filter: `drop-shadow(0 0 18px ${color}55)` }}>
