@@ -317,6 +317,9 @@ export function RoleProfileBody({
 }) {
   const title = ROLE_SECTION_LABELS[role];
   const managerInfo = gig.manager_info || {};
+  // The lineup: the owner or the Manager / Artist side only, as on the phone
+  // and the server (job 167). Being signed in isn't enough.
+  const lineupEd = !!canEdit && !!(permissions?.is_owner || permissions?.my_roles?.includes("manager") || permissions?.granted_sections?.includes("manager"));
 
   return (
     <div className="space-y-4">
@@ -395,17 +398,17 @@ export function RoleProfileBody({
           <div className="pt-2 border-t border-white/10">
             <div className="flex items-center justify-between mb-3 pt-2">
               <p className="text-white font-semibold text-sm">Lineup</p>
-              {canEdit && (
+              {lineupEd && (
                 <button onClick={addBand} className="flex items-center gap-1 text-[#8CFF3D] text-xs font-semibold hover:bg-[#8CFF3D]/10 px-2 py-1 rounded-lg">
                   <Plus className="w-3.5 h-3.5" /> Add Act
                 </button>
               )}
             </div>
-            {(!gig.bands || gig.bands.length === 0) && !canEdit && <p className="text-white/30 text-sm">No lineup info yet.</p>}
+            {(!gig.bands || gig.bands.length === 0) && !lineupEd && <p className="text-white/30 text-sm">No lineup info yet.</p>}
             <div className="space-y-2">
               {(gig.bands || []).map((b, i) => {
                 const colors = ROLE_COLORS[b.role] || ROLE_COLORS["N/A"];
-                if (!canEdit) {
+                if (!lineupEd) {
                   if (!b.band_name) return null;
                   const hasDetails = (b.band_members && b.band_members.length > 0) || b.stage_plot_url || (b.stage_plot_files && b.stage_plot_files.length > 0) || b.artist_fx_notes || b.general_notes || b.submitter_name || b.submitter_phone || b.submitter_email;
                   const expanded = expandedBands.has(i);

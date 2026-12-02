@@ -234,6 +234,10 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   // the Audio web's stage icon.
   const [stageAt, setStageAt] = useState(null);
   const stageEditable = !template && !!p.token && !!(p.permissions?.is_owner || p.canEditSection?.("manager"));
+  // Who can change the lineup (acts, order, billing, length, act notes): the
+  // owner or the Manager / Artist side, the same rule as the phone and the
+  // server's update_shared_gig. Just being signed in isn't enough (job 167).
+  const lineupEd = !!p.canEdit && !!(p.permissions?.is_owner || p.canEditSection?.("manager"));
   // The one looking is an LD (job 433): every stage they open is the event's
   // 3D stage, whichever circle of the web it's opened from.
   const ldViewer = accountTypeOf(null) === "lighting";
@@ -689,7 +693,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 <div key={i} className="grid grid-cols-[52px_minmax(0,1fr)_36px] gap-x-2 gap-y-2 px-3 py-3 items-center">
                   <div className="flex items-center gap-0.5 row-span-2 self-start pt-1.5">
                     <span className="w-6 text-right text-[18px] font-bold tabular-nums" style={{ color }}>{i + 1}</span>
-                    {p.canEdit && (
+                    {lineupEd && (
                       <span className="flex flex-col">
                         <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => { const list = [...gig.bands]; [list[i - 1], list[i]] = [list[i], list[i - 1]]; p.update("bands", list); }} className="p-0.5 max-lg:p-2 text-white/40 hover:text-white disabled:opacity-20"><ArrowUp className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4" /></button>
                         <button type="button" aria-label="Move later" disabled={i === gig.bands.length - 1} onClick={() => { const list = [...gig.bands]; [list[i + 1], list[i]] = [list[i], list[i + 1]]; p.update("bands", list); }} className="p-0.5 max-lg:p-2 text-white/40 hover:text-white disabled:opacity-20"><ArrowDown className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4" /></button>
@@ -700,8 +704,8 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                     const old = b.band_name;
                     p.updateBand(i, "band_name", e.target.value);
                     if (old && has(setTimes[old])) { const t = { ...setTimes, [e.target.value]: setTimes[old] }; delete t[old]; setMi("set_times", t); }
-                  }} disabled={!p.canEdit} placeholder="Act name" className={`${inputCls} font-semibold`} aria-label="Act name" />
-                  {p.canEdit ? <button type="button" onClick={() => p.removeBand(i)} aria-label="Remove act" className="p-2 text-white/30 hover:text-red-400 justify-self-center"><Trash2 className="w-4 h-4" /></button> : <span />}
+                  }} disabled={!lineupEd} placeholder="Act name" className={`${inputCls} font-semibold`} aria-label="Act name" />
+                  {lineupEd ? <button type="button" onClick={() => p.removeBand(i)} aria-label="Remove act" className="p-2 text-white/30 hover:text-red-400 justify-self-center"><Trash2 className="w-4 h-4" /></button> : <span />}
                   {/* Genre and the spot the act asked for (from their intake), as on the phone. */}
                   {((b.genre_tags || []).length > 0 || b.requested_order) && (
                     <div className="col-start-2 col-span-2 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/50">
@@ -712,13 +716,13 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                   <div className="col-start-2 col-span-2 flex flex-wrap gap-2 items-end">
                     <label className="grid gap-1 min-w-[120px] flex-[1.4]">
                       <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>BILLING</span>
-                      <select value={b.role || "N/A"} onChange={(e) => p.updateBand(i, "role", e.target.value)} disabled={!p.canEdit} className={inputCls} aria-label="Billing">
+                      <select value={b.role || "N/A"} onChange={(e) => p.updateBand(i, "role", e.target.value)} disabled={!lineupEd} className={inputCls} aria-label="Billing">
                         {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </label>
                     <label className="grid gap-1 w-[76px] shrink-0">
                       <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>MINUTES</span>
-                      <input value={b.set_length_minutes || ""} onChange={(e) => p.updateBand(i, "set_length_minutes", e.target.value.replace(/[^0-9]/g, ""))} disabled={!p.canEdit} placeholder="45" inputMode="numeric" className={inputCls} aria-label="Set length in minutes" />
+                      <input value={b.set_length_minutes || ""} onChange={(e) => p.updateBand(i, "set_length_minutes", e.target.value.replace(/[^0-9]/g, ""))} disabled={!lineupEd} placeholder="45" inputMode="numeric" className={inputCls} aria-label="Set length in minutes" />
                     </label>
                     <div className="grid gap-1 shrink-0">
                       <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>ON AT</span>
@@ -747,7 +751,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               ))}
               {(gig.bands || []).length === 0 && <p className="px-4 py-4 text-white/35 text-[15px]">No acts yet.</p>}
             </TableBox>
-            <AddButton color={color} disabled={!p.canEdit} onClick={p.addBand}>Add an act</AddButton>
+            <AddButton color={color} disabled={!lineupEd} onClick={p.addBand}>Add an act</AddButton>
           </>
         ),
       },
@@ -1029,7 +1033,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     // The pages' render() reads p (e.g. which acts are expanded), so the
     // list is rebuilt when those change too (job 148: the Members dropdown).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [role, gig, ed, p.canEdit, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
+    [role, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
   );
   const [active, setActive] = useState(initialTab || null);
   // "pages" layout (the event's main space): this profile is one dropdown, its
@@ -1205,7 +1209,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 onTarget={setFxTarget}
                 showNotes={fxShowDraft ?? (ei.show_notes || "")}
                 onShowNotes={p.canEditSection?.("engineer") ? (v) => setFxShowDraft(v) : null}
-                onActNotes={p.canEdit ? (i, v) => { const list = [...(gig.bands || [])]; list[i] = { ...list[i], general_notes: v, artist_fx_notes: [] }; p.update("bands", list); setFxActsDirty(true); } : null}
+                onActNotes={lineupEd ? (i, v) => { const list = [...(gig.bands || [])]; list[i] = { ...list[i], general_notes: v, artist_fx_notes: [] }; p.update("bands", list); setFxActsDirty(true); } : null}
                 onSave={async () => {
                   // Desktop pages save one section at a time, so the notes
                   // window saves its own: General -> Audio / Lighting (from the
@@ -1233,7 +1237,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 saving={fxSaving}
                 saved={fxSaved}
                 actOnly={fxAct}
-                onActPatch={p.canEdit ? (i, patch) => { p.update("bands", (gig.bands || []).map((b, k) => (k === i ? { ...b, ...patch } : b))); setFxActsDirty(true); } : null}
+                onActPatch={lineupEd ? (i, patch) => { p.update("bands", (gig.bands || []).map((b, k) => (k === i ? { ...b, ...patch } : b))); setFxActsDirty(true); } : null}
                 onClose={() => { setFxTarget(null); setFxAct(null); setFxShowDraft(null); }}
               />
   );
