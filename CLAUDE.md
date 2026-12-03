@@ -36,6 +36,12 @@ Jay runs several Claude chats on Show Pilot at once, each on its own task, and m
 5. **Jay's local folder is not the source of truth.** It can be behind GitHub. After pushing from the cloud, remind Jay to `git pull` locally. Never overwrite a local file with an older or newer version of it without saying so.
 6. **Big features can use a branch.** For large or risky work, offer a feature branch (`feature/<name>`) instead of pushing straight to `main`, and let Jay decide.
 
+## Self-check before building
+
+The goal: Show Pilot holds a huge amount of information and work, but every screen (phone, iPad, desktop) should feel specific to its user, never cluttered, and give a sense of accomplishment by condensing all that communication into a simple, organized, good-looking layout.
+
+Before building anything (after the mockup, before code), run the design through the Show Pilot self-check and answer it honestly in the chat: efficient, already exists, unique to Show Pilot, fits the everyday workflow, simple, both ends, effort on the other side, condensed with a sense of accomplishment, before the day not on it (event day is for reading, not doing). Change the design where an answer is weak, and say what changed. The full list is in the Show Pilot project doc `claude/design-principle-self-check-before-building.md`.
+
 ## Work board
 
 All Show Pilot work is tracked on the Show Pilot Work Board: https://claude.ai/artifact/MsEVVRv2X4zJjvDmEmxjwv. Jobs are in its database (collection `jobs`, docs `job-<number>`), read and written with the ArtifactData tool.
