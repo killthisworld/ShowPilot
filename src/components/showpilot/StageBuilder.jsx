@@ -183,7 +183,10 @@ export default function StageBuilder({
   const hangLights = () => {
     if (!one || !isTruss(one.type) || !adding) return;
     const name = String(adding.name || "").trim();
-    addItems(lightsOnTruss(one, adding.type, adding.count, rig).map((l) => (name ? { ...l, group: name } : l)));
+    // A pattern (job 499): the kinds in order, repeated, one per spot.
+    const seq = adding.mode === "pattern" ? Array.from({ length: adding.count }, () => adding.pattern || []).flat().slice(0, 48) : null;
+    if (seq && !seq.length) return;
+    addItems(lightsOnTruss(one, seq || adding.type, adding.count, rig).map((l) => (name ? { ...l, group: name } : l)));
   };
   // Lights hung on these trusses (job 388): they move, turn, rise and go with them.
   const hungOn = (ids, list = items) => list.filter((i) => i.on && ids.includes(i.on) && !ids.includes(i.id)).map((i) => i.id);
@@ -469,22 +472,51 @@ export default function StageBuilder({
       </div>
       {adding ? (
         <div className="flex flex-col gap-2">
+          {/* One kind, or a pattern of kinds in order (job 499). */}
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Lights to hang">
+            {[["one", "One kind"], ["pattern", "Pattern"]].map(([m, label]) => (
+              <button key={m} type="button" role="radio" aria-checked={(adding.mode || "one") === m}
+                onClick={() => setAdding((a) => ({ ...a, mode: m, pattern: a.pattern || [], count: m === "pattern" ? (a.mode === "pattern" ? a.count : 2) : a.mode === "pattern" ? 4 : a.count }))}
+                className={key + " justify-center"} style={(adding.mode || "one") === m ? keyOn : keyOff}>{label}</button>
+            ))}
+          </div>
+          {adding.mode === "pattern" && (
+            <div className="flex items-center gap-1.5 min-h-[34px] rounded-[6px] border border-[#2c2c2c] bg-[#0e0e0e] px-2 py-1.5 flex-wrap" aria-label="The pattern, left to right">
+              {(adding.pattern || []).length ? (adding.pattern || []).map((t, k) => (
+                <span key={k} className="inline-flex items-center gap-1 text-[12px] text-white/80"><span className="w-2.5 h-2.5 rounded-full" style={{ background: FIXTURE_TYPES.find((f) => f.type === t)?.color }} />{FIXTURE_TYPES.find((f) => f.type === t)?.label}{k < adding.pattern.length - 1 && <span className="text-white/30">›</span>}</span>
+              )) : <span className="text-[12px] text-white/40">Tap lights below in order, stage left to right</span>}
+              {(adding.pattern || []).length > 0 && (
+                <span className="ml-auto flex gap-1">
+                  <button type="button" onClick={() => setAdding((a) => ({ ...a, pattern: a.pattern.slice(0, -1) }))} className="text-[12px] text-white/55 px-1.5 min-h-[28px]">Undo</button>
+                  <button type="button" onClick={() => setAdding((a) => ({ ...a, pattern: [] }))} className="text-[12px] text-white/55 px-1.5 min-h-[28px]">Clear</button>
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" }}>
             {FIXTURE_TYPES.filter((t) => t.type !== "fog").map((t) => (
+              adding.mode === "pattern" ? (
+                <button key={t.type} type="button" onClick={() => setAdding((a) => ({ ...a, pattern: [...(a.pattern || []), t.type].slice(0, 24) }))}
+                  className={key + " shrink-0"} style={keyOff}><Plus className="w-3 h-3 text-white/45" /><span className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />{t.label}</button>
+              ) : (
               <button key={t.type} type="button" onClick={() => setAdding((a) => ({ ...a, type: t.type }))} aria-pressed={adding.type === t.type}
                 className={key + " shrink-0"} style={adding.type === t.type ? keyOn : keyOff}><span className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />{t.label}</button>
+              )
             ))}
           </div>
           {/* A name for the group (job 402): picked together from On stage, and in cues. */}
           <input value={adding.name || ""} onChange={(e) => setAdding((a) => ({ ...a, name: e.target.value }))} placeholder="Name them (e.g. Front spots) - optional" aria-label="Name this group of lights" maxLength={40}
             className="min-h-[38px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-2.5 text-[14px] text-white placeholder:text-white/30 focus:outline-none" />
           <div className="flex items-center gap-2">
-            <span className={lbl} style={mono}>HOW MANY</span>
+            <span className={lbl} style={mono}>{adding.mode === "pattern" ? "REPEAT" : "HOW MANY"}</span>
             <button type="button" className={step} style={keyOff} aria-label="Fewer" onClick={() => setAdding((a) => ({ ...a, count: Math.max(1, a.count - 1) }))}><Minus className="w-4 h-4" /></button>
-            <span className="w-8 text-center text-[16px] font-bold tabular-nums">{adding.count}</span>
-            <button type="button" className={step} style={keyOff} aria-label="More" onClick={() => setAdding((a) => ({ ...a, count: Math.min(24, a.count + 1) }))}><Plus className="w-4 h-4" /></button>
+            <span className="w-8 text-center text-[16px] font-bold tabular-nums">{adding.mode === "pattern" ? `×${adding.count}` : adding.count}</span>
+            <button type="button" className={step} style={keyOff} aria-label="More" onClick={() => setAdding((a) => ({ ...a, count: Math.min(a.mode === "pattern" ? Math.max(1, Math.floor(48 / Math.max(1, (a.pattern || []).length))) : 24, a.count + 1) }))}><Plus className="w-4 h-4" /></button>
             <button type="button" onClick={() => setAdding(null)} className="ml-auto text-white/55 text-[13px] px-2 min-h-[40px]">Cancel</button>
-            <button type="button" onClick={hangLights} className={key} style={{ background: MA.amber, borderColor: MA.amber, color: "#111" }}>Add {adding.count}</button>
+            {(() => {
+              const total = adding.mode === "pattern" ? (adding.pattern || []).length * adding.count : adding.count;
+              return <button type="button" onClick={hangLights} disabled={!total} className={key + " disabled:opacity-40"} style={{ background: MA.amber, borderColor: MA.amber, color: "#111" }}>Add {total}</button>;
+            })()}
           </div>
         </div>
       ) : (

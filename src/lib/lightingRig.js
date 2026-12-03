@@ -138,9 +138,13 @@ export const stageToTruss = (t, v) => rz(rx(ry(v, R(t.rot || 0)), -R(t.tilt || 0
 // Lights hung on a truss (jobs 387, 398): `count` of `type`, spread evenly
 // along a straight truss, along the front of a box, around a circle - just
 // under it, however the truss is turned, tilted and rolled.
+// `type` can also be a sequence (job 499): ["par", "wash", { type: "spot",
+// group: "Sharpy" }, ...] hangs exactly that order, stage left to right,
+// one light per spot along the truss.
 export function lightsOnTruss(truss, type, count, rig) {
   const W = rig?.width_ft || 32, D = rig?.depth_ft || 24;
-  const n = clamp(Math.round(count) || 1, 1, 24);
+  const seq = Array.isArray(type) ? type.slice(0, 48).map((t) => (typeof t === "string" ? { type: t } : t)) : null;
+  const n = seq ? Math.max(1, seq.length) : clamp(Math.round(count) || 1, 1, 24);
   const L = (truss.len || 0.5) * W; // ft
   const circle = truss.type === "truss_circle";
   // Hang (job 403): each light goes under the truss however it's angled -
@@ -166,10 +170,12 @@ export function lightsOnTruss(truss, type, count, rig) {
     }
     local.push([b[0] + d[0], b[1] + d[1], b[2] + d[2]]);
   }
-  return local.map((v) => {
+  return local.map((v, k) => {
     const [dx, dy, dz] = trussToStage(truss, v);
+    const slot = seq ? seq[k] : null;
     return {
-      ...newRigItem(type, rig), id: newId(),
+      ...newRigItem(slot ? slot.type : type, rig), id: newId(),
+      ...(slot?.group ? { group: slot.group } : {}),
       x: clamp(truss.x + dx / W, -0.5, 1.5), y: clamp(truss.y + dz / D, -0.5, 1.5), h: clamp((truss.h || 0) + dy, 0, 80),
       rot: truss.rot || 0, on: truss.id,
     };

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { X, Wand2 } from "lucide-react";
 import { FIXTURE_TYPES, isTruss, isLight } from "@/lib/lightingRig";
-import { parseRigText, withAnswers, buildRigItems, rigTextSummary, rememberKind } from "@/lib/rigFromText";
+import { parseRigText, withAnswers, buildRigItems, rigTextSummary, rememberKind, trussSequence } from "@/lib/rigFromText";
 
 const G = "#8CFF3D";
 const mono = { fontFamily: '"JetBrains Mono", ui-monospace, monospace' };
@@ -36,7 +36,7 @@ export default function RigTyper({ rig, onBuild, onClose }) {
         <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 -mr-1 flex items-center justify-center text-white/50"><X className="w-4 h-4" /></button>
       </div>
       <textarea value={text} onChange={(e) => { setText(e.target.value); setAnswers({}); }} rows={4} aria-label="Your rig, in words"
-        placeholder={"truss with 7 par lights\nback truss 30 ft at 20 ft with 6 Sharpy and 4 Robe Spiider\n2 side trusses with 4 LED bars each\n4 strobes on the floor"}
+        placeholder={"truss with 7 par lights\nfront truss: par, wash, par, wash, spot, wash, par\nback truss with (Sharpy, Robe Spiider) x 4\n2 side trusses with 4 LED bars each\n4 strobes on the floor"}
         className="w-full rounded-[8px] bg-[#0b0b0b] border border-[#2c2c2c] px-3 py-2 text-[14px] text-white placeholder:text-white/25 leading-snug focus:outline-none focus:border-[#8CFF3D]" />
       {groups.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -54,6 +54,13 @@ export default function RigTyper({ rig, onBuild, onClose }) {
                 ))}
                 {!g.lights.length && <span className="text-white/40">No lights on it</span>}
               </div>
+              {/* How they hang, stage left to right (job 499). */}
+              {g.truss && trussSequence(g, 0).length > 1 && (
+                <div className="mt-1.5 flex items-center gap-[3px] flex-wrap" aria-label="How they hang, left to right">
+                  {trussSequence(g, 0).map((l, k) => <span key={k} className="w-2.5 h-2.5 rounded-full" title={kindLabel(l.type)} style={{ background: kindColor(l.type) }} />)}
+                  <span className="ml-1 text-[11px] text-white/40">{g.order === "seq" ? "in this order" : "mixed evenly"}{g.truss.count > 1 ? " · each truss" : ""}</span>
+                </div>
+              )}
             </div>
           ))}
         </div>

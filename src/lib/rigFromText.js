@@ -130,11 +130,19 @@ export function parseRigText(text) {
       const kind = /box|square/i.test(tm[3] || spec) ? "truss_box" : /circle|circular|round/i.test(tm[3] || spec) ? "truss_circle" : "truss_straight";
       const lenFt = ftOf(spec, /(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|')\s*(?:long|wide|truss)?(?!\s*(?:high|tall|up|trim))/i);
       const hFt = ftOf(`${spec} ${line}`, /(?:at|trim(?:med)?(?:\s*at)?|height|@)\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')?|(\d+(?:\.\d+)?)\s*(?:ft|feet|')\s*(?:high|up|tall|trim)/i) ?? ftOf(`${spec} ${line}`, /(\d+(?:\.\d+)?)\s*(?:ft|feet|')\s*(?:high|up|tall|trim)/i);
-      const lights = lightsText.split(/\s*(?:,|\band\b|&|\bplus\b|\+)\s*/i).map(fixturePiece).filter(Boolean);
+      // "(par, wash) x 4": the pattern written out (job 499).
+      const expanded = lightsText.replace(/\(([^)]+)\)\s*(?:x|×|times)\s*(\d+)/gi, (m, inner, n) => Array.from({ length: Math.min(24, Number(n)) }, () => inner).join(", "))
+        .replace(/\b(alternating|alternate|alternated|in between|between them|mixed|in order|then|left to right|stage left to right)\b/gi, (w) => (/then/i.test(w) ? "," : " "));
+      const lights = expanded.split(/\s*(?:,|\band\b|&|\bplus\b|\+)\s*/i).map(fixturePiece).filter(Boolean);
+      // In the order typed when it reads like a list of lights one by one
+      // ("par, wash, par, wash", a pattern, "then", "in order", ":"), else
+      // mixed evenly along the truss ("4 pars and 4 washes").
+      const kinds = lights.filter((l) => l.kind).map((l) => l.kind.type + (l.kind.name || ""));
+      const inOrder = /\(|\bthen\b|in order|left to right|:/i.test(lightsText) || new Set(kinds).size < kinds.length || (lights.length > 2 && lights.every((l) => l.qty === 1));
       const each = /\beach\b/i.test(lightsText);
       lights.forEach((l) => { if (each) l.each = true; });
       lights.filter((l) => !l.kind).forEach((l) => notes.push({ text: l.text, qty: l.qty, name: l.name, group: groups.length, each }));
-      groups.push({ truss: { count: Math.min(12, count), kind, pos: posOf(`${before} ${spec}`), lenFt, hFt }, lights: lights.filter((l) => l.kind).map((l) => ({ qty: l.qty, type: l.kind.type, name: l.kind.name || "", label: l.kind.name ? l.name : "", each: l.each })) });
+      groups.push({ order: inOrder ? "seq" : "mix", truss: { count: Math.min(12, count), kind, pos: posOf(`${before} ${spec}`), lenFt, hFt }, lights: lights.filter((l) => l.kind).map((l) => ({ qty: l.qty, type: l.kind.type, name: l.kind.name || "", label: l.kind.name ? l.name : "", each: l.each })) });
       continue;
     }
     // A line of lights: "8 x Martin MAC Aura", "4 blinders on the floor, 6 pars"
@@ -166,10 +174,23 @@ export function withAnswers({ groups, notes }, answers) {
   return out;
 }
 
+// The lights for truss k of a group, in the order they hang (job 499):
+// "each" -> all of them on every truss, otherwise shared out; then either in
+// the order typed or mixed evenly (4 pars + 3 washes -> P W P W P W P).
+export function trussSequence(g, k = 0) {
+  const n = g.truss ? g.truss.count : 1;
+  // A pattern typed in order goes on every truss of the group.
+  const mine = g.lights.map((l) => ({ ...l, qty: l.each || g.order === "seq" ? l.qty : Math.floor(l.qty / n) + (k < l.qty % n ? 1 : 0) })).filter((l) => l.qty > 0);
+  const slot = (l) => ({ type: l.type, ...(l.label ? { group: l.label } : {}) });
+  if (g.order === "seq") return mine.flatMap((l) => Array.from({ length: l.qty }, () => slot(l)));
+  const marks = mine.flatMap((l, j) => Array.from({ length: l.qty }, (_, i) => ({ at: (i + 0.5) / l.qty, j, l })));
+  return marks.sort((a, b2) => a.at - b2.at || a.j - b2.j).map((m) => slot(m.l));
+}
+
 // How many trusses, all told, for a one-line summary.
 export function rigTextSummary(groups) {
   const trusses = groups.reduce((n, g) => n + (g.truss ? g.truss.count : 0), 0);
-  const lights = groups.reduce((n, g) => n + g.lights.reduce((m, l) => m + l.qty * (g.truss && l.each ? g.truss.count : 1), 0), 0);
+  const lights = groups.reduce((n, g) => n + (g.truss ? Array.from({ length: g.truss.count }, (_, k) => trussSequence(g, k).length).reduce((a, b) => a + b, 0) : g.lights.reduce((m, l) => m + l.qty, 0)), 0);
   return { trusses, lights };
 }
 
@@ -206,15 +227,9 @@ export function buildRigItems(groups, rig) {
     } else { truss.x = 0.5; truss.y = autoY(autoN++, unplaced.length); }
     truss.y = Math.max(0.05, Math.min(0.95, truss.y));
     items.push(truss); work.items.push(truss);
-    // Lights on it: "each" = that many on every one; otherwise shared out.
-    g.lights.forEach((l) => {
-      const share = l.each ? l.qty : Math.floor(l.qty / t.count) + (k < l.qty % t.count ? 1 : 0);
-      if (share <= 0) return;
-      lightsOnTruss(truss, l.type, share, work).forEach((li) => {
-        const lit = { ...li, ...(l.label ? { group: l.label } : {}) };
-        items.push(lit); work.items.push(lit);
-      });
-    });
+    // Lights on it, one per spot along it, in order or mixed (job 499).
+    const seq = trussSequence(g, k);
+    if (seq.length) lightsOnTruss(truss, seq, seq.length, work).forEach((lit) => { items.push(lit); work.items.push(lit); });
   });
   // Lights on the floor: a row along the front edge (or back), across the stage.
   groups.filter((g) => g.floor).forEach((g) => {
