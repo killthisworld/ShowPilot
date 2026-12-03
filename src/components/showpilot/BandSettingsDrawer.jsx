@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Menu, User, LogOut, Star, Archive, FileArchive, Disc3 } from "lucide-react";
+import { Menu, User, LogOut, Star, Archive, FileArchive, Disc3, MapPin, LayoutGrid } from "lucide-react";
+import { useActs } from "@/lib/acts";
 import { isDjMode, setDjMode } from "@/lib/djMode";
 import { DJ_COLOR } from "@/lib/djTools";
 import { supabase } from "@/api/supabaseClient";
@@ -21,6 +22,8 @@ import SettingsPanel from "@/components/showpilot/SettingsPanel";
 // `page`: no drawer at all, the panel renders in place (the company phone's
 // full-screen Me page, /me).
 export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, avatar = false, tab = false, page = false, accent = "#8CFF3D" }) {
+  // A manager with two or more acts gets the Roster (job 510).
+  const { acts: myActs } = useActs();
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState(preferences || { display_name: "" });
   const [saving, setSaving] = useState(false);
@@ -150,6 +153,15 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
         { icon: Archive, label: "Archived Shows", color: "#8CFF3D", onClick: () => { setOpen(false); navigate("/archived"); } },
         { icon: accountStyle.icon, label: "My Templates", sub: "Save your info once so it's ready whenever you need it", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/my-templates"); } },
         // Venue business records (job 104): agreements, riders, advance, insurance.
+        // The venues it runs: type, capacity, add another (jobs 508-510). The
+        // card lives on the Me page (/me), which a computer opens from here.
+        ...(prefs?.account_type === "venue" ? [
+          ...(page ? [] : [{ icon: MapPin, label: "Your venues", sub: "Venue type, capacity, shows a year, add another venue", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/me"); } }]),
+          { icon: LayoutGrid, label: "Roster", sub: "Every venue you run, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
+        ] : []),
+        ...((prefs?.account_type === "manager" || prefs?.account_type === "band") && myActs.length > 1 ? [
+          { icon: LayoutGrid, label: "Roster", sub: "Every act you manage, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
+        ] : []),
         ...(prefs?.account_type === "venue" ? [{ icon: FileArchive, label: "Records", sub: "Agreements, riders, advance and insurance from your events", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/records"); } }] : []),
         // DJ Tools isn't listed here: it lives on the Manager / Artist
         // profile web (its DJ Tools feature corner -> Performers).
