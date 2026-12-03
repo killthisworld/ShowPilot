@@ -104,7 +104,7 @@ export const rigHasItems = (r) => !!(r && Array.isArray(r.items) && r.items.leng
 // Will an act's lighting fit (job 505)? Their truss, screens, risers and floor
 // lights against the stage's edges and the venue's own truss, screens and
 // risers. `house` = the venue's item ids. -> [{ id, text }], one per problem.
-export function actFit(rig, house) {
+export function actFit(rig, house, who = "Your") {
   const W = rig?.width_ft || 32, D = rig?.depth_ft || 24;
   const isHouse = (i) => house.has(i.id);
   const ft = (v) => Math.round(v);
@@ -141,11 +141,11 @@ export function actFit(rig, house) {
   mine.forEach((s) => {
     const name = nameOf(s);
     const wide = s.x1 - s.x0, deep = s.y1 - s.y0;
-    if (wide > W + 0.5) out.push({ id: s.i.id, text: `Your ${name} is wider than the ${ft(W)} ft stage.` });
-    else if (deep > D + 0.5) out.push({ id: s.i.id, text: `Your ${name} is deeper than the ${ft(D)} ft stage.` });
-    else if (s.x0 < -W / 2 - 0.5 || s.x1 > W / 2 + 0.5 || s.y0 < -D / 2 - 0.5 || s.y1 > D / 2 + 0.5) out.push({ id: s.i.id, text: `Your ${name} hangs off the stage's edge.` });
+    if (wide > W + 0.5) out.push({ id: s.i.id, text: `${who} ${name} is wider than the ${ft(W)} ft stage.` });
+    else if (deep > D + 0.5) out.push({ id: s.i.id, text: `${who} ${name} is deeper than the ${ft(D)} ft stage.` });
+    else if (s.x0 < -W / 2 - 0.5 || s.x1 > W / 2 + 0.5 || s.y0 < -D / 2 - 0.5 || s.y1 > D / 2 + 0.5) out.push({ id: s.i.id, text: `${who} ${name} hangs off the stage's edge.` });
     const hit = theirs.find((t) => Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) > 0.3 && Math.min(s.y1, t.y1) - Math.max(s.y0, t.y0) > 0.3 && Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo) > 0);
-    if (hit) out.push({ id: s.i.id, text: `Your ${name} runs into the venue's ${isTruss(hit.i.type) ? "truss" : hit.i.type === "screen" ? "screen" : hit.i.type === "riser" ? "riser" : "lights"}.` });
+    if (hit) out.push({ id: s.i.id, text: `${who} ${name} runs into the venue's ${isTruss(hit.i.type) ? "truss" : hit.i.type === "screen" ? "screen" : hit.i.type === "riser" ? "riser" : "lights"}.` });
   });
   return out;
 }
