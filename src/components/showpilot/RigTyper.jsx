@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { X, Wand2 } from "lucide-react";
 import { FIXTURE_TYPES, isTruss, isLight } from "@/lib/lightingRig";
+import FixtureIcon from "@/components/showpilot/FixtureIcon";
 import { parseRigText, withAnswers, buildRigItems, rigTextSummary, rememberKind, trussSequence } from "@/lib/rigFromText";
 
 const G = "#8CFF3D";
@@ -8,7 +9,6 @@ const mono = { fontFamily: '"JetBrains Mono", ui-monospace, monospace' };
 const POS = { front: "front", back: "back", mid: "middle", left: "stage left", right: "stage right", sides: "sides" };
 const TRUSS = { truss_straight: "Truss", truss_box: "Box truss", truss_circle: "Circle truss" };
 const kindLabel = (t) => FIXTURE_TYPES.find((f) => f.type === t)?.label || t;
-const kindColor = (t) => FIXTURE_TYPES.find((f) => f.type === t)?.color || "#fff";
 
 // Type your rig (job 497): plain words in, the 3D stage built. Shows what it
 // read as you type; a model it doesn't know asks what kind of light it is
@@ -48,7 +48,7 @@ export default function RigTyper({ rig, onBuild, onClose }) {
               <div className="flex flex-wrap gap-x-2.5 gap-y-1 mt-1">
                 {g.lights.map((l, j) => (
                   <span key={j} className="inline-flex items-center gap-1 text-white/75">
-                    <span className="w-2 h-2 rounded-full" style={{ background: kindColor(l.type) }} />
+                    <FixtureIcon type={l.type} size={18} />
                     {l.qty}{g.truss && l.each && g.truss.count > 1 ? " each" : ""} × {l.label || kindLabel(l.type)}{l.label ? <span className="text-white/40">({kindLabel(l.type)})</span> : null}
                   </span>
                 ))}
@@ -57,7 +57,7 @@ export default function RigTyper({ rig, onBuild, onClose }) {
               {/* How they hang, stage left to right (job 499). */}
               {g.truss && trussSequence(g, 0).length > 1 && (
                 <div className="mt-1.5 flex items-center gap-[3px] flex-wrap" aria-label="How they hang, left to right">
-                  {trussSequence(g, 0).map((l, k) => <span key={k} className="w-2.5 h-2.5 rounded-full" title={kindLabel(l.type)} style={{ background: kindColor(l.type) }} />)}
+                  {trussSequence(g, 0).map((l, k) => <FixtureIcon key={k} type={l.type} size={18} title={kindLabel(l.type)} />)}
                   <span className="ml-1 text-[11px] text-white/40">{g.order === "seq" ? "in this order" : "mixed evenly"}{g.truss.count > 1 ? " · each truss" : ""}</span>
                 </div>
               )}
@@ -73,7 +73,7 @@ export default function RigTyper({ rig, onBuild, onClose }) {
               <button key={f.type} type="button" onClick={() => setAnswers((a) => ({ ...a, [i]: f.type }))} aria-pressed={answers[i] === f.type}
                 className="h-8 px-2 rounded-[6px] border text-[12px] font-semibold flex items-center gap-1"
                 style={answers[i] === f.type ? { borderColor: G, color: G, background: G + "14" } : { borderColor: "#333", color: "rgba(255,255,255,0.65)" }}>
-                <span className="w-2 h-2 rounded-full" style={{ background: f.color }} />{f.label}
+                <FixtureIcon type={f.type} size={18} />{f.label}
               </button>
             ))}
           </div>

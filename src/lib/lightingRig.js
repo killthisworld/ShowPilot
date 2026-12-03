@@ -258,7 +258,7 @@ export function rigNamedGroups(rig) {
     const name = String(i.group || "").trim();
     if (!name) return;
     let g = out.find((x) => x.label.toLowerCase() === name.toLowerCase());
-    if (!g) { g = { type: `grp:${name.toLowerCase()}`, label: name, color: i.color || "#fff", ids: [], named: true }; out.push(g); }
+    if (!g) { g = { type: `grp:${name.toLowerCase()}`, label: name, color: i.color || "#fff", ids: [], named: true, kind: i.type }; out.push(g); }
     g.ids.push(i.id);
   });
   return out;

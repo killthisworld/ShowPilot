@@ -3,6 +3,10 @@ import { createPortal } from "react-dom";
 import { Tag, Music2, Power, FlipVertical2, UserRound, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Copy, Trash2, RotateCw, RotateCcw, Minus, Plus, Move, Check, Lightbulb, Wand2, AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 import RigTyper from "@/components/showpilot/RigTyper";
+import FixtureIcon, { hasFixtureIcon } from "@/components/showpilot/FixtureIcon";
+
+// The picture for a group on the Rig tab (job 500): its kind, a truss for "Truss".
+const groupIcon = (g) => { const t = g.named ? g.kind : g.type === "truss" ? "truss_straight" : g.type; return hasFixtureIcon(t) ? t : null; };
 import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";
@@ -483,7 +487,7 @@ export default function StageBuilder({
           {adding.mode === "pattern" && (
             <div className="flex items-center gap-1.5 min-h-[34px] rounded-[6px] border border-[#2c2c2c] bg-[#0e0e0e] px-2 py-1.5 flex-wrap" aria-label="The pattern, left to right">
               {(adding.pattern || []).length ? (adding.pattern || []).map((t, k) => (
-                <span key={k} className="inline-flex items-center gap-1 text-[12px] text-white/80"><span className="w-2.5 h-2.5 rounded-full" style={{ background: FIXTURE_TYPES.find((f) => f.type === t)?.color }} />{FIXTURE_TYPES.find((f) => f.type === t)?.label}{k < adding.pattern.length - 1 && <span className="text-white/30">›</span>}</span>
+                <span key={k} className="inline-flex items-center gap-1 text-[12px] text-white/80"><FixtureIcon type={t} size={20} />{FIXTURE_TYPES.find((f) => f.type === t)?.label}{k < adding.pattern.length - 1 && <span className="text-white/30">›</span>}</span>
               )) : <span className="text-[12px] text-white/40">Tap lights below in order, stage left to right</span>}
               {(adding.pattern || []).length > 0 && (
                 <span className="ml-auto flex gap-1">
@@ -497,10 +501,10 @@ export default function StageBuilder({
             {FIXTURE_TYPES.filter((t) => t.type !== "fog").map((t) => (
               adding.mode === "pattern" ? (
                 <button key={t.type} type="button" onClick={() => setAdding((a) => ({ ...a, pattern: [...(a.pattern || []), t.type].slice(0, 24) }))}
-                  className={key + " shrink-0"} style={keyOff}><Plus className="w-3 h-3 text-white/45" /><span className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />{t.label}</button>
+                  className={key + " shrink-0"} style={keyOff}><Plus className="w-3 h-3 text-white/45" /><FixtureIcon type={t.type} size={22} />{t.label}</button>
               ) : (
               <button key={t.type} type="button" onClick={() => setAdding((a) => ({ ...a, type: t.type }))} aria-pressed={adding.type === t.type}
-                className={key + " shrink-0"} style={adding.type === t.type ? keyOn : keyOff}><span className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />{t.label}</button>
+                className={key + " shrink-0"} style={adding.type === t.type ? keyOn : keyOff}><FixtureIcon type={t.type} size={22} />{t.label}</button>
               )
             ))}
           </div>
@@ -660,7 +664,7 @@ export default function StageBuilder({
               const on = g.ids.every((id) => sel.includes(id));
               return (
                 <button key={g.type} type="button" onClick={() => (on ? pick(sel.filter((id) => !g.ids.includes(id))) : pick([...new Set([...sel, ...g.ids])]))} aria-pressed={on} className={key} style={on ? keyOn : keyOff}>
-                  {g.named ? <Tag className="w-3.5 h-3.5" style={{ color: g.color }} /> : <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.color }} />}{g.label}<span className="tabular-nums text-white/55">×{g.ids.length}</span>
+                  {groupIcon(g) ? <FixtureIcon type={groupIcon(g)} size={22} /> : g.named ? <Tag className="w-3.5 h-3.5" style={{ color: g.color }} /> : <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.color }} />}{g.label}<span className="tabular-nums text-white/55">×{g.ids.length}</span>
                 </button>
               );
             })}
@@ -683,8 +687,8 @@ export default function StageBuilder({
       <div className="flex flex-col gap-1.5">
         <span className={lbl} style={mono}>TRUSS & SCREENS</span>
         <div className="flex flex-wrap gap-1.5">
-          {TRUSS_TYPES.map((t) => <button key={t.type} type="button" onClick={() => add(t.type)} className={key} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" />{t.label}</button>)}
-          <button type="button" onClick={() => add("screen")} className={key} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" /><span className="lg:hidden">Screen</span><span className="hidden lg:inline">LED screen</span></button>
+          {TRUSS_TYPES.map((t) => <button key={t.type} type="button" onClick={() => add(t.type)} className={key} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" /><FixtureIcon type={t.type} size={22} />{t.label}</button>)}
+          <button type="button" onClick={() => add("screen")} className={key} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" /><FixtureIcon type="screen" size={22} /><span className="lg:hidden">Screen</span><span className="hidden lg:inline">LED screen</span></button>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -692,7 +696,7 @@ export default function StageBuilder({
         <div className="flex flex-wrap gap-1.5">
           {FIXTURE_TYPES.map((t) => (
             <button key={t.type} type="button" onClick={() => add(t.type)} className={key} style={keyOff}>
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />{t.label}
+              <FixtureIcon type={t.type} size={24} />{t.label}
             </button>
           ))}
         </div>
@@ -785,7 +789,7 @@ export default function StageBuilder({
                   <button key={g.type} type="button" aria-pressed={all}
                     onClick={() => setCueLights(all ? curLights.filter((id) => !g.ids.includes(id)) : [...new Set([...curLights, ...g.ids])])}
                     className={key} style={all ? keyOn : n ? { ...keyOff, borderColor: MA.amber, borderStyle: "dashed" } : keyOff}>
-                    {g.named ? <Tag className="w-3.5 h-3.5" style={{ color: g.color }} /> : <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.color }} />}{g.label}<span className="tabular-nums text-white/55">{n && !all ? `${n}/${g.ids.length}` : `×${g.ids.length}`}</span>
+                    {groupIcon(g) ? <FixtureIcon type={groupIcon(g)} size={22} /> : g.named ? <Tag className="w-3.5 h-3.5" style={{ color: g.color }} /> : <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.color }} />}{g.label}<span className="tabular-nums text-white/55">{n && !all ? `${n}/${g.ids.length}` : `×${g.ids.length}`}</span>
                   </button>
                 );
               })}
