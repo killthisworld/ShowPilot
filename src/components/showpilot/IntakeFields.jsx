@@ -2,6 +2,7 @@ import React from "react";
 import { X, Paperclip, User } from "lucide-react";
 import StagePlotPdfActions from "@/components/showpilot/StagePlotBuilder";
 import StageEditor from "@/components/showpilot/StageEditor";
+import ActLightsStage from "@/components/showpilot/ActLightsStage";
 import LdMembers3D from "@/components/showpilot/LdMembers3D";
 import { BacklineUse } from "@/components/showpilot/BacklinePicker";
 import CueSheetEditor from "@/components/showpilot/CueSheetEditor";
@@ -91,6 +92,9 @@ function MembersBody({ h }) {
       />
       {/* The venue's backline, when the engineer put it on the link (job 470). */}
       {h.backlineOffer && <BacklineUse offer={h.backlineOffer} value={form.backline_use} onChange={(v) => update("backline_use", v)} />}
+      {/* The venue's 3D stage, when the engineer has one for this event (job 505):
+          the act puts the lighting it brings on it. */}
+      {h.venueStage && <ActLightsStage stage={h.venueStage} venue={h.venueName || ""} gear={form.stage_gear || []} onChange={(v) => update("stage_gear", v)} />}
       <div className="pt-3 border-t border-[#222] flex flex-col gap-2">
         <StagePlotBody h={h} />
       </div>

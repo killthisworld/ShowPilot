@@ -24,6 +24,7 @@ const DECK = 3; // deck height, ft
 const GREY = "#8a8f96";   // in hand, not placed yet
 const PLACED = "#57B82B"; // placed
 const PICKED = "#A6FF5C"; // placed and picked
+const HOUSE = "#5b6270";  // the venue's, on an act's stage (job 505)
 
 function labelSprite(name, sub, color) {
   const c = document.createElement("canvas");
@@ -95,7 +96,10 @@ export default function Stage3D({
   onTapItem, onDragStart, onMoveItems, onTapDeck, onMoveMember, pickedMember = null, className = "", labels = true,
   onSnapshot = null, // job 396: a picture of the stage, once it's drawn (thumbnails)
   lift = 0, // job 405 / 450: px an edit box covers at the bottom - the picture fits above it
+  locked = null, // job 505: the venue's items on an act's stage - drawn gray, not picked or moved
 }) {
+  const lockedIds = [].concat(locked || []);
+  const lockKey = lockedIds.join(",");
   const selIds = [].concat(selected || []);
   const movingIds = [].concat(moving || []);
   const selKey = selIds.join(",");
@@ -103,7 +107,7 @@ export default function Stage3D({
   const host = useRef(null);
   const S = useRef(null); // the scene's state between renders
   const cb = useRef({});
-  cb.current = { onTapItem, onDragStart, onMoveItems, onTapDeck, onMoveMember, mode, selIds, rig, onSnapshot };
+  cb.current = { onTapItem, onDragStart, onMoveItems, onTapDeck, onMoveMember, mode, selIds, rig, onSnapshot, lockedIds };
 
   // --- The renderer, camera and controls: once. ---
   useEffect(() => {
@@ -192,7 +196,7 @@ export default function Stage3D({
       toNdc(e);
       const st = S.current;
       if (m === "build") {
-        const h = ray.intersectObjects(Object.values(st.items), true)[0];
+        const h = ray.intersectObjects(Object.entries(st.items).filter(([id]) => !cb.current.lockedIds.includes(id)).map(([, v]) => v), true)[0];
         let o = h?.object; while (o && !o.userData.itemId) o = o.parent;
         if (o) {
           const id = o.userData.itemId;
@@ -541,7 +545,7 @@ export default function Stage3D({
 
     const mats = {};
     const trussMat = (c) => (mats[c] ||= new THREE.MeshStandardMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.4, wireframe: true }));
-    const stateColor = (id) => (movingIds.includes(id) ? GREY : selIds.includes(id) ? PICKED : PLACED);
+    const stateColor = (id) => (lockedIds.includes(id) ? HOUSE : movingIds.includes(id) ? GREY : selIds.includes(id) ? PICKED : PLACED);
     st.items = {};
     st.fixtures = [];
     st.screens = [];
@@ -795,7 +799,7 @@ export default function Stage3D({
       st.framed = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rig, members, selKey, movKey, pickedMember, labels]);
+  }, [rig, members, selKey, movKey, pickedMember, labels, lockKey]);
 
   // look: one cue's look, or a list of them playing together (job 421).
   // A look keeps its own startAt (performance.now() s) for its fade in; one

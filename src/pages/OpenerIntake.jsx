@@ -42,6 +42,7 @@ export default function OpenerIntake({ link } = {}) {
     multitrack_interest: null,
     lighting_cues: null, // an LD's link (job 377)
     backline_use: [], // the house backline they'll use (job 470)
+    stage_gear: [], // their gear on the venue's 3D stage (job 505)
   });
   const [currentUser, setCurrentUser] = useState(null);
   const [engineerCard, setEngineerCard] = useState(null);
@@ -267,6 +268,8 @@ export default function OpenerIntake({ link } = {}) {
     handleStagePlotUpload, removeStagePlotFile,
     stageColors: ec?.stage_plot_colors || null, // the engineer's stage plot colors (job 249)
     backlineOffer: isLD ? null : context.backline_offer || null, // the venue's backline (job 470)
+    venueStage: isLD ? null : context.venue_stage || null, // the venue's 3D stage (job 505)
+    venueName: context.tour_manager_requests?.venue || "",
     notesTarget, setNotesTarget, getActiveNotes, setActiveNotes,
     applyTemplate: applyTemplate,
     uploadFile: (file) => uploadFileToBucket(file, "stage-plots"),
