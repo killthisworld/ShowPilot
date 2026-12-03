@@ -8,7 +8,7 @@
 //   "4 strobes on the floor"
 //   "box truss with 12 SlimPAR Pro Q"
 // parseRigText(text) -> { groups, notes }; buildRigItems(groups, rig) -> items.
-import { newRigItem, lightsOnTruss, fixtureInfo } from "@/lib/lightingRig";
+import { newRigItem, lightsOnTruss, fixtureInfo, isTruss, respaceOnTruss } from "@/lib/lightingRig";
 
 // ---- the fixture list: [pattern, kind, name]. First match wins, so the
 // more particular names come before the plain words.
@@ -87,7 +87,7 @@ const ftOf = (t, re) => { const m = String(t).match(re); return m ? Number(m[1])
 // Clean model words for a name: "6 Chauvet Rogue R2 Wash each" -> "Chauvet Rogue R2 Wash".
 const cleanName = (t) => String(t || "")
   .replace(new RegExp(`^\\s*${QTY}\\s*(x|×)?\\s*`, "i"), "")
-  .replace(/\b(each|on (the|a|it|that|this)?\s*(floor|ground|deck|truss)|on it|lights?|fixtures?|hung|hanging|across|along)\b/gi, " ")
+  .replace(/\b(each|(?:on|onto|to) (the|a|it|that|this)?\s*(floor|ground|deck|truss|pipe)|(?:on|onto|to) (?:it|there|that)|lights?|fixtures?|hung|hanging|across|along)\b/gi, " ")
   .replace(/\s+/g, " ").trim().replace(/^(x|×)\s*/i, "");
 
 // One piece of a line: "7 par lights", "4 blinders on the floor", "Martin MAC Aura".
@@ -108,17 +108,24 @@ function fixturePiece(raw) {
 export function parseRigText(text) {
   const groups = [], notes = [];
   const lines = String(text || "").split(/\n|;/).map((l) => l.trim()).filter(Boolean);
-  for (const line of lines) {
+  // "add 4 pars to the truss", "put 4 spots on it": the verb isn't part of
+  // the count (job 504).
+  const LEAD = /^\s*(?:(?:and|also|then|plus)\s+)?(?:add|put|hang|place|stick|throw|mount)\s+(?:on\s+)?/i;
+  // The truss group typed last, for lights that name no truss of their own.
+  const lastTruss = () => { for (let i = groups.length - 1; i >= 0; i--) if (groups[i].truss) return i; return null; };
+  for (const raw of lines) {
+    const line = raw.replace(LEAD, "");
     // "truss with ..." / "2 box trusses 30 ft at 20 ft with ..."
     // Trusses, and pipes (job 501): "pipe" / "lighting pipe".
     const tm = line.match(new RegExp(`^(?:${QTY}\\s+)?(.*?)\\b(box|square|circle|circular|round|straight)?\\s*(truss(?:es|'s)?|pipes?)\\b(.*)$`, "i"));
     // "4 pars on the truss": lights for the truss before it, not 4 trusses.
     if (tm && fixtureOf(tm[2] || "")) {
       const p = fixturePiece(`${tm[1] || ""} ${tm[2]}`);
-      const last = [...groups].reverse().find((g) => g.truss);
+      const li = lastTruss();
       const light = { qty: p.qty, type: p.kind.type, name: p.kind.name || "", label: p.kind.name ? p.name : "", each: /\beach\b/i.test(line) };
-      if (last) last.lights.push(light);
-      else groups.push({ truss: { count: 1, kind: "truss_straight", pos: posOf(line), lenFt: null, hFt: null }, lights: [light] });
+      if (li !== null) groups[li].lights.push(light);
+      // No truss typed: onto the one already on the stage (job 504), else a new one.
+      else groups.push({ onto: true, auto: true, truss: { count: 1, kind: /pipe/i.test(tm[4] || "") ? "truss_pipe" : "truss_straight", pos: posOf(line), lenFt: null, hFt: null }, lights: [light] });
       continue;
     }
     if (tm) {
@@ -150,12 +157,16 @@ export function parseRigText(text) {
     // A line of lights: "8 x Martin MAC Aura", "4 blinders on the floor, 6 pars"
     const pieces = line.split(/\s*(?:,|\band\b|&|\bplus\b|\+)\s*(?=(?:\d|a\b|an\b|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|twelve\b|[a-z]))/i).map(fixturePiece).filter(Boolean);
     const known = pieces.filter((p) => p.kind);
-    pieces.filter((p) => !p.kind).forEach((p) => notes.push({ text: p.text, qty: p.qty, name: p.name, floor: p.floor, pos: posOf(line), group: null }));
+    const li = lastTruss();
+    pieces.filter((p) => !p.kind).forEach((p) => notes.push({ text: p.text, qty: p.qty, name: p.name, floor: p.floor, pos: posOf(line), group: p.floor ? null : li }));
     if (!known.length) continue;
     const floor = known.filter((p) => p.floor), hung = known.filter((p) => !p.floor);
     const toLight = (p) => ({ qty: p.qty, type: p.kind.type, name: p.kind.name || "", label: p.kind.name ? p.name : "", each: false });
     if (floor.length) groups.push({ truss: null, floor: true, pos: posOf(line), lights: floor.map(toLight) });
-    if (hung.length) groups.push({ truss: { count: 1, kind: "truss_straight", pos: posOf(line), lenFt: null, hFt: ftOf(line, /(?:at|trim(?:med)?(?:\s*at)?|@)\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')/i) }, auto: true, lights: hung.map(toLight) });
+    // Hung lights with no truss of their own (job 504): onto the truss typed
+    // above them, else the one already on the stage, else a new truss.
+    if (hung.length && li !== null) groups[li].lights.push(...hung.map(toLight));
+    else if (hung.length) groups.push({ onto: true, truss: { count: 1, kind: "truss_straight", pos: posOf(line), lenFt: null, hFt: ftOf(line, /(?:at|trim(?:med)?(?:\s*at)?|@)\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')/i) }, auto: true, lights: hung.map(toLight) });
   }
   return { groups, notes };
 }
@@ -171,7 +182,7 @@ export function withAnswers({ groups, notes }, answers) {
     const light = { qty: n.qty, type, name: n.name, label: n.name, each: !!n.each };
     if (n.group !== null && out[n.group]) out[n.group].lights.push(light);
     else if (n.floor) out.push({ truss: null, floor: true, pos: n.pos, lights: [light] });
-    else out.push({ truss: { count: 1, kind: "truss_straight", pos: n.pos, lenFt: null, hFt: null }, auto: true, lights: [light] });
+    else out.push({ onto: true, truss: { count: 1, kind: "truss_straight", pos: n.pos, lenFt: null, hFt: null }, auto: true, lights: [light] });
   });
   return out;
 }
@@ -190,8 +201,8 @@ export function trussSequence(g, k = 0) {
 }
 
 // How many trusses, all told, for a one-line summary.
-export function rigTextSummary(groups) {
-  const trusses = groups.reduce((n, g) => n + (g.truss ? g.truss.count : 0), 0);
+export function rigTextSummary(groups, stageHasTruss = false) {
+  const trusses = groups.reduce((n, g) => n + (g.truss && !(g.onto && stageHasTruss) ? g.truss.count : 0), 0);
   const lights = groups.reduce((n, g) => n + (g.truss ? Array.from({ length: g.truss.count }, (_, k) => trussSequence(g, k).length).reduce((a, b) => a + b, 0) : g.lights.reduce((m, l) => m + l.qty, 0)), 0);
   return { trusses, lights };
 }
@@ -203,8 +214,35 @@ export function buildRigItems(groups, rig) {
   const items = [];
   const work = { ...rig, items: [...(rig?.items || [])] };
   const flat = [];
+  // Lights for a truss already on the stage (job 504): hung on it, and all its
+  // lights re-spaced evenly. Which one: the one their line names (front, back,
+  // left, right, middle), else the truss added last.
+  const onStage = (rig?.items || []).filter((i) => isTruss(i.type));
+  const hostFor = (pos) => {
+    if (!onStage.length) return null;
+    const by = (f) => onStage.reduce((a, b) => (f(b) > f(a) ? b : a));
+    const cur = (t) => work.items.find((i) => i.id === t.id) || t;
+    const t = pos === "front" ? by((i) => i.y) : pos === "back" ? by((i) => -i.y) : pos === "left" ? by((i) => -i.x) : pos === "right" ? by((i) => i.x) : pos === "mid" ? by((i) => -Math.abs(i.y - 0.5)) : onStage[onStage.length - 1];
+    return cur(t);
+  };
+  const moved = {}, hosts = [], hung = new Set();
   groups.forEach((g) => {
-    if (!g.truss) return;
+    if (!g.truss || !g.onto) return;
+    const host = hostFor(g.truss.pos);
+    if (!host) return;
+    hung.add(g);
+    const seq = trussSequence({ ...g, truss: { ...g.truss, count: 1 } }, 0);
+    if (!seq.length) return;
+    const fresh = lightsOnTruss(host, seq, seq.length, work);
+    fresh.forEach((lit) => { items.push(lit); work.items.push(lit); });
+    const fix = respaceOnTruss(host, host.len, work.items.filter((i) => i.on === host.id), work);
+    work.items = work.items.map((i) => (fix[i.id] ? { ...i, ...fix[i.id] } : i));
+    items.forEach((it, n) => { if (fix[it.id]) items[n] = { ...it, ...fix[it.id] }; });
+    Object.entries(fix).forEach(([id, v]) => { if (!fresh.some((f) => f.id === id)) moved[id] = v; });
+    if (!hosts.includes(host.id)) hosts.push(host.id);
+  });
+  groups.forEach((g) => {
+    if (!g.truss || hung.has(g)) return;
     for (let k = 0; k < g.truss.count; k++) flat.push({ g, k });
   });
   const unplaced = flat.filter(({ g }) => !g.truss.pos);
@@ -242,5 +280,8 @@ export function buildRigItems(groups, rig) {
       items.push(it); work.items.push(it);
     });
   });
+  // Lights already on the stage that moved over, and the trusses that got new
+  // lights, ride along on the list.
+  items.moved = moved; items.hosts = hosts;
   return items;
 }

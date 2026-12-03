@@ -683,6 +683,15 @@ export default function StageBuilder({
       {typing ? (
         <RigTyper rig={rig} onClose={() => setTyping(false)} onBuild={(list, replace) => {
           setTyping(false);
+          // Lights hung on a truss already there (job 504): its other lights
+          // re-space with them, and the truss is picked, not picked up.
+          if (!replace && list.hosts?.length) {
+            const moved = list.moved || {};
+            setRig((r) => ({ ...r, items: [...r.items.map((i) => (moved[i.id] ? { ...i, ...moved[i.id] } : i)), ...list] }));
+            const loose = list.filter((i) => !i.on || !list.hosts.includes(i.on));
+            pick(loose.length ? loose.map((i) => i.id) : list.hosts, loose.length > 0); setTab("rig");
+            return;
+          }
           if (!replace) { addItems(list); return; }
           setRig((r) => ({ ...r, items: [...r.items.filter((i) => !isTruss(i.type) && !isLight(i.type)), ...list] }));
           pick(list.map((i) => i.id), true);

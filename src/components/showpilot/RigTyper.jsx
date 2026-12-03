@@ -20,8 +20,9 @@ export default function RigTyper({ rig, onBuild, onClose }) {
   const [answers, setAnswers] = useState({});
   const read = useMemo(() => parseRigText(text), [text]);
   const groups = useMemo(() => withAnswers(read, answers), [read, answers]);
-  const sum = rigTextSummary(groups);
   const hasRig = (rig?.items || []).some((i) => isTruss(i.type) || isLight(i.type));
+  const hasTruss = (rig?.items || []).some((i) => isTruss(i.type));
+  const sum = rigTextSummary(groups, hasTruss);
   const build = (replace) => {
     read.notes.forEach((n, i) => { if (answers[i]) rememberKind(n.name, answers[i]); });
     onBuild(buildRigItems(groups, replace ? { ...rig, items: (rig.items || []).filter((i) => !isTruss(i.type) && !isLight(i.type)) } : rig), replace);
@@ -36,14 +37,14 @@ export default function RigTyper({ rig, onBuild, onClose }) {
         <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 -mr-1 flex items-center justify-center text-white/50"><X className="w-4 h-4" /></button>
       </div>
       <textarea value={text} onChange={(e) => { setText(e.target.value); setAnswers({}); }} rows={4} aria-label="Your rig, in words"
-        placeholder={"truss with 7 par lights\nfront truss: par, wash, par, wash, spot, wash, par\nback truss with (Sharpy, Robe Spiider) x 4\n2 side trusses with 4 LED bars each\n4 strobes on the floor"}
+        placeholder={hasTruss ? "add 4 pars to the truss\nput 2 spots on the back truss\nfront truss: par, wash, par, wash\n4 strobes on the floor" : "truss with 7 par lights\nfront truss: par, wash, par, wash, spot, wash, par\nback truss with (Sharpy, Robe Spiider) x 4\n2 side trusses with 4 LED bars each\n4 strobes on the floor"}
         className="w-full rounded-[8px] bg-[#0b0b0b] border border-[#2c2c2c] px-3 py-2 text-[14px] text-white placeholder:text-white/25 leading-snug focus:outline-none focus:border-[#8CFF3D]" />
       {groups.length > 0 && (
         <div className="flex flex-col gap-1.5">
           {groups.map((g, i) => (
             <div key={i} className="rounded-[8px] bg-[#141414] border border-[#262626] px-2.5 py-2 text-[12.5px] leading-snug">
               <div className="text-white font-semibold">
-                {g.truss ? `${g.truss.count > 1 ? `${g.truss.count} × ` : ""}${TRUSS[g.truss.kind]}${g.truss.pos ? ` · ${POS[g.truss.pos]}` : ""}${g.truss.lenFt ? ` · ${g.truss.lenFt} ft` : ""} · ${g.truss.hFt ?? 18} ft up` : `On the floor${g.pos === "back" ? " · back" : " · front"}`}
+                {g.onto && hasTruss ? `On your ${g.truss.pos ? `${POS[g.truss.pos]} ` : ""}truss` : g.truss ? `${g.truss.count > 1 ? `${g.truss.count} × ` : ""}${TRUSS[g.truss.kind]}${g.truss.pos ? ` · ${POS[g.truss.pos]}` : ""}${g.truss.lenFt ? ` · ${g.truss.lenFt} ft` : ""} · ${g.truss.hFt ?? 18} ft up` : `On the floor${g.pos === "back" ? " · back" : " · front"}`}
               </div>
               <div className="flex flex-wrap gap-x-2.5 gap-y-1 mt-1">
                 {g.lights.map((l, j) => (
@@ -55,7 +56,7 @@ export default function RigTyper({ rig, onBuild, onClose }) {
                 {!g.lights.length && <span className="text-white/40">No lights on it</span>}
               </div>
               {/* How they hang, stage left to right (job 499). */}
-              {g.truss && trussSequence(g, 0).length > 1 && (
+              {g.truss && !(g.onto && hasTruss) && trussSequence(g, 0).length > 1 && (
                 <div className="mt-1.5 flex items-center gap-[3px] flex-wrap" aria-label="How they hang, left to right">
                   {trussSequence(g, 0).map((l, k) => <FixtureIcon key={k} type={l.type} size={18} title={kindLabel(l.type)} />)}
                   <span className="ml-1 text-[11px] text-white/40">{g.order === "seq" ? "in this order" : "mixed evenly"}{g.truss.count > 1 ? " · each truss" : ""}</span>
