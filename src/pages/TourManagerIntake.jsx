@@ -59,6 +59,7 @@ export default function TourManagerIntake({ link } = {}) {
     multitrack_interest: null,
     lighting_cues: null, // an LD's link (job 377)
     backline_use: [], // the house backline they'll use (job 470)
+    stage_gear: [], // their gear on the venue's 3D stage (job 505)
   });
   const [engineerCard, setEngineerCard] = useState(null);
   const [shareMyCard, setShareMyCard] = useState(false);
@@ -478,6 +479,8 @@ export default function TourManagerIntake({ link } = {}) {
     handleStagePlotUpload, removeStagePlotFile,
     stageColors: ec?.stage_plot_colors || null, // the engineer's stage plot colors (job 249)
     backlineOffer: isLD ? null : tmRequest?.backline_offer || null, // the venue's backline (job 470)
+    venueStage: isLD ? null : tmRequest?.venue_stage || null, // the venue's 3D stage (job 505)
+    venueName: tmRequest?.venue || "",
     notesTarget, setNotesTarget, getActiveNotes, setActiveNotes,
     applyTemplate: !isEngineer ? applyTemplate : null,
     formatPhone: formatPhoneNumber,

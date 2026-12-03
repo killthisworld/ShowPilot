@@ -7,7 +7,7 @@ import FixtureIcon, { hasFixtureIcon } from "@/components/showpilot/FixtureIcon"
 
 // The picture for a group on the Rig tab (job 500): its kind, a truss for "Truss".
 const groupIcon = (g) => { const t = g.named ? g.kind : g.type === "truss" ? "truss_straight" : g.type === "pipe" ? "truss_pipe" : g.type; return hasFixtureIcon(t) ? t : null; };
-import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems, respaceOnTruss } from "@/lib/lightingRig";
+import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems, respaceOnTruss, actFit } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";
 import { stageIconSvg } from "@/lib/stageIcons";
@@ -46,7 +46,13 @@ export default function StageBuilder({
   onSave, onClose, saving = false, title = "RIG THE STAGE", nameLabel = "Stage name (e.g. the venue)",
   saveParts = false,
   offerTemplates = true, // an empty stage offers the LD's saved stages (job 431); not for a band
+  // An act adding its own gear to the venue's stage (job 505): `locked` are
+  // the venue's items (gray; can't be picked, moved or deleted); the act gets
+  // their own lighting - truss, screens, lights, risers - no people or cues.
+  locked = null, actMode = false,
 }) {
+  const lockedIds = useMemo(() => new Set([].concat(locked || [])), [locked]);
+  const isLocked = (i) => lockedIds.has(typeof i === "string" ? i : i.id);
   // A missing name (an event with no venue yet) starts empty, not null: a
   // null name crashed the builder so the stage never opened (job 433).
   const [name, setName] = useState(startName || "");
@@ -171,6 +177,10 @@ export default function StageBuilder({
   const pick = (ids, inHand = false) => { setSel(ids); setMoving(inHand && ids.length > 0); setAdding(null); };
   const addItems = (list) => { setRig((r) => ({ ...r, items: [...r.items, ...list] })); pick(list.map((i) => i.id), true); setTab("rig"); };
   const add = (type) => addItems([newRigItem(type, rig)]);
+  // Band gear at its real size (job 505), in the act's color.
+  // Will the act's lighting fit (job 505): too wide, off the edge, or into
+  // the venue's own truss, screens or risers.
+  const fit = useMemo(() => (actMode ? actFit(rig, lockedIds) : []), [actMode, rig, lockedIds]);
   // A truss goes with its lights; a copy of a truss brings copies of them.
   const remove = () => { const gone = [...sel, ...hungOn(sel)]; setRig((r) => ({ ...r, items: r.items.filter((i) => !gone.includes(i.id)) })); pick([]); };
   const duplicate = () => {
@@ -456,7 +466,9 @@ export default function StageBuilder({
   const step = "w-10 h-10 rounded-[6px] border flex items-center justify-center text-white/80 shrink-0";
   const lbl = "text-[10px] tracking-[0.16em]";
   const mono = { fontFamily: SCENE_MONO, color: MA.amber };
-  const groups = [...rigNamedGroups(rig), ...namedOnes, ...rigGroups(unnamed).filter((g) => g.type !== "person" && g.type !== "riser" && g.type !== "instrument")]; // named groups first; people, risers, instruments listed on their own
+  const mine = actMode ? { ...rig, items: rig.items.filter((i) => !isLocked(i)) } : rig; // job 505: the act's own, not the venue's
+  const groups = [...rigNamedGroups(mine), ...namedOnes.filter((g) => !g.ids.some(isLocked)), ...rigGroups({ items: unnamed.items.filter((i) => !isLocked(i)) }).filter((g) => g.type !== "person" && g.type !== "riser" && g.type !== "instrument" && g.type !== "gear")]; // named groups first; people, risers, instruments, gear listed on their own
+  const houseCount = actMode ? rig.items.filter(isLocked).length : 0;
   const sharedGroup = picked.length > 1 && picked[0].group && picked.every((i) => i.group === picked[0].group) ? picked[0].group : "";
   const pickedLabel = sharedGroup ? `${sharedGroup} · ${picked.length} lights` : one && isInstrument(one.type) ? `${partLabel(one.part)} · no one at it` : one ? `${rigTypeLabel(one.type)}${isTruss(one.type) ? " truss" : ""}${one.label ? ` · ${one.label}` : ""}`
     : (() => { const g = rigGroups({ items: picked }); return g.map((x) => `${x.ids.length} ${x.label}${x.ids.length > 1 ? (x.type === "truss" ? "es" : "s") : ""}`).join(" + "); })();
@@ -659,12 +671,30 @@ export default function StageBuilder({
   // Phone: only the pane that's up, and none while something's picked (its
   // edit box takes the space). Computer: everything.
   const pane = (p) => `${!sel.length && rigPane === p ? "flex" : "hidden"} lg:flex flex-col gap-3`;
+  // An act's lighting (job 505): the venue's stage (gray, as the venue has
+  // it) and what won't fit, over their own truss, screens and lights.
+  const ft = (v) => `${Math.round((Number(v) || 0) * 10) / 10}`;
+  const actHead = actMode && (
+    <>
+      <div className="rounded-[8px] border px-2.5 py-2 text-[12.5px] leading-snug" style={{ borderColor: MA.line, background: "#161616" }}>
+        <div className="text-white font-semibold">The venue's stage · {ft(rig.width_ft)} × {ft(rig.depth_ft)} ft</div>
+        <div className="text-white/55 mt-0.5"><span className="inline-block w-2.5 h-2.5 rounded-[2px] align-middle mr-1" style={{ background: "#5b6270" }} />Gray is the venue's{houseCount ? ` (${houseCount} item${houseCount === 1 ? "" : "s"})` : ""}; it stays put. Add what you're bringing below.</div>
+      </div>
+      {fit.length > 0 && (
+        <div className="rounded-[8px] border px-2.5 py-2 text-[12.5px] leading-snug flex flex-col gap-1" style={{ borderColor: "#b45309", background: "#1f1405", color: "#fbbf24" }} role="status">
+          <span className="font-semibold">Won't fit as it is</span>
+          {fit.map((f, k) => <button key={k} type="button" onClick={() => pick([f.id])} className="text-left underline-offset-2 hover:underline">{f.text}</button>)}
+        </div>
+      )}
+    </>
+  );
   const rigPanel = (
     <>
       <div className={pane("rig")}>
+      {actHead}
       {/* What's on the stage, by name and kind: tap one or more to pick them. */}
       <div className="lg:rounded-[8px] lg:border lg:p-2.5 flex flex-col gap-1.5 lg:gap-2" style={{ background: "transparent", borderColor: MA.line }}>
-        <span className={lbl} style={mono}>ON STAGE</span>
+        <span className={lbl} style={mono}>{actMode ? "YOURS ON STAGE" : "ON STAGE"}</span>
         {groups.length ? (
           <div className="flex flex-wrap gap-1.5">
             {groups.map((g) => {
@@ -677,11 +707,11 @@ export default function StageBuilder({
               );
             })}
           </div>
-        ) : <p className="text-white/40 text-[12.5px]">Nothing rigged yet.</p>}
+        ) : <p className="text-white/40 text-[12.5px]">{actMode ? "Nothing of yours yet. Bringing truss, lights or an LED wall? Add them below, or type them." : "Nothing rigged yet."}</p>}
       </div>
       {/* Type your rig (job 497): "truss with 7 pars", model names, ... */}
       {typing ? (
-        <RigTyper rig={rig} onClose={() => setTyping(false)} onBuild={(list, replace) => {
+        <RigTyper rig={mine} onClose={() => setTyping(false)} onBuild={(list, replace) => {
           setTyping(false);
           // Lights hung on a truss already there (job 504): its other lights
           // re-space with them, and the truss is picked, not picked up.
@@ -693,7 +723,7 @@ export default function StageBuilder({
             return;
           }
           if (!replace) { addItems(list); return; }
-          setRig((r) => ({ ...r, items: [...r.items.filter((i) => !isTruss(i.type) && !isLight(i.type)), ...list] }));
+          setRig((r) => ({ ...r, items: [...r.items.filter((i) => isLocked(i) || (!isTruss(i.type) && !isLight(i.type))), ...list] }));
           pick(list.map((i) => i.id), true);
         }} />
       ) : (
@@ -718,7 +748,16 @@ export default function StageBuilder({
           ))}
         </div>
       </div>
-      <div className="flex items-center gap-2 flex-wrap">
+      {actMode ? (
+        // Risers they bring (job 505).
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={lbl} style={mono}>RISERS</span>
+          <button type="button" onClick={() => add("riser")} className={key} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" />Riser</button>
+          {items.filter((i) => isRiser(i.type) && !isLocked(i)).map((i) => (
+            <button key={i.id} type="button" onClick={() => pick([i.id])} aria-pressed={sel.includes(i.id)} className={key} style={sel.includes(i.id) ? keyOn : keyOff}>{ft(i.rw)}×{ft(i.rd)} riser</button>
+          ))}
+        </div>
+      ) : <div className="flex items-center gap-2 flex-wrap">
         <span className={lbl} style={mono}>STAGE</span>
         <FeetInput value={rig.width_ft} min={8} max={200} whole label="Stage width in feet" onSet={(v) => setRig((r) => ({ ...r, width_ft: v }))}
           className="w-14 min-h-[38px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-2 text-[14px] text-white text-center" />
@@ -728,12 +767,12 @@ export default function StageBuilder({
         <span className="text-white/45 text-[12.5px]">ft</span>
         {/* Risers go on the stage, so they're added here (job 394). */}
         <button type="button" onClick={() => add("riser")} className={key + " ml-1"} style={keyOff}><Plus className="w-3.5 h-3.5 text-white/45" />Riser</button>
-      </div>
+      </div>}
       </div>
       {/* People and instruments (jobs 389, 394, 395): one place to add both -
           a person (name, and what they play if anything) or just an
           instrument with no one at it. */}
-      <div className={pane("people").replace("gap-3", "gap-2")}>
+      {!actMode && <div className={pane("people").replace("gap-3", "gap-2")}>
         <span className={lbl} style={mono}>PEOPLE & INSTRUMENTS</span>
         {saveParts && (savedBands || []).some((b) => b.hasRig) && (
           <div className="flex flex-wrap gap-1.5 items-center">
@@ -777,7 +816,7 @@ export default function StageBuilder({
             })}
           </div>
         )}
-      </div>
+      </div>}
     </>
   );
 
@@ -914,20 +953,20 @@ export default function StageBuilder({
         <button type="button" onClick={onClose} aria-label="Back" className="w-10 h-10 -ml-1 flex items-center justify-center text-white/70"><ChevronLeft className="w-6 h-6" /></button>
         <div className="flex-1 min-w-0">
           <div className="text-[10px] tracking-[0.2em]" style={mono}>{title}</div>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={nameLabel} aria-label="Stage name" maxLength={80}
+          <input value={name} onChange={(e) => setName(e.target.value)} readOnly={actMode} placeholder={nameLabel} aria-label="Stage name" maxLength={80}
             className="w-full bg-transparent text-white text-[17px] font-semibold placeholder:text-white/30 focus:outline-none" />
         </div>
         <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo" className="w-10 h-10 rounded-[6px] border flex items-center justify-center disabled:opacity-30" style={keyOff}><Undo2 className="w-[18px] h-[18px]" /></button>
         <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo" className="w-10 h-10 rounded-[6px] border flex items-center justify-center disabled:opacity-30" style={keyOff}><Redo2 className="w-[18px] h-[18px]" /></button>
         {onSave && (
-          <button type="button" onClick={() => (saveParts ? openSave() : onSave({ name: name.trim(), rig, ...(touchedActs ? { acts: (acts || []).map((a, i) => ({ ...a, lighting_cues: sheets[i] })) } : {}) }))} disabled={saving || !name.trim()}
-            className="h-10 px-4 rounded-[6px] font-bold text-[14px] disabled:opacity-40" style={{ background: MA.amber, color: "#111" }}>{saving ? "Saving…" : "Save"}</button>
+          <button type="button" onClick={() => (saveParts ? openSave() : onSave({ name: name.trim(), rig, ...(touchedActs ? { acts: (acts || []).map((a, i) => ({ ...a, lighting_cues: sheets[i] })) } : {}) }))} disabled={saving || (!actMode && !name.trim())}
+            className="h-10 px-4 rounded-[6px] font-bold text-[14px] disabled:opacity-40" style={{ background: MA.amber, color: "#111" }}>{saving ? "Saving…" : actMode ? "Done" : "Save"}</button>
         )}
       </div>
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         <div className="relative lg:flex-1 min-h-0 h-[44dvh] [@media(max-height:720px)]:h-[36dvh] lg:h-auto lg:[@media(max-height:720px)]:h-auto shrink-0">
           <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-white/40 text-[13px]">Loading the stage…</div>}>
-            <Stage3D rig={rig} members={shownMembers} look={look} dark={rigDark && !look.length} lift={sel.length && tab === "rig" && boxH ? boxH + 8 : 0}
+            <Stage3D rig={rig} members={shownMembers} look={look} locked={actMode ? [...lockedIds] : null} dark={rigDark && !look.length} lift={sel.length && tab === "rig" && boxH ? boxH + 8 : 0}
               mode={tab === "rig" ? "build" : cur && (draft || editing) ? "pick" : "view"}
               selected={tab === "rig" ? sel : cur && (draft || editing) ? curLights : []} moving={moving && tab === "rig" ? sel : []}
               onTapItem={tab === "rig" ? onTapItem : toggleCueLight} onTapDeck={onTapDeck} onDragStart={onDragStart} onMoveItems={onMoveItems} />
@@ -976,9 +1015,9 @@ export default function StageBuilder({
             {/* RIG / PEOPLE / CUES on a phone, RIG / CUES on a computer. On a
                 computer it stays at the top as the panel scrolls (job 401); on
                 a phone it scrolls away with it (job 413). */}
-            <div className="flex gap-1.5 lg:sticky lg:top-0 lg:z-10 -mx-3 -mt-3 px-3 pt-3 pb-2 bg-[#121212]" role="tablist">
+            {!actMode && <div className="flex gap-1.5 lg:sticky lg:top-0 lg:z-10 -mx-3 -mt-3 px-3 pt-3 pb-2 bg-[#121212]" role="tablist">
               {[["rig", "RIG", ""], ["people", "PEOPLE", "lg:hidden"], ["cues", "CUES", ""]].map(([id, label, cls]) => {
-                const on = id === "cues" ? tab === "cues" : tab === "rig" && (id === "rig" ? rigPane === "rig" : rigPane === "people");
+                const on = id === "cues" ? tab === "cues" : tab === "rig" && rigPane === id;
                 const onWide = id === "rig" ? tab === "rig" : on;
                 return (
                   <button key={id} type="button" role="tab" aria-selected={on}
@@ -987,7 +1026,7 @@ export default function StageBuilder({
                     style={{ fontFamily: SCENE_MONO, ...(on ? { background: MA.amber, borderColor: MA.amber, color: "#111" } : keyOff) }}>{label}</button>
                 );
               })}
-            </div>
+            </div>}
             {tab === "rig" && editBox("panel")}
             {tab === "rig" ? rigPanel : cuesPanel}
           </div>

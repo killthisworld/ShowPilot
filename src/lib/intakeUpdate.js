@@ -19,6 +19,7 @@ export function actToForm(act) {
     submitter_email: str(act.submitter_email),
     requested_order: str(act.requested_order),
     backline_use: arr(act.backline_use),
+    stage_gear: arr(act.stage_gear), // job 505
   };
   if (act.role) out.role = act.role;
   if (act.lighting_cues) out.lighting_cues = act.lighting_cues;

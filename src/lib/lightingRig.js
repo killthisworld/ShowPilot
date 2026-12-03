@@ -72,7 +72,7 @@ export function normalizeRig(r) {
       x: clamp(Number.isFinite(Number(i.x)) && i.x !== null && i.x !== "" ? Number(i.x) : 0.5, i.on ? -0.5 : 0, i.on ? 1.5 : 1),
       y: clamp(Number.isFinite(Number(i.y)) && i.y !== null && i.y !== "" ? Number(i.y) : 0.5, i.on ? -0.5 : 0, i.on ? 1.5 : 1),
       rot: Number(i.rot) || 0,
-      len: clamp(Number(i.len) || (i.type === "truss_straight" ? 0.6 : 0.3), 0.04, 1.2),
+      len: clamp(Number(i.len) || (i.type === "truss_straight" ? 0.6 : 0.3), 0.04, 3), // job 505: a truss longer than the stage is wide stays that long
       h: clamp(Number(i.h ?? (isTruss(i.type) ? 18 : 0)) || 0, 0, 80),
       color: i.color || fixtureInfo(i.type)?.color || "#FFFFFF",
       label: String(i.label || "").slice(0, 40),
@@ -100,6 +100,55 @@ export function normalizeRig(r) {
 }
 
 export const rigHasItems = (r) => !!(r && Array.isArray(r.items) && r.items.length);
+
+// Will an act's lighting fit (job 505)? Their truss, screens, risers and floor
+// lights against the stage's edges and the venue's own truss, screens and
+// risers. `house` = the venue's item ids. -> [{ id, text }], one per problem.
+export function actFit(rig, house) {
+  const W = rig?.width_ft || 32, D = rig?.depth_ft || 24;
+  const isHouse = (i) => house.has(i.id);
+  const ft = (v) => Math.round(v);
+  // Its outline from above (feet, centered on the stage) and its height span.
+  const shape = (i) => {
+    let w, d, lo, hi;
+    const tilt = Math.abs(Math.cos(((i.tilt || 0) * Math.PI) / 180));
+    if (i.type === "truss_circle") { w = d = (i.len || 0.35) * W; lo = (i.h || 0) - 1; hi = (i.h || 0) + 1; }
+    else if (i.type === "truss_box") { w = (i.len || 0.5) * W; d = (i.len || 0.5) * 0.8 * D; lo = (i.h || 0) - 1; hi = (i.h || 0) + 1; }
+    else if (isTruss(i.type)) { const L = (i.len || 0.6) * W; w = Math.max(1, L * tilt); d = 1; lo = (i.h || 0) - Math.max(0.75, (L * (1 - tilt)) / 2); hi = (i.h || 0) + Math.max(0.75, (L * (1 - tilt)) / 2); }
+    else if (i.type === "screen") { w = i.sw || 16; d = 1; lo = (i.h || 0) - (i.sh || 9) / 2; hi = (i.h || 0) + (i.sh || 9) / 2; }
+    else if (i.type === "riser") { w = i.rw || 8; d = i.rd || 8; lo = 0; hi = i.rh || 1; }
+    else if (isLight(i.type) && !i.on && (i.h || 0) <= 4) { w = d = 1.5; lo = 0; hi = (i.h || 0) + 1.5; }
+    else return null;
+    const a = ((i.rot || 0) * Math.PI) / 180;
+    const bw = Math.abs(w * Math.cos(a)) + Math.abs(d * Math.sin(a)), bd = Math.abs(w * Math.sin(a)) + Math.abs(d * Math.cos(a));
+    const cx = (i.x - 0.5) * W, cy = (i.y - 0.5) * D;
+    return { i, w, cx, cy, x0: cx - bw / 2, x1: cx + bw / 2, y0: cy - bd / 2, y1: cy + bd / 2, lo, hi };
+  };
+  const nameOf = (s) => {
+    const i = s.i;
+    if (i.label) return i.label;
+    if (i.type === "truss_circle") return `${ft(s.w)} ft circle truss`;
+    if (i.type === "truss_box") return `${ft(s.w)} ft box truss`;
+    if (i.type === "truss_pipe") return `${ft(s.w)} ft pipe`;
+    if (isTruss(i.type)) return `${ft((i.len || 0.6) * W)} ft truss`;
+    if (i.type === "screen") return `${ft(i.sw || 16)} ft screen`;
+    if (i.type === "riser") return `${ft(i.rw || 8)}×${ft(i.rd || 8)} riser`;
+    return (fixtureInfo(i.type)?.label || "light").toLowerCase();
+  };
+  const items = (rig?.items || []).map(shape).filter(Boolean);
+  const mine = items.filter((s) => !isHouse(s.i)), theirs = items.filter((s) => isHouse(s.i));
+  const out = [];
+  mine.forEach((s) => {
+    const name = nameOf(s);
+    const wide = s.x1 - s.x0, deep = s.y1 - s.y0;
+    if (wide > W + 0.5) out.push({ id: s.i.id, text: `Your ${name} is wider than the ${ft(W)} ft stage.` });
+    else if (deep > D + 0.5) out.push({ id: s.i.id, text: `Your ${name} is deeper than the ${ft(D)} ft stage.` });
+    else if (s.x0 < -W / 2 - 0.5 || s.x1 > W / 2 + 0.5 || s.y0 < -D / 2 - 0.5 || s.y1 > D / 2 + 0.5) out.push({ id: s.i.id, text: `Your ${name} hangs off the stage's edge.` });
+    const hit = theirs.find((t) => Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) > 0.3 && Math.min(s.y1, t.y1) - Math.max(s.y0, t.y0) > 0.3 && Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo) > 0);
+    if (hit) out.push({ id: s.i.id, text: `Your ${name} runs into the venue's ${isTruss(hit.i.type) ? "truss" : hit.i.type === "screen" ? "screen" : hit.i.type === "riser" ? "riser" : "lights"}.` });
+  });
+  return out;
+}
 
 // A new item, near the middle (a little lower each time so they don't stack).
 export function newRigItem(type, rig) {
