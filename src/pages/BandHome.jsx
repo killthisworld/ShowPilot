@@ -66,8 +66,16 @@ export default function BandHome() {
   // Desktop MY TASKS (job 144): every open task that's yours, across your
   // events, in a side panel; tickets just get a dot.
   const { data: needs } = useNeedsMe();
-  const [tasksOpen, setTasksOpen] = useState(false);
-  const myTasks = needs?.tasks || [];
+  // ?tasks=1 opens it (the Roster's Tasks tile, job 514).
+  const [tasksOpen, setTasksOpen] = useState(() => new URLSearchParams(location.search).get("tasks") === "1");
+  // With an act or a venue picked in the switcher, only its events' tasks
+  // (job 514); the phone's Needs me already narrows through `gigs`.
+  const myTasks = useMemo(() => {
+    const all = needs?.tasks || [];
+    if (gigs === allGigs) return all;
+    const tokens = new Set(gigs.map((g) => g.share_token));
+    return all.filter((t) => tokens.has(t.share_token));
+  }, [needs, gigs, allGigs]);
   const myTasksByToken = useMemo(() => {
     const m = {};
     myTasks.forEach((t) => { m[t.share_token] = (m[t.share_token] || 0) + 1; });
