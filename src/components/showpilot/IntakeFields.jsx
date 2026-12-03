@@ -1,4 +1,5 @@
 import React from "react";
+import { stepMinutes } from "@/lib/keyFields";
 import { X, Paperclip, User } from "lucide-react";
 import StagePlotPdfActions from "@/components/showpilot/StagePlotBuilder";
 import StageEditor from "@/components/showpilot/StageEditor";
@@ -52,7 +53,11 @@ function ArtistBody({ h }) {
         <input value={form.band_name} onChange={(e) => update("band_name", e.target.value)} placeholder="Artist" className={inputCls} /></label>
       {/* Not asked in a booking package (job 289): the venue sets the set. */}
       {!h.noSetLength && <label><span className={label}>SET LENGTH (MINUTES)</span>
-        <input type="number" inputMode="numeric" value={form.set_length_minutes || ""} onChange={(e) => update("set_length_minutes", e.target.value)} placeholder="e.g. 30" className={`${inputCls} !w-[140px]`} /></label>}
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => update("set_length_minutes", stepMinutes(form.set_length_minutes, -1))} aria-label="5 minutes shorter" className="h-11 w-11 shrink-0 rounded-[10px] border border-[#333] text-white text-[20px] font-bold">−</button>
+          <input type="number" inputMode="numeric" value={form.set_length_minutes || ""} onChange={(e) => update("set_length_minutes", e.target.value)} placeholder="45" aria-label="Set length in minutes" className={`${inputCls} !w-[100px] text-center`} />
+          <button type="button" onClick={() => update("set_length_minutes", stepMinutes(form.set_length_minutes, 1))} aria-label="5 minutes longer" className="h-11 w-11 shrink-0 rounded-[10px] border border-[#333] text-white text-[20px] font-bold">+</button>
+        </div></label>}
       <div>
         <span className={label}>GENRE / STYLE</span>
         <div className="flex flex-wrap gap-1.5 p-2 rounded-lg bg-[#0b0b0b] border border-[#2a2a2a] min-h-[44px] items-center">

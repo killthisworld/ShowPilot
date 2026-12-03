@@ -8,3 +8,14 @@ export const peopleOf = (figures) => {
 const SKIP_KEY = (id) => `sp_door_count_skip_${id}`;
 export const doorCountSkipped = (id) => { try { return !!localStorage.getItem(SKIP_KEY(id)); } catch { return false; } };
 export const skipDoorCount = (id) => { try { localStorage.setItem(SKIP_KEY(id), "1"); } catch { /* no storage */ } };
+
+// Set length stepper (job 495): a tap moves it by 5 minutes, and an empty box
+// starts at 45 on the first +.
+export const SET_STEP = 5;
+export const SET_START = 45;
+export function stepMinutes(value, dir) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n) || n <= 0) return dir > 0 ? String(SET_START) : "";
+  const next = Math.min(600, Math.max(SET_STEP, n + dir * SET_STEP));
+  return String(next);
+}
