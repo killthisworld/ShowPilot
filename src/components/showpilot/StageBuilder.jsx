@@ -514,8 +514,7 @@ export default function StageBuilder({
               {[["sw", "Width"], ["sh", "Height"]].map(([k, label]) => (
                 <label key={k} className="flex items-center gap-1 text-[12px] text-white/60">
                   {label}
-                  <input type="number" inputMode="decimal" min="1" max={k === "sw" ? 120 : 60} step="1" value={one[k]} aria-label={`Screen ${label.toLowerCase()} in feet`}
-                    onChange={(e) => { const v = Number(e.target.value); if (v > 0) patch(one.id, { [k]: Math.min(k === "sw" ? 120 : 60, v) }); }}
+                  <FeetInput value={one[k]} min={1} max={k === "sw" ? 120 : 60} label={`Screen ${label.toLowerCase()} in feet`} onSet={(v) => patch(one.id, { [k]: v })}
                     className="w-16 min-h-[36px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-1.5 text-[14px] text-white text-center" />
                   ft
                 </label>
@@ -529,8 +528,7 @@ export default function StageBuilder({
                 {[["rw", "Width", 1], ["rd", "Depth", 1], ["rh", "Height", 0.25]].map(([k, label, by]) => (
                   <label key={k} className="flex items-center gap-1 text-[12px] text-white/60">
                     {label}
-                    <input type="number" inputMode="decimal" min={k === "rh" ? 0.25 : 1} max={k === "rh" ? 10 : 60} step={by} value={one[k]} aria-label={`Riser ${label.toLowerCase()} in feet`}
-                      onChange={(e) => { const v = Number(e.target.value); if (v > 0) patch(one.id, { [k]: Math.min(k === "rh" ? 10 : 60, v) }); }}
+                    <FeetInput value={one[k]} min={k === "rh" ? 0.25 : 1} max={k === "rh" ? 10 : 60} label={`Riser ${label.toLowerCase()} in feet`} onSet={(v) => patch(one.id, { [k]: v })}
                       className="w-16 min-h-[36px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-1.5 text-[14px] text-white text-center" />
                     ft
                   </label>
@@ -669,10 +667,10 @@ export default function StageBuilder({
       </div>
       <div className="flex items-center gap-2 flex-wrap">
         <span className={lbl} style={mono}>STAGE</span>
-        <input type="number" inputMode="numeric" min="8" max="200" value={rig.width_ft} onChange={(e) => setRig((r) => ({ ...r, width_ft: clamp(Number(e.target.value) || 8, 8, 200) }))} aria-label="Stage width in feet"
+        <FeetInput value={rig.width_ft} min={8} max={200} whole label="Stage width in feet" onSet={(v) => setRig((r) => ({ ...r, width_ft: v }))}
           className="w-14 min-h-[38px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-2 text-[14px] text-white text-center" />
         <span className="text-white/45 text-[12.5px]">×</span>
-        <input type="number" inputMode="numeric" min="6" max="150" value={rig.depth_ft} onChange={(e) => setRig((r) => ({ ...r, depth_ft: clamp(Number(e.target.value) || 6, 6, 150) }))} aria-label="Stage depth in feet"
+        <FeetInput value={rig.depth_ft} min={6} max={150} whole label="Stage depth in feet" onSet={(v) => setRig((r) => ({ ...r, depth_ft: v }))}
           className="w-14 min-h-[38px] rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] px-2 text-[14px] text-white text-center" />
         <span className="text-white/45 text-[12.5px]">ft</span>
         {/* Risers go on the stage, so they're added here (job 394). */}
@@ -1022,5 +1020,25 @@ function HeightInput({ value, onSet }) {
         className="w-full h-9 rounded-[6px] bg-[#0e0e0e] border border-[#2c2c2c] pl-2 pr-5 text-center text-white text-[14px] font-semibold tabular-nums placeholder:text-white/30 placeholder:text-[11px] focus:outline-none focus:border-[#8CFF3D] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
       <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-white/45 pointer-events-none">ft</span>
     </span>
+  );
+}
+
+// A size in feet you can clear and type freely (job 498): what's typed
+// stays as typed; it's checked (kept between min and max) when you're done -
+// Enter or leaving the box. Left empty, it goes back to what it was.
+function FeetInput({ value, min, max, whole = false, label, onSet, className }) {
+  const [draft, setDraft] = useState(null);
+  const done = () => {
+    if (draft !== null && draft.trim() !== "" && Number.isFinite(Number(draft))) {
+      const v = Math.min(max, Math.max(min, Number(draft)));
+      onSet(whole ? Math.round(v) : v);
+    }
+    setDraft(null);
+  };
+  return (
+    <input type="number" inputMode={whole ? "numeric" : "decimal"} min={min} max={max} value={draft ?? String(value ?? "")} aria-label={label}
+      onChange={(e) => setDraft(e.target.value)} onBlur={done} onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); } }}
+      className={className} />
   );
 }
