@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Check, Copy, ExternalLink, Plus, Trash2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Plus, Trash2, X, Lightbulb } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
@@ -10,6 +10,7 @@ import LdStagePicker from "@/components/showpilot/LdStagePicker";
 import useAccountType from "@/hooks/useAccountType";
 import { BacklineOfferButton } from "@/components/showpilot/BacklinePicker";
 import { normalizeOffer, sameOffer } from "@/lib/backline";
+import { rigHasItems } from "@/lib/lightingRig";
 
 // This event's intake links (job 74, Oct 26): the Links feature on the Audio /
 // Lighting web on desktop. Everything Manage Links shows, for this event only:
@@ -34,6 +35,20 @@ function Status({ submitted, small = false }) {
   );
 }
 
+// "Ask about their lighting" on a link (job 511): on, the act is asked if it
+// brings its own lighting and, if so, puts it on the 3D stage; off, nothing.
+// An opener's link without its own setting goes with its main link's.
+function LightingAskKey({ value, inherited, color, onChange, small = false }) {
+  const on = value === null || value === undefined ? inherited !== false : value !== false;
+  return (
+    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} title="Ask the act if it brings its own lighting, and show it the 3D stage"
+      className={`${small ? "h-8 px-2.5 text-[12px]" : "h-10 px-3 text-[13px]"} rounded-lg border font-semibold flex items-center gap-1.5`}
+      style={on ? { borderColor: color, color, background: color + "14" } : { borderColor: "#333", color: "rgba(255,255,255,0.55)" }}>
+      <Lightbulb className="w-3.5 h-3.5" />Ask about their lighting: {on ? "On" : "Off"}
+    </button>
+  );
+}
+
 export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D", onClose }) {
   const navigate = useNavigate();
   const [links, setLinks] = useState(null);
@@ -47,6 +62,16 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
   // An LD's links (job 400): no services / tracks questions; they pick the 3D stage.
   const isLD = useAccountType() === "lighting";
   const [ldStage, setLdStage] = useState({ id: "", rig: null });
+  // The act's own lighting (job 511): asked when there's a 3D stage to put it on -
+  // the event's (Venue Info) for an audio engineer, the LD's stage for an LD.
+  const evRig = gig.lighting_rig;
+  const hasStage = isLD ? true : !!evRig && evRig.engineer_stage !== false && (evRig.engineer_stage === true || rigHasItems(evRig));
+  const [askLighting, setAskLighting] = useState(true);
+  const saveAskLighting = async (kind, id, on) => {
+    const { error } = await supabase.rpc("set_link_ask_lighting", { p_kind: kind, p_id: id, p_on: on });
+    if (error) { console.error(error); setErr("Couldn't change that link."); return; }
+    await load();
+  };
   const [adding, setAdding] = useState(null); // { id, include } while asking about services for another act's link
   const [busy, setBusy] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null); // link / opener id waiting for a second click
@@ -98,7 +123,7 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
       const engineerName = prefs?.display_name || user.user_metadata?.full_name || user.email || "";
       const { data, error } = await supabase
         .from("tour_manager_requests")
-        .insert({ engineer_user_id: user.id, engineer_name: engineerName, status: "pending", target_show_id: gig.id, event_name: gig.event_name || null, date: gig.date || null, ...(isLD ? { include_services: false, ...(ldStage.rig ? { lighting_rig: { ...ldStage.rig, ...(ldStage.id && ldStage.id !== "event" ? { stage_id: ldStage.id } : {}) } } : {}) } : { include_services: services, ...(askTracks ? { ask_tracks: true } : {}), ...(normalizeOffer(backline) ? { backline_offer: normalizeOffer(backline) } : {}) }) })
+        .insert({ engineer_user_id: user.id, engineer_name: engineerName, status: "pending", target_show_id: gig.id, event_name: gig.event_name || null, date: gig.date || null, ...(hasStage && !askLighting ? { ask_lighting: false } : {}), ...(isLD ? { include_services: false, ...(ldStage.rig ? { lighting_rig: { ...ldStage.rig, ...(ldStage.id && ldStage.id !== "event" ? { stage_id: ldStage.id } : {}) } } : {}) } : { include_services: services, ...(askTracks ? { ask_tracks: true } : {}), ...(normalizeOffer(backline) ? { backline_offer: normalizeOffer(backline) } : {}) }) })
         .select().single();
       if (error) throw error;
       await load();
@@ -111,7 +136,7 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
   };
 
   // Another act's link on the same event (Manage Links' "Generate Additional Link").
-  const makeOpener = async (r, include, tracks = false, opBackline = undefined) => {
+  const makeOpener = async (r, include, tracks = false, opBackline = undefined, opAsk = undefined) => {
     // Its own backline only when it differs from the main link's (job 470).
     // ("Don't ask" on an opener means the same as the main link.)
     const own = !isLD && normalizeOffer(opBackline) && !sameOffer(opBackline, r.backline_offer) ? { backline_offer: normalizeOffer(opBackline) } : {};
@@ -119,7 +144,7 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
     try {
       const { data, error } = await supabase
         .from("opener_requests")
-        .insert({ tour_manager_request_id: r.id, engineer_user_id: user.id, order_index: (r.openers?.length || 0) + 1, include_services: !isLD && !!include, ...(!isLD && tracks ? { ask_tracks: true } : {}), ...own })
+        .insert({ tour_manager_request_id: r.id, engineer_user_id: user.id, order_index: (r.openers?.length || 0) + 1, include_services: !isLD && !!include, ...(!isLD && tracks ? { ask_tracks: true } : {}), ...own, ...(typeof opAsk === "boolean" && opAsk !== (r.ask_lighting !== false) ? { ask_lighting: opAsk } : {}) })
         .select().single();
       if (error) throw error;
       await load();
@@ -191,8 +216,11 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
                 {delBtn("main", r.id)}
               </div>
               {/* The link's backline, on its own line so it fits (job 475). */}
-              {!isLD && isOwner && (
-                <div className="-mt-1 flex"><BacklineOfferButton small value={r.backline_offer} venueText={venueBackline} color={color} onSave={(o) => saveBackline("main", r.id, o)} /></div>
+              {isOwner && (!isLD || hasStage) && (
+                <div className="-mt-1 flex flex-wrap gap-1.5">
+                  {!isLD && <BacklineOfferButton small value={r.backline_offer} venueText={venueBackline} color={color} onSave={(o) => saveBackline("main", r.id, o)} />}
+                  {hasStage && <LightingAskKey small value={r.ask_lighting} color={color} onChange={(on) => saveAskLighting("main", r.id, on)} />}
+                </div>
               )}
 
               {r.openers.map((o) => (
@@ -208,8 +236,11 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
                   {copyBtn(o.id, openerUrl(o))}
                   {delBtn("opener", o.id)}
                 </div>
-                {!isLD && isOwner && (
-                  <div className="flex"><BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} venueText={venueBackline} color={color} onSave={(x) => saveBackline("opener", o.id, x)} /></div>
+                {isOwner && (!isLD || hasStage) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {!isLD && <BacklineOfferButton small value={o.backline_offer} inherited={r.backline_offer} venueText={venueBackline} color={color} onSave={(x) => saveBackline("opener", o.id, x)} />}
+                    {hasStage && <LightingAskKey small value={o.ask_lighting} inherited={r.ask_lighting} color={color} onChange={(on) => saveAskLighting("opener", o.id, on)} />}
+                  </div>
                 )}
                 </div>
               ))}
@@ -226,7 +257,8 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
                     Ask for tracks
                   </label>
                   <BacklineOfferButton small value={adding.backline} inherited={r.backline_offer} venueText={venueBackline} color={color} onSave={(x) => setAdding((a) => ({ ...a, backline: x }))} />
-                  <button type="button" onClick={() => makeOpener(r, adding.include, adding.tracks, adding.backline)} className="ml-auto h-8 px-3 rounded-lg text-[13px] font-bold" style={{ background: color, color: "#0d0d0d" }}>Make link</button>
+                  {hasStage && <LightingAskKey small value={adding.ask} inherited={r.ask_lighting} color={color} onChange={(on) => setAdding((a) => ({ ...a, ask: on }))} />}
+                  <button type="button" onClick={() => makeOpener(r, adding.include, adding.tracks, adding.backline, adding.ask)} className="ml-auto h-8 px-3 rounded-lg text-[13px] font-bold" style={{ background: color, color: "#0d0d0d" }}>Make link</button>
                   <button type="button" onClick={() => setAdding(null)} className="h-8 px-2 text-[13px] text-white/45 hover:text-white">Cancel</button>
                 </div>
               ) : (
@@ -257,6 +289,7 @@ export default function EventLinksSheet({ gig, user, isOwner, color = "#8CFF3D",
               {/* The venue's backline (job 470): No backline, or what's there. */}
               <BacklineOfferButton value={backline} venueText={venueBackline} color={color} onSave={(x) => setBackline(x)} />
               </>)}
+              {hasStage && <LightingAskKey value={askLighting} color={color} onChange={setAskLighting} />}
               <button type="button" onClick={makeMain} disabled={making} className="h-10 px-4 rounded-[10px] flex items-center gap-1.5 text-[14px] font-bold disabled:opacity-60" style={{ background: color, color: "#0d0d0d" }}>
                 <Plus className="w-4 h-4" /> {making ? "Making…" : "New link for this event"}
               </button>

@@ -21,6 +21,7 @@ export function actToForm(act) {
     backline_use: arr(act.backline_use),
     stage_gear: arr(act.stage_gear), // job 505
   };
+  if (typeof act.brings_lighting === "boolean") out.brings_lighting = act.brings_lighting; // job 511
   if (act.role) out.role = act.role;
   if (act.lighting_cues) out.lighting_cues = act.lighting_cues;
   return out;

@@ -1,4 +1,4 @@
-import { normalizeRig } from "@/lib/lightingRig";
+import { normalizeRig, rigHasItems } from "@/lib/lightingRig";
 import { BUILT_IN_EVENT_TYPES } from "@/lib/eventTypes";
 import React, { useState, useEffect } from "react";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
@@ -60,6 +60,7 @@ export default function TourManagerIntake({ link } = {}) {
     lighting_cues: null, // an LD's link (job 377)
     backline_use: [], // the house backline they'll use (job 470)
     stage_gear: [], // their gear on the venue's 3D stage (job 505)
+    brings_lighting: null, // bringing their own lighting? (job 511)
   });
   const [engineerCard, setEngineerCard] = useState(null);
   const [shareMyCard, setShareMyCard] = useState(false);
@@ -277,7 +278,7 @@ export default function TourManagerIntake({ link } = {}) {
       // supabase/tour_manager_migration.sql and opener_intake_migration.sql.
       const { error: rpcError } = await supabase.rpc("submit_tour_manager_request", {
         p_token: token,
-        p_form: form,
+        p_form: form.brings_lighting === false ? { ...form, stage_gear: [] } : form, // No: none of their lighting (job 511)
       });
       if (rpcError) throw rpcError;
 
@@ -479,7 +480,9 @@ export default function TourManagerIntake({ link } = {}) {
     handleStagePlotUpload, removeStagePlotFile,
     stageColors: ec?.stage_plot_colors || null, // the engineer's stage plot colors (job 249)
     backlineOffer: isLD ? null : tmRequest?.backline_offer || null, // the venue's backline (job 470)
-    venueStage: isLD ? null : tmRequest?.venue_stage || null, // the venue's 3D stage (job 505)
+    // The venue's 3D stage (job 505), or the LD's (job 511), when the link
+    // asks about the act's own lighting.
+    venueStage: tmRequest?.ask_lighting === false ? null : isLD ? (rigHasItems(ldRig) ? ldRig : null) : tmRequest?.venue_stage || null,
     venueName: tmRequest?.venue || "",
     notesTarget, setNotesTarget, getActiveNotes, setActiveNotes,
     applyTemplate: !isEngineer ? applyTemplate : null,

@@ -12,7 +12,8 @@ const StageBuilder = lazy(() => import("@/components/showpilot/StageBuilder"));
 //   stage: the venue's 3D stage from the link; gear / onChange: the act's items
 export default function ActLightsStage({ stage, venue = "", gear = [], onChange }) {
   const [open, setOpen] = useState(false);
-  const house = useMemo(() => normalizeRig(stage), [stage]);
+  // The house: the stage without anyone standing on it (an LD's rig has people).
+  const house = useMemo(() => { const r = normalizeRig(stage); return { ...r, items: r.items.filter((i) => i.type !== "person" && i.type !== "instrument") }; }, [stage]);
   const houseIds = useMemo(() => house.items.map((i) => i.id), [house]);
   const houseSet = useMemo(() => new Set(houseIds), [houseIds]);
   const mine = useMemo(() => normalizeRig({ ...house, items: (Array.isArray(gear) ? gear : []).filter((i) => i && !houseSet.has(i.id)) }).items, [gear, house, houseSet]);

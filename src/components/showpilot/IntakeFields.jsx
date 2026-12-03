@@ -92,9 +92,9 @@ function MembersBody({ h }) {
       />
       {/* The venue's backline, when the engineer put it on the link (job 470). */}
       {h.backlineOffer && <BacklineUse offer={h.backlineOffer} value={form.backline_use} onChange={(v) => update("backline_use", v)} />}
-      {/* The venue's 3D stage, when the engineer has one for this event (job 505):
-          the act puts the lighting it brings on it. */}
-      {h.venueStage && <ActLightsStage stage={h.venueStage} venue={h.venueName || ""} gear={form.stage_gear || []} onChange={(v) => update("stage_gear", v)} />}
+      {/* The venue's 3D stage, when the link asks about it (jobs 505, 511):
+          the act says if it brings lighting, and only then puts it on. */}
+      <BringsLighting h={h} />
       <div className="pt-3 border-t border-[#222] flex flex-col gap-2">
         <StagePlotBody h={h} />
       </div>
@@ -113,6 +113,36 @@ function LdMembersBody({ h, rig }) {
           stage where they stand, and their lighting cue sheet comes along. */}
       {h.applyTemplate && <UploadTemplateButton onApply={h.applyTemplate} lighting />}
       <LdMembers3D members={form.band_members || []} setMembers={(list) => update("band_members", list)} getInstruments={getInstruments} colors={stageColors} rig={rig} />
+      <BringsLighting h={h} />
+    </div>
+  );
+}
+
+// Bringing your own lighting (job 511): one Yes / No, asked only when the
+// link has a 3D stage and the sender left "Ask about their lighting" on. Yes
+// opens the venue's stage to put it on and see it fits (job 505); No, or no
+// answer, shows nothing more.
+function BringsLighting({ h }) {
+  const { form, update } = h;
+  if (!h.venueStage) return null;
+  const yes = form.brings_lighting === true;
+  const pick = (v) => update("brings_lighting", form.brings_lighting === v ? null : v);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="rounded-[12px] border border-[#2a2a2a] bg-[#101010] px-3 py-2.5 flex flex-col gap-2">
+        <div>
+          <div className="text-white text-[14.5px] font-semibold">Bringing any of your own lighting?</div>
+          <div className="text-white/50 text-[12.5px] leading-snug">Lights, truss, an LED screen. Say yes to see the venue's stage and check it fits.</div>
+        </div>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Bringing your own lighting">
+          {[[true, "Yes"], [false, "No"]].map(([v, t]) => (
+            <button key={t} type="button" role="radio" aria-checked={form.brings_lighting === v} onClick={() => pick(v)}
+              className="min-h-[44px] rounded-[10px] border text-[14.5px] font-semibold"
+              style={form.brings_lighting === v ? { background: "#8CFF3D1f", borderColor: "#8CFF3D", color: "#8CFF3D" } : { background: "#161616", borderColor: "#333", color: "rgba(255,255,255,0.75)" }}>{t}</button>
+          ))}
+        </div>
+      </div>
+      {yes && <ActLightsStage stage={h.venueStage} venue={h.venueName || ""} gear={form.stage_gear || []} onChange={(v) => update("stage_gear", v)} />}
     </div>
   );
 }
