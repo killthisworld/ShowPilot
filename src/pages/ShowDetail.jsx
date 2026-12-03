@@ -49,6 +49,7 @@ import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
 import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQuestion";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
+import ActLightingChip from "@/components/showpilot/ActLightingChip";
 
 
 
@@ -1380,6 +1381,9 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
                 {/* The LD's cue sheet (job 435): theirs, or one to fill in. */}
                 {isLightingAccount && <CueSheetButton act={activeBand} onClick={() => openLdCues(activeBandIndex)} />}
                 <ActTracksButton entry={tracksFor(activeBand?.band_name)} actName={activeBand?.band_name} onClick={() => setTracksAct(activeBand?.band_name)} />
+                {/* The lighting the act is bringing, and if it fits (jobs 505, 512):
+                    on the LD's stage, or the engineer's from Venue Info. */}
+                <ActLightingChip act={activeBand} stage={isLightingAccount ? show.lighting_rig || myVenueRig : show.lighting_rig && show.lighting_rig.engineer_stage !== false ? show.lighting_rig : null} />
                 {/* Always here, empty stage or not: open it to build one (job 286). */}
                 {/* Not for the LD (job 431): the 3D stage below has it all. */}
                 {!isLightingAccount && <ActStagePlotButton act={activeBand} always onClick={() => setPlotAt(activeBandIndex)} />}
