@@ -8,6 +8,7 @@ import { dealSummary, fileRecord, DEAL_TYPES } from "@/lib/eventBusiness";
 import { usePreferences } from "@/hooks/usePreferences";
 import { num, has, usd, owedFrom, isLineup, namedActs, nightMath, syncActs, settlementCsvRows } from "@/lib/settlement";
 import { downloadCsv, fileSlug } from "@/lib/csv";
+import { cleanCount } from "@/lib/keyFields";
 
 // Settlement on the night (job 73, "On the road" stage 7). The deal comes
 // from the event's Deal (desktop); here you put in the night's numbers and
@@ -53,6 +54,16 @@ function Amount({ value, onChange, label, pct = false, wide = false, disabled = 
       <input value={value ?? ""} onChange={(e) => onChange(e.target.value)} inputMode="decimal" placeholder="0" aria-label={label} disabled={disabled}
         className="w-full min-w-0 bg-transparent text-right text-white text-[16px] outline-none placeholder:text-white/25" style={{ fontFamily: SCENE_MONO }} />
       {pct && <span className="text-white/40 text-[15px] pl-1">%</span>}
+    </span>
+  );
+}
+
+// A whole-number box (a head count, not money).
+function Count({ value, onChange, label }) {
+  return (
+    <span className="flex items-center h-11 w-[132px] px-3 rounded-[10px] bg-[#151515] border border-[#2a2a2a] focus-within:border-white/30">
+      <input value={value ?? ""} onChange={(e) => onChange(cleanCount(e.target.value))} inputMode="numeric" placeholder="0" aria-label={label}
+        className="w-full min-w-0 bg-transparent text-right text-white text-[16px] outline-none placeholder:text-white/25" style={{ fontFamily: SCENE_MONO }} />
     </span>
   );
 }
@@ -226,6 +237,10 @@ export default function SettlementSheet({ gig, accent = "#F87171", onClose }) {
             <Amount value={f[x.k]} onChange={(v) => change(x.k, v)} label={x.label} wide />
           </label>
         ))}
+        <label className="flex items-center gap-3 min-h-[60px] border-b border-[#1f1f1f]">
+          <span className="flex-1 min-w-0 flex flex-col"><span className="text-[16px] text-white">People through the door</span><span className="text-[12px] text-white/40">Head count, so your coach can show how full the room got</span></span>
+          <Count value={f.people} onChange={(v) => change("people", v)} label="People through the door" />
+        </label>
         {has(t.guarantee) && <Row label="Guarantee from the deal" value={usd(num(t.guarantee))} />}
       </div>
       {err && <p className="m-0 pt-3 text-[13px] text-red-400">{err}</p>}
@@ -301,6 +316,10 @@ export default function SettlementSheet({ gig, accent = "#F87171", onClose }) {
             <Amount value={(fig.money_in || {})[x.k]} onChange={(v) => setIn(x.k, v)} label={x.label} wide />
           </label>
         ))}
+        <label className="flex items-center gap-3 min-h-[60px] border-b border-[#1f1f1f]">
+          <span className="flex-1 min-w-0 flex flex-col"><span className="text-[16px] text-white">People through the door</span><span className="text-[12px] text-white/40">Head count, so your coach can show how full the room got</span></span>
+          <Count value={fig.people} onChange={(v) => setFig({ people: v })} label="People through the door" />
+        </label>
         <label className="flex items-center gap-3 min-h-[60px] border-b border-[#1f1f1f]">
           <span className="flex-1 min-w-0 flex flex-col"><span className="text-[16px] text-white">Show costs</span><span className="text-[12px] text-white/40">Taken off before any door split</span></span>
           <Amount value={fig.door_costs} onChange={(v) => setFig({ door_costs: v })} label="Show costs" wide />

@@ -7,6 +7,7 @@ import { nextNotNeeded } from "@/lib/inviteGroups";
 import InviteSheet from "@/components/showpilot/InviteSheet";
 import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
 import TodayCard from "@/components/showpilot/TodayCard";
+import DoorCountCard from "@/components/showpilot/DoorCountCard";
 import BookingsNeeds from "@/components/showpilot/BookingsNeeds";
 import useBookings from "@/lib/useBookings";
 import useAnnouncements from "@/lib/announcements";
@@ -165,6 +166,9 @@ export default function NeedsMeHome({ preferences, gigs, gigsLoading = false }) 
       {todays.map((g) => (
         <TodayCard key={g.share_token || g.id} gig={g} accent={accent} todayWord={words.today} />
       ))}
+
+      {/* Morning after: the head count the coach needs (job 495). Venues only. */}
+      {accountType === "venue" && <DoorCountCard gigs={gigs} userId={userId} accent={accent} />}
 
       {/* Booking packages waiting on you (job 246). */}
       <BookingsNeeds />
