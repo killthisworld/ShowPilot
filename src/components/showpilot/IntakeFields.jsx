@@ -200,6 +200,7 @@ const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 export function intakeCircles(h, { seen = {}, card = null, lighting = null } = {}) {
   const { form, getInstruments } = h;
   const members = form.band_members || [];
+  const ownPlot = (form.stage_plot_files || []).length > 0;
   const c = (key, label, short, hint, required, some, full, body) => ({
     key, label, short, hint, required, done: !!full || (!!seen[key] && !!some), body,
   });
@@ -229,9 +230,11 @@ export function intakeCircles(h, { seen = {}, card = null, lighting = null } = {
       has(form.role), false, () => <RoleBody h={h} />),
     c("artist", "Artist and set", "Artist & set", "Name, set length, genre", true,
       has(form.band_name), has(form.band_name), () => <ArtistBody h={h} />),
-    c("members", "Members and inputs", "Members & inputs", "Build your stage: who stands where and what they play", true,
-      members.some((m) => has(m.name) || getInstruments(m).some((x) => has(x.name))),
-      members.some((m) => has(m.name) && getInstruments(m).some((x) => has(x.name))), () => <MembersBody h={h} />),
+    // An act's own stage plot (PDF or picture) is enough to send (job 507): they
+    // shouldn't have to also build one in Show Pilot just to unlock Send.
+    c("members", "Members and inputs", "Members & inputs", "Build your stage, or upload your own plot", true,
+      ownPlot || members.some((m) => has(m.name) || getInstruments(m).some((x) => has(x.name))),
+      ownPlot || members.some((m) => has(m.name) && getInstruments(m).some((x) => has(x.name))), () => <MembersBody h={h} />),
     c("notes", "Notes for the engineer", "Notes", "For the whole band or one member", false,
       has(form.general_notes) || members.some((m) => has(m.notes)), has(form.general_notes) || members.some((m) => has(m.notes)), () => <NotesBody h={h} />),
     c("contact", "Your contact", "Contact", "Who the engineer calls on the day", false,
