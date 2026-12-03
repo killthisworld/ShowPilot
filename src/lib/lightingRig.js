@@ -184,6 +184,59 @@ export function lightsOnTruss(truss, type, count, rig) {
   });
 }
 
+// A truss's new length (jobs 502, 503): the lights hung on it re-spaced
+// evenly along it, in the same order, at the same drop below / off it.
+// Straight truss and pipe: along it. Circle: evenly around it (the first
+// light keeps its angle). Box: along each face they're on.
+//   truss = the truss as it is now, len = its new length, kids = its lights
+//   -> { [lightId]: { x, y, h } }
+export function respaceOnTruss(truss, len, kids, rig) {
+  const W = rig?.width_ft || 32, D = rig?.depth_ft || 24;
+  const out = {};
+  if (!kids.length) return out;
+  const t2 = { ...truss, len };
+  const L0 = (truss.len || 0.5) * W, L1 = len * W;
+  const loc = kids.map((c) => ({ c, v: stageToTruss(truss, [(c.x - truss.x) * W, (c.h || 0) - (truss.h || 0), (c.y - truss.y) * D]) }));
+  const put = (c, v) => {
+    const [dx, dy, dz] = trussToStage(t2, v);
+    out[c.id] = { x: clamp(truss.x + dx / W, -0.5, 1.5), y: clamp(truss.y + dz / D, -0.5, 1.5), h: clamp((truss.h || 0) + dy, 0, 80) };
+  };
+  const even = (n, k, span) => -span / 2 + (span * (k + 0.5)) / n;
+  if (truss.type === "truss_circle") {
+    const ang = (v) => Math.atan2(v[2], v[0]);
+    const a0 = ang(loc[0].v);
+    const ring = loc.map((o) => ({ ...o, a: (((ang(o.v) - a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) })).sort((p, q) => p.a - q.a);
+    ring.forEach((o, k) => {
+      const a = a0 + (k / ring.length) * Math.PI * 2;
+      const r = Math.max(0, Math.hypot(o.v[0], o.v[2]) - L0 / 2 + L1 / 2); // keeps any reach off the ring
+      put(o.c, [Math.cos(a) * r, o.v[1], Math.sin(a) * r]);
+    });
+  } else if (truss.type === "truss_box") {
+    const Z0 = (truss.len || 0.5) * 0.8 * D, Z1 = len * 0.8 * D;
+    const faces = {};
+    loc.forEach((o) => {
+      const [x, , z] = o.v;
+      const fb = Math.abs(z) / (Z0 / 2 || 1) >= Math.abs(x) / (L0 / 2 || 1);
+      const key = (fb ? "z" : "x") + (fb ? Math.sign(z || 1) : Math.sign(x || 1));
+      (faces[key] = faces[key] || []).push(o);
+    });
+    Object.entries(faces).forEach(([key, list]) => {
+      const along = key[0] === "z" ? 0 : 2, side = 2 - along, s = Number(key.slice(1));
+      const [S0, S1] = key[0] === "z" ? [Z0, Z1] : [L0, L1];
+      const [A1] = key[0] === "z" ? [L1] : [Z1];
+      list.sort((p, q) => p.v[along] - q.v[along]).forEach((o, k) => {
+        const v = [...o.v];
+        v[along] = even(list.length, k, A1);
+        v[side] = s * S1 / 2 + (o.v[side] - s * S0 / 2); // same reach off the face
+        put(o.c, v);
+      });
+    });
+  } else {
+    loc.sort((p, q) => p.v[0] - q.v[0]).forEach((o, k) => put(o.c, [even(loc.length, k, L1), o.v[1], o.v[2]]));
+  }
+  return out;
+}
+
 // The lights on the stage by kind, for the Rig tab: [{ type, label, color, ids }].
 export function rigGroups(rig) {
   const out = [];

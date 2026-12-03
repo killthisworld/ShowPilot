@@ -7,7 +7,7 @@ import FixtureIcon, { hasFixtureIcon } from "@/components/showpilot/FixtureIcon"
 
 // The picture for a group on the Rig tab (job 500): its kind, a truss for "Truss".
 const groupIcon = (g) => { const t = g.named ? g.kind : g.type === "truss" ? "truss_straight" : g.type === "pipe" ? "truss_pipe" : g.type; return hasFixtureIcon(t) ? t : null; };
-import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems } from "@/lib/lightingRig";
+import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems, respaceOnTruss } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";
 import { stageIconSvg } from "@/lib/stageIcons";
@@ -219,20 +219,12 @@ export default function StageBuilder({
     });
     return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
   });
-  // A truss's length (job 502): its lights spread out or close in with it,
-  // keeping their places along it (a circle: around it).
+  // A truss's length (jobs 502, 503): its lights re-spread evenly along it
+  // (a circle: around it; a box: along each face), however far it's changed.
   const setLength = (id, len) => setRig((r) => {
-    const W = r.width_ft, D = r.depth_ft;
     const t = r.items.find((i) => i.id === id);
     if (!t) return r;
-    const k = (t.len || 0.01) > 0 ? len / t.len : 1;
-    const out = { [id]: { len } };
-    if (isTruss(t.type)) r.items.filter((c) => c.on === id).forEach((c) => {
-      const [lx, ly, lz] = stageToTruss(t, [(c.x - t.x) * W, (c.h || 0) - (t.h || 0), (c.y - t.y) * D]);
-      const circle = t.type === "truss_circle", box = t.type === "truss_box";
-      const [dx, dy, dz] = trussToStage(t, [lx * k, ly, circle || box ? lz * k : lz]);
-      out[c.id] = { x: clamp(t.x + dx / W, -0.5, 1.5), y: clamp(t.y + dz / D, -0.5, 1.5), h: clamp((t.h || 0) + dy, 0, 80) };
-    });
+    const out = { [id]: { len }, ...(isTruss(t.type) ? respaceOnTruss(t, len, r.items.filter((c) => c.on === id), r) : {}) };
     return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
   });
   // Type the height (job 491): every picked one goes to that height, lights
