@@ -91,11 +91,14 @@ export async function removeNamed(userId, category, kind, id) {
 
 // When My Templates saves the house template, keep the named templates as
 // they are in the database now (they're only changed here).
+// A venue's type, capacity and shows a year (job 508) are set on Me >
+// Profile, so they're kept as they are in the database too.
+const KEEP_KEYS = [...NAMED_KEYS, "venue_type", "venue_type_other", "capacity", "shows_per_year"];
 export async function keepNamed(rowId, data) {
   if (!rowId) return data;
   const { data: fresh } = await supabase.from("saved_templates").select("data").eq("id", rowId).maybeSingle();
   const out = { ...(data || {}) };
-  NAMED_KEYS.forEach((k) => { if (fresh?.data && fresh.data[k] !== undefined) out[k] = fresh.data[k]; else delete out[k]; });
+  KEEP_KEYS.forEach((k) => { if (fresh?.data && fresh.data[k] !== undefined) out[k] = fresh.data[k]; else delete out[k]; });
   return out;
 }
 

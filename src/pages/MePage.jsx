@@ -9,6 +9,7 @@ import { getAccountTypeStyle, accountTypeOf } from "@/lib/accountTypeStyle";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import PartyPanel from "@/components/showpilot/PartyPanel";
 import HomeScreenCard from "@/components/showpilot/HomeScreenCard";
+import VenuesCard, { ActsRosterCard } from "@/components/showpilot/VenuesCard";
 
 // The company phone's "Me" tab: a full page (it used to slide over from the
 // left) with two sections:
@@ -85,7 +86,9 @@ export default function MePage() {
         </div>
       ) : (
         <div className="max-w-lg mx-auto lg:max-w-5xl lg:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-6 lg:items-start">
-          <div><HomeScreenCard accent={accent} /><AlertsCard accent={accent} /></div>
+          {/* The venues a venue runs (type, capacity, add one), or a manager's
+              acts and the way to the Roster (jobs 508-510). */}
+          <div>{accountTypeOf(preferences) === "venue" ? <VenuesCard accent={accent} /> : TOURING.has(accountTypeOf(preferences)) ? <ActsRosterCard accent={accent} /> : null}<HomeScreenCard accent={accent} /><AlertsCard accent={accent} /></div>
           <div>{preferences && <BandSettingsDrawer page preferences={preferences} onPreferencesUpdate={reload} />}</div>
         </div>
       )}

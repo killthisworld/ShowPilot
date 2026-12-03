@@ -23,6 +23,7 @@
 // their venue template (each part switchable), and co-hosts / a promoter.
 import { DATE_TBD } from "@/lib/dateRequest";
 import { supabase } from "@/api/supabaseClient";
+import { currentVenueRow } from "@/lib/venues";
 import { applyTemplate, MANAGER_PART_FIELDS, VENUE_PART_FIELDS, VENUE_PARTS, gigFromTemplate } from "@/lib/roleTemplates";
 import { artistFromTemplate } from "@/lib/showTemplates";
 import { modeOf } from "@/lib/templatePage";
@@ -110,7 +111,10 @@ export const eventName = (f, venueName = "") => {
 export async function loadSources(userId, side = "manager") {
   const [me, mgr, acts, pilots] = await Promise.all([
     supabase.from("user_preferences").select("display_name, profile_photo_url, card_share_token, account_type, contact_phone, contact_email").eq("user_id", userId).maybeSingle(),
-    supabase.from("saved_templates").select("name, data, updated_at").eq("owner_id", userId).eq("category", side === "venue" ? "venue" : "manager").order("updated_at", { ascending: false }).limit(1),
+    // A venue running several venues: the one picked in the venue chips (job 509).
+    side === "venue"
+      ? currentVenueRow(userId).then((r) => ({ data: r ? [r] : [] }), (error) => ({ data: [], error }))
+      : supabase.from("saved_templates").select("name, data, updated_at").eq("owner_id", userId).eq("category", "manager").order("updated_at", { ascending: false }).limit(1),
     supabase.from("saved_templates").select("id, name, data").eq("owner_id", userId).eq("category", "artist"),
     supabase.from("fellow_pilots").select("id, pilot_user_id, display_name, job_title, contact_email, contact_phone, profile_photo_url, card_share_token").eq("owner_id", userId).order("display_name", { ascending: true }),
   ]);

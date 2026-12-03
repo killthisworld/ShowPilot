@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { forgetActs } from "@/lib/acts";
+import { useVenues, forgetVenues, EXTRA_ACT_PRICE } from "@/lib/venues";
+import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
@@ -111,6 +113,11 @@ export default function MyTemplates() {
   // One act vs many (job 73, 2026-11-11): the act opens full-screen from
   // My Template's Sections; with more than one act, "Your acts" lists them.
   const [actOpen, setActOpen] = useState(null); // an artist template's key
+  // Several venues (job 509): the page shows the venue picked in the venue
+  // chips (the first when "All venues"). From the Roster, ?act=<id> opens
+  // that act (job 510).
+  const venuesNow = useVenues();
+  const askedAct = useRef(new URLSearchParams(window.location.search).get("act"));
   const [actsOpen, setActsOpen] = useState(false);
   const walletOf = (id) => WALLETS.find((w) => w.id === id) || WALLETS[0];
   const walletTitle = (id) => (!isTech && id === "venue" ? "Your venue" : GROUP[id].plural);
@@ -133,6 +140,7 @@ export default function MyTemplates() {
           let rows = data || [];
           rows = await importOldArtistTemplate(user, rows);
           setTemplates(rows.map((t) => ({ key: `id:${t.id}`, id: t.id, category: t.category, name: t.name, data: normalizeData(t.category, t.data), open: false, saving: false, saved: false })));
+          if (askedAct.current && rows.some((t) => t.id === askedAct.current && t.category === "artist")) setActOpen(`id:${askedAct.current}`);
         }
       }
       setLoading(false);
@@ -274,6 +282,7 @@ export default function MyTemplates() {
   // Insert or update one template row. Returns the saved row's key.
   const writeTemplate = async (t, name, data) => {
     forgetActs();
+    forgetVenues();
     if (t.id) {
       // Named offer / event templates are only changed from the webs and the
       // Saved templates list (job 434): keep them as they are now.
@@ -437,7 +446,8 @@ export default function MyTemplates() {
   // template, and acts up to the plan (null = no limit).
   const savedCount = (c) => templates.filter((t) => t.category === c && t.id).length;
   const actsLimit = tplPlan ? tplPlan.acts_limit : 1;
-  const canAdd = (c) => isTech || (c === "artist" ? actsLimit == null || savedCount("artist") < actsLimit : savedCount(c) === 0)
+  // Acts are added freely now and priced per act (job 509, shown on the Roster).
+  const canAdd = (c) => isTech || (c === "artist" ? true : savedCount(c) === 0)
     && !templates.some((t) => t.category === c && !t.id && !isTech && c !== "artist");
   const limitToast = (e, category) => {
     const kind = templateLimitKind(e);
@@ -706,8 +716,8 @@ export default function MyTemplates() {
         {/* Acts on the plan (job 295). */}
         {!isTech && w.cats.includes("artist") && (
           <div className="mx-4 mb-3 -mt-1 flex items-center gap-2 text-[12.5px] text-white/55">
-            <span style={{ fontFamily: SCENE_MONO }} className="tracking-[0.08em]">ACTS {savedCount("artist")} OF {actsLimit == null ? "∞" : actsLimit}</span>
-            <button type="button" onClick={() => setPlansOpen(true)} className="ml-auto min-h-[32px] px-2 text-[12.5px] font-semibold underline underline-offset-2" style={{ color: GROUP.artist.style.color }}>Host more acts</button>
+            <span style={{ fontFamily: SCENE_MONO }} className="tracking-[0.08em]">ACTS {savedCount("artist")}{savedCount("artist") > 1 ? ` · +$${(savedCount("artist") - 1) * EXTRA_ACT_PRICE}/MO` : ""}</span>
+            <span className="ml-auto text-[12px] text-white/45">1 act in your plan, +${EXTRA_ACT_PRICE}/mo each extra</span>
           </div>
         )}
         {templateList(w)}
@@ -736,7 +746,7 @@ export default function MyTemplates() {
 
   // ---- Company profiles (job 297): one page for their one template ----
   const ownCat = own === "venue" ? "venue" : "manager";
-  const myTpl = !isTech ? templates.find((t) => t.category === ownCat && t.id) : null;
+  const myTpl = !isTech ? (ownCat === "venue" && venuesNow.current && templates.find((t) => t.id === venuesNow.current)) || templates.find((t) => t.category === ownCat && t.id) : null;
   const createMine = async () => {
     const t = { key: `new:${Date.now()}`, id: null, category: ownCat, name: "", data: emptyData(ownCat) };
     const name = (preferences?.display_name || (ownCat === "venue" ? "My venue" : "My template")).trim();
@@ -747,7 +757,8 @@ export default function MyTemplates() {
   // (the default plan): the act itself, straight in. More than one: a single
   // "Your acts" row that lists them. See claude/design-principle-one-act-vs-many.md.
   const actColor = GROUP.artist.style.color;
-  const oneAct = actsLimit === 1;
+  // By how many acts there are now (acts are added freely, job 509).
+  const oneAct = listFor("artist").length <= 1;
   const acts = listFor("artist");
   const newAct = () => { if (!canAdd("artist")) { setPlansOpen(true); return; } setActOpen(addTemplate("artist")); };
   const actRow = (label, sub, tag, onClick) => (
@@ -763,7 +774,14 @@ export default function MyTemplates() {
   const actsBlock = !isTech && ownCat === "manager" ? (
     oneAct
       ? (acts[0]
-        ? swipeDelete(acts[0], actRow(acts[0].name || "Your act", summaryLine(acts[0]) || "Members, stage plot, notes", "THE ACT", () => setActOpen(acts[0].key)))
+        ? (
+          <>
+            {swipeDelete(acts[0], actRow(acts[0].name || "Your act", summaryLine(acts[0]) || "Members, stage plot, notes", "THE ACT", () => setActOpen(acts[0].key)))}
+            <button type="button" onClick={newAct} className="mt-1.5 min-h-[40px] px-1 text-[13px] font-semibold flex items-center gap-1.5" style={{ color: actColor }}>
+              <Plus className="w-3.5 h-3.5" />Manage another act <span className="text-white/45 font-normal">+${EXTRA_ACT_PRICE}/mo</span>
+            </button>
+          </>
+        )
         : actRow("Your act", "Add your members, stage plot and notes", "THE ACT", newAct))
       : actRow("Your acts", acts.length ? acts.map((t) => t.name || "Untitled act").join(", ") : "Add the acts you manage", `${acts.length} ACT${acts.length === 1 ? "" : "S"}`, () => setActsOpen(true))
   ) : null;
@@ -773,7 +791,7 @@ export default function MyTemplates() {
       <div className="sticky top-0 z-10 bg-[#0d0d0d]/95 backdrop-blur border-b border-[#1a1a1a] px-4 py-3 flex items-center gap-3">
         <button type="button" onClick={() => (actT ? setActOpen(null) : setActsOpen(false))} aria-label="Back" className="p-1 -ml-1 text-white/60 hover:text-white"><ArrowLeft className="w-5 h-5" /></button>
         <span className="flex-1 min-w-0 text-[17px] font-semibold truncate">{actT ? (actT.name || (oneAct ? "Your act" : "New act")) : "Your acts"}</span>
-        {!actT && <span className="text-[11px] tracking-[0.08em] text-white/50" style={{ fontFamily: SCENE_MONO }}>{savedCount("artist")} OF {actsLimit == null ? "∞" : actsLimit}</span>}
+        {!actT && <span className="text-[11px] tracking-[0.08em] text-white/50" style={{ fontFamily: SCENE_MONO }}>{savedCount("artist")} ACTS{savedCount("artist") > 1 ? ` · +$${(savedCount("artist") - 1) * EXTRA_ACT_PRICE}/MO` : ""}</span>}
       </div>
       <div className={`mx-auto ${desktop ? (actT ? "max-w-[1280px] px-8" : "max-w-[760px] px-4") : "max-w-lg px-4"} py-4`}>
         {actT ? (
@@ -844,6 +862,8 @@ export default function MyTemplates() {
       {!isTech ? (
         // Venue / manager / artist: their one template as a page (job 297).
         <div className={`px-4 pt-5 mx-auto ${desktop ? "max-w-[1280px]" : "max-w-lg"}`}>
+          {/* A venue running several venues picks which one it's filling in (job 509). */}
+          {own === "venue" && venuesNow.multi && <ActSwitcher className="mb-4" />}
           {companyPage}
         </div>
       ) : desktop ? (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/api/supabaseClient";
+import { useVenues, filterVenueGigs } from "@/lib/venues";
 
 // The act you're working on (job 73, "one act vs many" stage 2; rule in
 // claude/design-principle-one-act-vs-many.md). Only for accounts that can
@@ -51,7 +52,9 @@ export function useActs() {
         .filter((t) => (t.name || "").trim())
         .map((t) => ({ name: t.name.trim(), photo_url: t.data?.photo_url || "" }))
         .sort((a, b) => a.name.localeCompare(b.name));
-      cache = { multi: limit !== 1 && acts.length > 1, acts, loaded: true };
+      // Acts can be added past the plan now (job 509: added freely, priced per
+      // act), so two or more saved acts is enough.
+      cache = { multi: acts.length > 1, acts, loaded: true, limit };
       if (!off) setState(cache);
     })();
     return () => { off = true; };
@@ -62,8 +65,11 @@ export function useActs() {
 
 // The events the current act is on. Linked events carry their lineup
 // (get_shared_gig's bands); your own events' act names come from show_bands.
+// A venue account with several venues (job 509): the events at the picked
+// venue instead.
 export function useActGigs(gigs) {
   const { multi, current } = useActs();
+  const { currentVenue } = useVenues();
   const [ownNames, setOwnNames] = useState({}); // show id -> [names]
   const ownedIds = useMemo(() => (gigs || []).filter((g) => g.is_owned !== false && g.id && !Array.isArray(g.bands)).map((g) => g.id), [gigs]);
   const idsKey = ownedIds.join(",");
@@ -81,6 +87,7 @@ export function useActGigs(gigs) {
   }, [multi, idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return useMemo(() => {
+    if (currentVenue) return filterVenueGigs(gigs, currentVenue);
     if (!multi || !current) return gigs;
     const want = norm(current);
     return (gigs || []).filter((g) => {
@@ -88,7 +95,7 @@ export function useActGigs(gigs) {
       const named = names.filter((n) => norm(n));
       return !named.length || named.some((n) => norm(n) === want);
     });
-  }, [gigs, multi, current, ownNames]);
+  }, [gigs, multi, current, ownNames, currentVenue]);
 }
 
 // The acts on an event (its lineup), and whether a row tied to an act (a
