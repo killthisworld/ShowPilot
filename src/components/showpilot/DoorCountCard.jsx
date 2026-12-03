@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { eventTitle } from "@/lib/eventTitle";
+import { useVenues, forgetVenues } from "@/lib/venues";
 import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount } from "@/lib/keyFields";
 
 // The morning-after card on a venue's Needs me (job 495): one number the coach
@@ -9,6 +10,7 @@ import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount } from "@/lib/key
 // week and shows only while that night has no head count. Answering saves it
 // into the night's settlement figures; Skip hides it for good.
 export default function DoorCountCard({ gigs, userId, accent }) {
+  const { venues } = useVenues();
   const [gig, setGig] = useState(null);
   const [settlement, setSettlement] = useState(null);
   const [value, setValue] = useState("");
@@ -40,6 +42,12 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     return () => { off = true; };
   }, [pick]);
 
+  // The venue profile this night belongs to (job 508): the one named like the
+  // event, else the only venue. Its capacity is the one source of truth.
+  const norm = (v) => String(v || "").trim().toLowerCase();
+  const venueRow = gig ? (venues.find((v) => norm(v.name) === norm(gig.venue)) || (venues.length === 1 ? venues[0] : null)) : null;
+  const haveCap = !!(String(venueRow?.data?.capacity ?? "").trim() || String(gig?.venue_info?.capacity ?? "").trim());
+
   if (!gig) return null;
 
   const save = async () => {
@@ -51,19 +59,20 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     setBusy(false);
     if (error) { console.error(error); setErr("Couldn't save. Check your signal."); return; }
     // The count alone can't say how full the room was: ask for the capacity once.
-    if (!String(gig.venue_info?.capacity ?? "").trim()) { setCapAsk(true); setEditing(false); return; }
+    if (!haveCap) { setCapAsk(true); setEditing(false); return; }
     setGig(null);
   };
-  // Saves the capacity on this night and on the venue's other nights without one.
+  // Saves the capacity on the venue's profile (every night reads it) and on this night.
   const saveCap = async () => {
     const n = cleanCount(cap);
     if (!n) { setErr("Type a number."); return; }
     setBusy(true); setErr("");
-    const same = (gigs || []).filter((g) => g.id && g.owner_id === userId && (g.venue || "") === (gig.venue || "") && !String(g.venue_info?.capacity ?? "").trim());
-    const targets = same.some((g) => g.id === gig.id) ? same : [...same, gig];
-    const results = await Promise.all(targets.map((g) => supabase.from("shows").update({ venue_info: { ...(g.venue_info || {}), capacity: n } }).eq("id", g.id)));
+    const jobs = [supabase.from("shows").update({ venue_info: { ...(gig.venue_info || {}), capacity: n } }).eq("id", gig.id)];
+    if (venueRow) jobs.push(supabase.from("saved_templates").update({ data: { ...(venueRow.data || {}), capacity: n } }).eq("id", venueRow.id));
+    const results = await Promise.all(jobs);
     setBusy(false);
     if (results.some((r) => r.error)) { console.error(results.find((r) => r.error).error); setErr("Couldn't save. Check your signal."); return; }
+    forgetVenues();
     setGig(null);
   };
   const skip = () => { skipDoorCount(gig.id); setGig(null); };
@@ -74,7 +83,7 @@ export default function DoorCountCard({ gigs, userId, accent }) {
       <div className="mx-5 mb-4 rounded-[14px] p-4 flex flex-col gap-3" style={{ border: `1px solid ${accent}`, background: "#101010" }}>
         <div className="flex flex-col gap-0.5">
           <span className="text-[16px] font-bold text-white">Thanks. What's your capacity?</span>
-          <span className="text-[13px] text-white/50">Asked once, so your coach can show how full the room got. It's saved on your other nights too.</span>
+          <span className="text-[13px] text-white/50">Asked once, so your coach can show how full the room got. It's saved on your venue profile.</span>
         </div>
         <div className="flex items-center gap-2">
           <input autoFocus value={cap} onChange={(e) => setCap(cleanCount(e.target.value))} inputMode="numeric" placeholder="250" aria-label="Room capacity"
