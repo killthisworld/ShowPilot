@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Tag, Music2, Power, FlipVertical2, UserRound, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Copy, Trash2, RotateCw, RotateCcw, Minus, Plus, Move, Check, Lightbulb, AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter } from "lucide-react";
+import { Tag, Music2, Power, FlipVertical2, UserRound, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Undo2, Redo2, Copy, Trash2, RotateCw, RotateCcw, Minus, Plus, Move, Check, Lightbulb, Wand2, AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
+import RigTyper from "@/components/showpilot/RigTyper";
 import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";
@@ -76,6 +77,7 @@ export default function StageBuilder({
   const [sel, setSel] = useState([]);
   const [moving, setMoving] = useState(false); // the picked ones are in hand (grey)
   const [adding, setAdding] = useState(null); // { type, count } - lights onto a truss
+  const [typing, setTyping] = useState(false); // Type your rig (job 497)
   const [tab, setTab] = useState(startTab); // rig | cues
   // On a phone the rig side is two short panes, RIG and PEOPLE, so nothing
   // needs a long scroll; a computer shows both at once (job 401).
@@ -635,6 +637,19 @@ export default function StageBuilder({
           </div>
         ) : <p className="text-white/40 text-[12.5px]">Nothing rigged yet.</p>}
       </div>
+      {/* Type your rig (job 497): "truss with 7 pars", model names, ... */}
+      {typing ? (
+        <RigTyper rig={rig} onClose={() => setTyping(false)} onBuild={(list, replace) => {
+          setTyping(false);
+          if (!replace) { addItems(list); return; }
+          setRig((r) => ({ ...r, items: [...r.items.filter((i) => !isTruss(i.type) && !isLight(i.type)), ...list] }));
+          pick(list.map((i) => i.id), true);
+        }} />
+      ) : (
+        <button type="button" onClick={() => setTyping(true)} className={key + " self-start"} style={{ ...keyOff, borderColor: "#8CFF3D66", color: "#8CFF3D" }}>
+          <Wand2 className="w-3.5 h-3.5" />Type your rig
+        </button>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className={lbl} style={mono}>TRUSS & SCREENS</span>
         <div className="flex flex-wrap gap-1.5">
