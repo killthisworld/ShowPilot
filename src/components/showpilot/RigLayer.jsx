@@ -28,6 +28,8 @@ function Lattice({ len, w = 9 }) {
 function Truss({ it }) {
   const L = it.len * RIG_W;
   if (it.type === "truss_straight") return <Lattice len={L} />;
+  // A pipe (job 501): one line.
+  if (it.type === "truss_pipe") return <line x1={-L / 2} y1={0} x2={L / 2} y2={0} stroke={TRUSS} strokeWidth="2.6" strokeLinecap="round" />;
   if (it.type === "truss_box") {
     const W = L, D = L * 0.6;
     return (
@@ -83,6 +85,7 @@ function Fixture({ it }) {
 const boxOf = (it) => {
   const L = it.len * RIG_W;
   if (it.type === "truss_straight") return { w: L + 8, h: 18 };
+  if (it.type === "truss_pipe") return { w: L + 8, h: 12 };
   if (it.type === "truss_box") return { w: L + 16, h: L * 0.6 + 16 };
   if (it.type === "truss_circle") return { w: L + 18, h: L + 18 };
   if (it.type === "led_bar") return { w: Math.max(16, L) + 10, h: 16 };

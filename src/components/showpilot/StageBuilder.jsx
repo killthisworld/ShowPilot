@@ -6,7 +6,7 @@ import RigTyper from "@/components/showpilot/RigTyper";
 import FixtureIcon, { hasFixtureIcon } from "@/components/showpilot/FixtureIcon";
 
 // The picture for a group on the Rig tab (job 500): its kind, a truss for "Truss".
-const groupIcon = (g) => { const t = g.named ? g.kind : g.type === "truss" ? "truss_straight" : g.type; return hasFixtureIcon(t) ? t : null; };
+const groupIcon = (g) => { const t = g.named ? g.kind : g.type === "truss" ? "truss_straight" : g.type === "pipe" ? "truss_pipe" : g.type; return hasFixtureIcon(t) ? t : null; };
 import { TRUSS_TYPES, FIXTURE_TYPES, RIG_COLORS, isTruss, isPerson, isRiser, isLight, isInstrument, isScreen, spinsFully, newRigItem, normalizeRig, rigTypeLabel, lightsOnTruss, rigGroups, rigNamedGroups, newRigId, trussToStage, stageToTruss, snapPlace, alignItems } from "@/lib/lightingRig";
 import { MOTIONS, LOOK_KEYS, lookFromKeys, lookFromCue, keysFromCue, cueSteps, newStageCue, cueSecs } from "@/lib/cueLooks";
 import { STAGE_POSITIONS } from "@/lib/stagePositions";

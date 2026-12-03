@@ -642,6 +642,12 @@ export default function Stage3D({
           const b = beam(L); b.position.z = Dd / 2; g.add(b);
           const c = beam(Dd); c.rotation.y = Math.PI / 2; c.position.x = -L / 2; g.add(c);
           const d = beam(Dd); d.rotation.y = Math.PI / 2; d.position.x = L / 2; g.add(d);
+        } else if (it.type === "truss_pipe") {
+          // A pipe (job 501): one thin bar.
+          const pm = new THREE.MeshStandardMaterial({ color: stateColor(it.id), emissive: new THREE.Color(stateColor(it.id)), emissiveIntensity: 0.35, metalness: 0.6, roughness: 0.35 });
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, L, 10), pm);
+          bar.rotation.z = Math.PI / 2;
+          g.add(bar);
         } else {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(L / 2, 0.5, 6, 48), tm);
           ring.rotation.x = Math.PI / 2;

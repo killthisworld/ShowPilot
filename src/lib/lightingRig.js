@@ -20,6 +20,8 @@ export const TRUSS_TYPES = [
   { type: "truss_straight", label: "Straight" },
   { type: "truss_box", label: "Box" },
   { type: "truss_circle", label: "Circle" },
+  // A pipe hung overhead (job 501).
+  { type: "truss_pipe", label: "Pipe" },
 ];
 
 export const FIXTURE_TYPES = [
@@ -111,7 +113,7 @@ export function newRigItem(type, rig) {
     x: truss ? 0.5 : [0.2, 0.8, 0.35, 0.65, 0.5, 0.1, 0.9][n % 7],
     y: truss ? clamp(0.22 + (n % 4) * 0.16, 0.1, 0.9) : clamp(0.22 + Math.floor(n / 7) * 0.16, 0.1, 0.9),
     rot: 0,
-    len: type === "truss_straight" ? 0.7 : type === "truss_box" ? 0.5 : type === "truss_circle" ? 0.35 : 0.1,
+    len: type === "truss_straight" || type === "truss_pipe" ? 0.7 : type === "truss_box" ? 0.5 : type === "truss_circle" ? 0.35 : 0.1,
     h: truss ? 18 : type === "fog" || type === "person" || type === "riser" || type === "instrument" ? 0 : 18,
     ...(type === "riser" ? { rw: 8, rd: 8, rh: 1 } : {}),
     ...(type === "screen" ? { sw: 16, sh: 9, h: 9, x: 0.5, y: 0.06 } : {}),
@@ -186,9 +188,9 @@ export function lightsOnTruss(truss, type, count, rig) {
 export function rigGroups(rig) {
   const out = [];
   (rig?.items || []).forEach((i) => {
-    const key = isTruss(i.type) ? "truss" : i.type;
+    const key = i.type === "truss_pipe" ? "pipe" : isTruss(i.type) ? "truss" : i.type;
     let g = out.find((x) => x.type === key);
-    if (!g) { g = { type: key, label: key === "truss" ? "Truss" : key === "person" ? "People" : rigTypeLabel(i.type), color: key === "truss" ? "#8CFF3D" : key === "person" ? "#E5E7EB" : key === "riser" ? "#6b7280" : key === "screen" ? "#38BDF8" : fixtureInfo(i.type)?.color || "#fff", ids: [] }; out.push(g); }
+    if (!g) { g = { type: key, label: key === "truss" ? "Truss" : key === "pipe" ? "Pipe" : key === "person" ? "People" : rigTypeLabel(i.type), color: key === "truss" || key === "pipe" ? "#8CFF3D" : key === "person" ? "#E5E7EB" : key === "riser" ? "#6b7280" : key === "screen" ? "#38BDF8" : fixtureInfo(i.type)?.color || "#fff", ids: [] }; out.push(g); }
     g.ids.push(i.id);
   });
   return out.sort((a, b) => (a.type === "truss" ? -1 : b.type === "truss" ? 1 : 0));

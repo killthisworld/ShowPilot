@@ -122,6 +122,15 @@ const DRAW = {
       <path d="M20 33v8M28 33v8M14 41h20" stroke="#585858" strokeWidth="2.2" strokeLinecap="round" />
     </>
   ),
+  // A pipe (job 501) with its hanging clamps.
+  truss_pipe: (
+    <>
+      <rect x="2" y="21" width="44" height="5" rx="2.5" fill="#b6bcc6" stroke="#8b929c" />
+      <rect x="3" y="21.6" width="42" height="1.4" rx="0.7" fill="#e5e7eb" />
+      <path d="M10 13v8M38 13v8" stroke="#8b929c" strokeWidth="2" strokeLinecap="round" />
+      <rect x="7.5" y="10" width="5" height="3.5" rx="1" fill="#6b7280" /><rect x="35.5" y="10" width="5" height="3.5" rx="1" fill="#6b7280" />
+    </>
+  ),
 };
 DRAW.fog = DRAW.wash;
 

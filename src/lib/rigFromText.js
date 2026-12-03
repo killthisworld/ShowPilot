@@ -110,7 +110,8 @@ export function parseRigText(text) {
   const lines = String(text || "").split(/\n|;/).map((l) => l.trim()).filter(Boolean);
   for (const line of lines) {
     // "truss with ..." / "2 box trusses 30 ft at 20 ft with ..."
-    const tm = line.match(new RegExp(`^(?:${QTY}\\s+)?(.*?)\\b(box|square|circle|circular|round|straight)?\\s*truss(?:es|'s)?\\b(.*)$`, "i"));
+    // Trusses, and pipes (job 501): "pipe" / "lighting pipe".
+    const tm = line.match(new RegExp(`^(?:${QTY}\\s+)?(.*?)\\b(box|square|circle|circular|round|straight)?\\s*(truss(?:es|'s)?|pipes?)\\b(.*)$`, "i"));
     // "4 pars on the truss": lights for the truss before it, not 4 trusses.
     if (tm && fixtureOf(tm[2] || "")) {
       const p = fixturePiece(`${tm[1] || ""} ${tm[2]}`);
@@ -122,12 +123,13 @@ export function parseRigText(text) {
     }
     if (tm) {
       const before = `${tm[2] || ""}`;
-      const after = tm[4] || "";
+      const after = tm[5] || "";
       const withAt = after.search(/\bwith\b|:/i);
       const spec = `${before} ${withAt >= 0 ? after.slice(0, withAt) : after}`;
       const lightsText = withAt >= 0 ? after.slice(withAt).replace(/^\s*(with|:)\s*/i, "") : "";
       const count = tm[1] ? qtyOf(tm[1]) : 1;
-      const kind = /box|square/i.test(tm[3] || spec) ? "truss_box" : /circle|circular|round/i.test(tm[3] || spec) ? "truss_circle" : "truss_straight";
+      const word = tm[4] || "";
+      const kind = /pipe/i.test(word) ? "truss_pipe" : /box|square/i.test(tm[3] || spec) ? "truss_box" : /circle|circular|round/i.test(tm[3] || spec) ? "truss_circle" : "truss_straight";
       const lenFt = ftOf(spec, /(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|')\s*(?:long|wide|truss)?(?!\s*(?:high|tall|up|trim))/i);
       const hFt = ftOf(`${spec} ${line}`, /(?:at|trim(?:med)?(?:\s*at)?|height|@)\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')?|(\d+(?:\.\d+)?)\s*(?:ft|feet|')\s*(?:high|up|tall|trim)/i) ?? ftOf(`${spec} ${line}`, /(\d+(?:\.\d+)?)\s*(?:ft|feet|')\s*(?:high|up|tall|trim)/i);
       // "(par, wash) x 4": the pattern written out (job 499).
@@ -213,7 +215,7 @@ export function buildRigItems(groups, rig) {
     const t = g.truss;
     const truss = newRigItem(t.kind, work);
     truss.h = Math.max(0, Math.min(80, t.hFt ?? 18));
-    const defLen = t.kind === "truss_straight" ? 0.7 : t.kind === "truss_box" ? 0.5 : 0.35;
+    const defLen = t.kind === "truss_straight" || t.kind === "truss_pipe" ? 0.7 : t.kind === "truss_box" ? 0.5 : 0.35;
     truss.len = t.lenFt ? Math.max(0.05, Math.min(1.5, t.lenFt / W)) : defLen;
     let pos = t.pos;
     if (pos === "sides") pos = k % 2 === 0 ? "left" : "right";

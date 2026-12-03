@@ -7,7 +7,7 @@ import { parseRigText, withAnswers, buildRigItems, rigTextSummary, rememberKind,
 const G = "#8CFF3D";
 const mono = { fontFamily: '"JetBrains Mono", ui-monospace, monospace' };
 const POS = { front: "front", back: "back", mid: "middle", left: "stage left", right: "stage right", sides: "sides" };
-const TRUSS = { truss_straight: "Truss", truss_box: "Box truss", truss_circle: "Circle truss" };
+const TRUSS = { truss_straight: "Truss", truss_box: "Box truss", truss_circle: "Circle truss", truss_pipe: "Pipe" };
 const kindLabel = (t) => FIXTURE_TYPES.find((f) => f.type === t)?.label || t;
 
 // Type your rig (job 497): plain words in, the 3D stage built. Shows what it
