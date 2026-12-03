@@ -716,8 +716,21 @@ export default function Stage3D({
           ring.rotation.x = Math.PI / 2;
           g.add(ring);
         }
+        // Hung on a tilted or rolled truss (job 502): the light tips with it,
+        // so a truss flipped over has its lights flipped too, not pointing
+        // back through it. The truss's tilt and roll, about its own axes.
+        const host = it.on && (rig.items || []).find((t) => t.id === it.on);
+        let hostQ = null;
+        if (host && (((host.tilt || 0) % 360) || ((host.roll || 0) % 360))) {
+          const yaw = -((host.rot || 0) * Math.PI) / 180;
+          const full = new THREE.Quaternion().setFromEuler(new THREE.Euler(((host.tilt || 0) * Math.PI) / 180, yaw, ((host.roll || 0) * Math.PI) / 180, "YXZ"));
+          hostQ = full.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).invert());
+          g.quaternion.premultiply(hostQ);
+          pool.visible = false; // its beam no longer lands straight below it
+        }
         // Aim: straight down (floor lights: up) unless a look turns it (tick).
         const dir = new THREE.Vector3(0, up ? Math.cos(tilt) : -Math.cos(tilt), Math.sin(tilt)).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+        if (hostQ) dir.applyQuaternion(hostQ);
         st.fixtures.push({ mv: new THREE.Vector3(), rightAxis: new THREE.Vector3(Math.cos(g.rotation.y), 0, -Math.sin(g.rotation.y)), fwdAxis: new THREE.Vector3(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y)), id: it.id, type: it.type, base: color, y: it.y, mat, pool, body, head: aim, up, dir, off: !!it.off, wp: new THREE.Vector3() });
       }
       world.add(g);

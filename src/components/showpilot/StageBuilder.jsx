@@ -219,6 +219,22 @@ export default function StageBuilder({
     });
     return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
   });
+  // A truss's length (job 502): its lights spread out or close in with it,
+  // keeping their places along it (a circle: around it).
+  const setLength = (id, len) => setRig((r) => {
+    const W = r.width_ft, D = r.depth_ft;
+    const t = r.items.find((i) => i.id === id);
+    if (!t) return r;
+    const k = (t.len || 0.01) > 0 ? len / t.len : 1;
+    const out = { [id]: { len } };
+    if (isTruss(t.type)) r.items.filter((c) => c.on === id).forEach((c) => {
+      const [lx, ly, lz] = stageToTruss(t, [(c.x - t.x) * W, (c.h || 0) - (t.h || 0), (c.y - t.y) * D]);
+      const circle = t.type === "truss_circle", box = t.type === "truss_box";
+      const [dx, dy, dz] = trussToStage(t, [lx * k, ly, circle || box ? lz * k : lz]);
+      out[c.id] = { x: clamp(t.x + dx / W, -0.5, 1.5), y: clamp(t.y + dz / D, -0.5, 1.5), h: clamp((t.h || 0) + dy, 0, 80) };
+    });
+    return { ...r, items: r.items.map((i) => (out[i.id] ? { ...i, ...out[i.id] } : i)) };
+  });
   // Type the height (job 491): every picked one goes to that height, lights
   // hung on a picked truss rise or drop with it.
   const setHeight = (v) => {
@@ -575,7 +591,7 @@ export default function StageBuilder({
             {one && (isTruss(one.type) || one.type === "led_bar") && (
               <div className="flex items-center gap-2">
                 <span className={lbl + " w-14"} style={mono}>{one.type === "truss_circle" ? "SIZE" : "LENGTH"}</span>
-                <input type="range" min="0.05" max={one.type === "led_bar" ? 0.4 : 1.1} step="0.01" value={one.len} onChange={(e) => patch(one.id, { len: Number(e.target.value) })} className="flex-1 accent-[#8CFF3D]" aria-label="Length" />
+                <input type="range" min="0.05" max={one.type === "led_bar" ? 0.4 : 1.1} step="0.01" value={one.len} onChange={(e) => setLength(one.id, Number(e.target.value))} className="flex-1 accent-[#8CFF3D]" aria-label="Length" />
                 <span className="w-12 text-right text-white/70 text-[13px] tabular-nums">{Math.round(one.len * rig.width_ft)} ft</span>
               </div>
             )}
