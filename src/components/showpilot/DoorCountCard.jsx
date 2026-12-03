@@ -15,6 +15,8 @@ export default function DoorCountCard({ gigs, userId, accent }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [capAsk, setCapAsk] = useState(false); // second step: the room's capacity, once
+  const [cap, setCap] = useState("");
 
   const pick = React.useMemo(() => {
     const today = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -48,10 +50,42 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     const { error } = await supabase.rpc("save_event_settlement", { p_show: gig.id, p_figures: figures, p_owed: settlement?.owed ?? null });
     setBusy(false);
     if (error) { console.error(error); setErr("Couldn't save. Check your signal."); return; }
+    // The count alone can't say how full the room was: ask for the capacity once.
+    if (!String(gig.venue_info?.capacity ?? "").trim()) { setCapAsk(true); setEditing(false); return; }
+    setGig(null);
+  };
+  // Saves the capacity on this night and on the venue's other nights without one.
+  const saveCap = async () => {
+    const n = cleanCount(cap);
+    if (!n) { setErr("Type a number."); return; }
+    setBusy(true); setErr("");
+    const same = (gigs || []).filter((g) => g.id && g.owner_id === userId && (g.venue || "") === (gig.venue || "") && !String(g.venue_info?.capacity ?? "").trim());
+    const targets = same.some((g) => g.id === gig.id) ? same : [...same, gig];
+    const results = await Promise.all(targets.map((g) => supabase.from("shows").update({ venue_info: { ...(g.venue_info || {}), capacity: n } }).eq("id", g.id)));
+    setBusy(false);
+    if (results.some((r) => r.error)) { console.error(results.find((r) => r.error).error); setErr("Couldn't save. Check your signal."); return; }
     setGig(null);
   };
   const skip = () => { skipDoorCount(gig.id); setGig(null); };
   const when = new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" });
+
+  if (capAsk) {
+    return (
+      <div className="mx-5 mb-4 rounded-[14px] p-4 flex flex-col gap-3" style={{ border: `1px solid ${accent}`, background: "#101010" }}>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[16px] font-bold text-white">Thanks. What's your capacity?</span>
+          <span className="text-[13px] text-white/50">Asked once, so your coach can show how full the room got. It's saved on your other nights too.</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <input autoFocus value={cap} onChange={(e) => setCap(cleanCount(e.target.value))} inputMode="numeric" placeholder="250" aria-label="Room capacity"
+            className="flex-1 min-w-0 h-11 px-3 rounded-[10px] bg-[#151515] border border-[#2a2a2a] text-white text-[18px] outline-none focus:border-white/30" style={{ fontFamily: SCENE_FONT }} />
+          <button type="button" onClick={saveCap} disabled={busy} className="h-11 px-5 rounded-full text-[14px] font-bold disabled:opacity-50" style={{ background: accent, color: "#0d0d0d" }}>{busy ? "Saving…" : "Save"}</button>
+          <button type="button" onClick={() => setGig(null)} className="h-11 px-3 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white/70">Skip</button>
+        </div>
+        {err && <span className="text-[13px] text-red-400">{err}</span>}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-5 mb-4 rounded-[14px] p-4 flex flex-col gap-3" style={{ border: `1px solid ${accent}`, background: "#101010" }}>
