@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Trash2, Plus, ChevronDown } from "lucide-react";
+import { Trash2, Plus, ChevronDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,16 +27,33 @@ export const US_STATES = [
   "Virginia","Washington","West Virginia","Wisconsin","Wyoming","District of Columbia",
 ];
 
+// Every "Venue Provides" item, as stored in venue_checklist { [key]: {
+// checked, notes } } (the keys never change, so older events still read).
+// Used as a flat list by the rider snapshot (eventBusiness.js).
 export const VENUE_CHECKLIST_ITEMS = [
   { key: "wifi", label: "WiFi" },
   { key: "console", label: "Console" },
   { key: "mics", label: "Mics" },
   { key: "di_boxes", label: "DI Boxes" },
   { key: "xlrs", label: "XLR's" },
-  { key: "pa_house_monitors", label: "PA/House Monitors" },
+  { key: "pa_house_monitors", label: "PA" },
   { key: "sub", label: "Sub" },
-  { key: "onstage_monitors", label: "On-Stage Monitors" },
+  { key: "fills_delays", label: "Fills / Delays" },
+  { key: "onstage_monitors", label: "Stage Mons" },
 ];
+
+// The faders, condensed to five so the phone isn't cramped (Jay, Dec 3; job
+// 506). A fader can carry several items: sliding it sets all of `keys`.
+// Mics / DI / XLR opens three boxes; PA opens its box plus Sub and Fills /
+// Delays checkboxes (Fills / Delays has its own box once ticked).
+const FADERS = [
+  { id: "wifi", label: "WiFi", keys: ["wifi"] },
+  { id: "console", label: "Console", keys: ["console"] },
+  { id: "inputs", label: "Mics / DI / XLR", keys: ["mics", "di_boxes", "xlrs"] },
+  { id: "pa", label: "PA", keys: ["pa_house_monitors"] },
+  { id: "mons", label: "Stage Mons", keys: ["onstage_monitors"] },
+];
+
 
 export const formatPhoneNumber = (value) => {
   const digits = String(value || "").replace(/\D/g, "").slice(0, 10);
@@ -59,7 +76,13 @@ export default function VenueInfoFields({ value, onChange, nameAction = null, na
     onChange("contacts", c);
   };
   const removeContact = (i) => onChange("contacts", contacts.filter((_, idx) => idx !== i));
-  const toggleChecklistItem = (key) => onChange("venue_checklist", { ...checklist, [key]: { ...checklist[key], checked: !checklist[key]?.checked } });
+  const setKeys = (keys, on) => {
+    const next = { ...checklist };
+    keys.forEach((k) => { next[k] = { ...next[k], checked: on }; });
+    onChange("venue_checklist", next);
+  };
+  // Sliding the PA down also clears Sub and Fills / Delays (they're part of it).
+  const setFader = (f, on) => setKeys(f.id === "pa" && !on ? [...f.keys, "sub", "fills_delays"] : f.keys, on);
   const updateChecklistNote = (key, notes) => onChange("venue_checklist", { ...checklist, [key]: { ...checklist[key], notes } });
 
   return (
@@ -121,15 +144,15 @@ export default function VenueInfoFields({ value, onChange, nameAction = null, na
       {withProvides && <div className="pt-1">
         <Label className="text-white/50 text-xs mb-2 block">Venue Provides</Label>
         <div className="flex gap-1">
-          {VENUE_CHECKLIST_ITEMS.map((item) => {
-            const checked = !!checklist[item.key]?.checked;
-            const notesOpen = openNotesKey === item.key;
+          {FADERS.map((f) => {
+            const checked = f.keys.some((k) => checklist[k]?.checked);
+            const notesOpen = openNotesKey === f.id;
             return (
-              <div key={item.key} className="flex flex-col items-center gap-1 flex-1 min-w-0">
+              <div key={f.id} className="flex flex-col items-center gap-1 flex-1 min-w-0">
                 <span className={`text-[9px] font-semibold text-center leading-tight h-7 flex items-center justify-center transition-colors ${checked ? "text-[#8CFF3D]" : "text-white/40"}`}>
-                  {item.label}
+                  {f.label}
                 </span>
-                <button type="button" onClick={() => toggleChecklistItem(item.key)} className="relative w-3 h-16 rounded-full bg-[#111] border border-[#2a2a2a] overflow-visible" aria-label={`${item.label}: ${checked ? "provided" : "not provided"}`}>
+                <button type="button" onClick={() => setFader(f, !checked)} className="relative w-3 h-16 rounded-full bg-[#111] border border-[#2a2a2a] overflow-visible" aria-label={`${f.label}: ${checked ? "provided" : "not provided"}`}>
                   <div className="absolute bottom-0 left-0 right-0 rounded-full bg-[#8CFF3D]/25 transition-all duration-500 ease-out" style={{ height: checked ? "100%" : "4%" }} />
                   <div
                     className="absolute left-1/2 -translate-x-1/2 w-5 h-2.5 rounded-sm border transition-all duration-500 ease-out"
@@ -142,9 +165,9 @@ export default function VenueInfoFields({ value, onChange, nameAction = null, na
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpenNotesKey((prev) => (prev === item.key ? null : item.key))}
+                  onClick={() => setOpenNotesKey((prev) => (prev === f.id ? null : f.id))}
                   className={`w-5 h-4 rounded flex items-center justify-center transition-colors ${notesOpen ? "bg-[#8CFF3D]/20 text-[#8CFF3D]" : "bg-white/5 text-white/30 hover:text-white/50"}`}
-                  aria-label={`${item.label} details`}
+                  aria-label={`${f.label} details`}
                 >
                   <ChevronDown className={`w-2.5 h-2.5 transition-transform ${notesOpen ? "rotate-180" : ""}`} />
                 </button>
@@ -153,21 +176,54 @@ export default function VenueInfoFields({ value, onChange, nameAction = null, na
           })}
         </div>
 
-        {VENUE_CHECKLIST_ITEMS.filter((item) => openNotesKey === item.key).map((item) => (
-          <div key={item.key} className="mt-2 p-2.5 bg-[#0d0d0d] border border-[#222] rounded-lg space-y-2">
-            <Label className="text-white/40 text-[10px] uppercase tracking-wide">{item.label}</Label>
-            {item.key === "wifi" ? (
+        {FADERS.filter((f) => openNotesKey === f.id).map((f) => (
+          <div key={f.id} className="mt-2 p-2.5 bg-[#0d0d0d] border border-[#222] rounded-lg space-y-2">
+            <Label className="text-white/40 text-[10px] uppercase tracking-wide">{f.label}</Label>
+            {f.id === "wifi" ? (
               <div className="grid grid-cols-2 gap-2">
                 <Input value={v.wifi_network || ""} onChange={(e) => onChange("wifi_network", e.target.value)} placeholder="Network" className="h-7 bg-[#111] border-[#222] text-white text-xs" />
                 <Input value={v.wifi_password || ""} onChange={(e) => onChange("wifi_password", e.target.value)} placeholder="Password" className="h-7 bg-[#111] border-[#222] text-white text-xs" />
               </div>
-            ) : item.key === "console" ? (
+            ) : f.id === "console" ? (
               <Input value={v.console || ""} onChange={(e) => onChange("console", e.target.value)} placeholder="e.g. Yamaha CL5" className="h-7 bg-[#111] border-[#222] text-white text-xs" />
+            ) : f.id === "inputs" ? (
+              <div className="grid grid-cols-3 gap-2">
+                {[["mics", "Mics", "12 SM58"], ["di_boxes", "DI boxes", "4"], ["xlrs", "XLRs", "22"]].map(([k, label, ph]) => (
+                  <div key={k} className="min-w-0">
+                    <span className="block text-white/45 text-[10px] mb-1">{label}</span>
+                    <Textarea value={checklist[k]?.notes || ""} onChange={(e) => updateChecklistNote(k, e.target.value)} placeholder={ph}
+                      className="bg-[#111] border-[#222] text-white text-xs min-h-[50px] px-2" />
+                  </div>
+                ))}
+              </div>
+            ) : f.id === "pa" ? (
+              <>
+                <Textarea value={checklist.pa_house_monitors?.notes || ""} onChange={(e) => updateChecklistNote("pa_house_monitors", e.target.value)}
+                  placeholder="e.g. L-Acoustics Kara, 2 a side" className="bg-[#111] border-[#222] text-white text-xs min-h-[50px]" />
+                <div className="flex gap-2">
+                  {[["sub", "Sub"], ["fills_delays", "Fills / Delays"]].map(([k, label]) => {
+                    const on = !!checklist[k]?.checked;
+                    return (
+                      <button key={k} type="button" role="checkbox" aria-checked={on} onClick={() => setKeys([k], !on)}
+                        className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${on ? "border-[#8CFF3D]/60 bg-[#8CFF3D]/10 text-[#8CFF3D]" : "border-[#2a2a2a] text-white/55 hover:text-white"}`}>
+                        <span className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center ${on ? "bg-[#8CFF3D] border-[#8CFF3D]" : "border-white/30"}`}>
+                          {on && <Check className="w-2.5 h-2.5 text-black" strokeWidth={3.5} />}
+                        </span>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {checklist.fills_delays?.checked && (
+                  <Textarea value={checklist.fills_delays?.notes || ""} onChange={(e) => updateChecklistNote("fills_delays", e.target.value)}
+                    placeholder="e.g. 2 front fills on aux 5, delays at the bar" className="bg-[#111] border-[#222] text-white text-xs min-h-[50px]" />
+                )}
+              </>
             ) : (
               <Textarea
-                value={checklist[item.key]?.notes || ""}
-                onChange={(e) => updateChecklistNote(item.key, e.target.value)}
-                placeholder={`${item.label} details...`}
+                value={checklist[f.keys[0]]?.notes || ""}
+                onChange={(e) => updateChecklistNote(f.keys[0], e.target.value)}
+                placeholder={f.id === "mons" ? "e.g. 6 wedges on 4 mixes" : `${f.label} details...`}
                 className="bg-[#111] border-[#222] text-white text-xs min-h-[50px]"
               />
             )}
