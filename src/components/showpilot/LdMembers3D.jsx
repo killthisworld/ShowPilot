@@ -31,10 +31,17 @@ export default function LdMembers3D({ members = [], setMembers, getInstruments, 
     setOpenAt(i);
   };
   const plays = (m) => positionOfMember(m, getInstruments);
+  // What they play: tap one to pick it, tap it again to put it down (job 515) -
+  // a singer with just a mic stand plays nothing.
+  const playsSomething = (m) => (m.position && m.position !== "vocals") || getInstruments(m).some((x) => !isVocalInput(x) && x.name);
   const setPlays = (i, key, other = "") => {
     const m = members[i];
-    const label = key === "other" ? other : STAGE_POSITIONS.find((p) => p.key === key)?.label || "";
     const vocalLines = getInstruments(m).filter(isVocalInput);
+    if (key !== "other" && playsSomething(m) && plays(m) === key) {
+      set(i, { position: memberSings(m, getInstruments(m)) ? "vocals" : "", instruments: vocalLines });
+      return;
+    }
+    const label = key === "other" ? other : STAGE_POSITIONS.find((p) => p.key === key)?.label || "";
     set(i, { position: key, instruments: [{ name: label }, ...vocalLines] });
   };
   const view = useMemo(() => members.map((m, i) => {
@@ -73,6 +80,7 @@ export default function LdMembers3D({ members = [], setMembers, getInstruments, 
 
       {members.map((m, i) => {
         const key = plays(m);
+        const picks = playsSomething(m) ? key : null; // the instrument lit up, if any
         const insts = getInstruments(m);
         const sings = !!memberSings(m, insts);
         const color = memberLook(m, getInstruments, colors).color;
@@ -101,19 +109,19 @@ export default function LdMembers3D({ members = [], setMembers, getInstruments, 
                 the name read out for screen readers; Sings beside them. */}
             <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Plays">
               {PLAYS.map((p) => (
-                <button key={p.key} type="button" onClick={() => setPlays(i, p.key)} aria-pressed={key === p.key} aria-label={p.label} title={p.label}
+                <button key={p.key} type="button" onClick={() => (p.key === "other" && picks === "other" ? set(i, { position: sings ? "vocals" : "", instruments: insts.filter(isVocalInput) }) : setPlays(i, p.key))} aria-pressed={picks === p.key} aria-label={p.label} title={p.label}
                   className="h-11 rounded-[10px] border flex items-center justify-center"
-                  style={key === p.key ? { background: p.color + "33", borderColor: p.color } : { background: "#161616", borderColor: "#333" }}>
+                  style={picks === p.key ? { background: p.color + "33", borderColor: p.color } : { background: "#161616", borderColor: "#333" }}>
                   <span aria-hidden="true" className="block [&>svg]:w-full [&>svg]:h-full" style={{ width: 28, height: 28 }} dangerouslySetInnerHTML={{ __html: stageIconSvg(p.key, p.color, 28) }} />
                 </button>
               ))}
-              <button type="button" onClick={() => set(i, { vocals: !sings, instruments: !sings ? insts : insts.filter((x) => !isVocalInput(x)) })} aria-pressed={sings} aria-label="Sings" title="Sings"
+              <button type="button" onClick={() => set(i, { vocals: !sings, instruments: !sings ? insts : insts.filter((x) => !isVocalInput(x)), ...(!picks ? { position: sings ? "" : "vocals" } : {}) })} aria-pressed={sings} aria-label="Sings" title="Sings"
                 className="h-11 rounded-[10px] border flex items-center justify-center"
                 style={sings ? { background: "#8CFF3D33", borderColor: "#8CFF3D" } : { background: "#161616", borderColor: "#333" }}>
                 <span aria-hidden="true" className="block [&>svg]:w-full [&>svg]:h-full" style={{ width: 28, height: 28 }} dangerouslySetInnerHTML={{ __html: stageIconSvg("vocals", "#8CFF3D", 28) }} />
               </button>
             </div>
-            {key === "other" && (
+            {picks === "other" && (
               <input value={insts.find((x) => !isVocalInput(x))?.name || ""} onChange={(e) => setPlays(i, "other", e.target.value)} placeholder="What they play" aria-label="What they play" className={input} />
             )}
             <button type="button" onClick={() => { setMembers(members.filter((_, k) => k !== i)); setPicked(-1); setOpenAt(-1); }} aria-label={`Remove ${m.name || "member"}`}
