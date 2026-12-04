@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Send, MessageSquare, Mail, Copy, Check, Eye, SlidersHorizontal } from "lucide-react";
+import { Send, MessageSquare, Mail, Copy, Check, Eye, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -8,7 +8,8 @@ import { fetchMyArtistProfile } from "@/lib/roleTemplates";
 import { useActForm } from "@/lib/useActForm";
 import { savePackage, sendPackage, counterPackage, loadPackage, loadPublicPackage, wantsLine, packageUrl, PACKAGE_RED } from "@/lib/bookingPackage";
 import { ConfirmDates, BookedBurst } from "@/components/showpilot/BookingConfirm";
-import IntakeKeyWeb, { IntakeSent } from "@/components/showpilot/IntakeKeyWeb";
+import IntakeKeyWeb, { IntakeSent, useIsDesktop } from "@/components/showpilot/IntakeKeyWeb";
+import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
 import OfferDates from "@/components/showpilot/OfferDates";
 import PackageView from "@/pages/PackageView";
 import { intakeCircles } from "@/components/showpilot/IntakeFields";
@@ -70,6 +71,18 @@ export default function BookingPackage() {
   const [savingTpl, setSavingTpl] = useState(false);
   const [tplMsg, setTplMsg] = useState("");
   const [tplOpen, setTplOpen] = useState(false); // the Use a template list under Send (job 447)
+  const [tplMenu, setTplMenu] = useState(false); // the Templates menu in the desktop header (job 527)
+  const tplMenuRef = useRef(null);
+  // A click anywhere else, or Escape, closes it.
+  useEffect(() => {
+    if (!tplMenu) return;
+    const off = (e) => { if (!tplMenuRef.current?.contains(e.target)) setTplMenu(false); };
+    const key = (e) => { if (e.key === "Escape") setTplMenu(false); };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", key); };
+  }, [tplMenu]);
+  const desktop = useIsDesktop();
   const h = useActForm(form, (fn) => { dirty.current = true; setForm(fn); }, `booking_${user?.id || "anon"}`);
 
   // Signed in only: a package belongs to its sender.
@@ -335,14 +348,7 @@ export default function BookingPackage() {
   // and (job 447) Use a template: pick an act's saved booking template here.
   const picked = tplActs.find((a) => a.id === pickedAct) || null;
   const withTpl = tplActs.filter((a) => a.booking);
-  const webBelowSend = (
-    <>
-      {viewAsVenue}
-      {picked?.booking && !tplOpen && <p className="m-0 text-center text-[12.5px] text-white/50">Filled in from {picked.name}'s booking template.</p>}
-      {tplActs.length > 0 && (
-        <button type="button" onClick={() => setTplOpen(true)} className="min-h-[44px] text-[14px] font-semibold" style={{ color: PACKAGE_RED }}>Use a template</button>
-      )}
-      {tplOpen && (
+  const tplModal = (
         // Over the page, so the web keeps its size (job 447).
         <div className="fixed inset-0 z-[80] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-6" onClick={() => setTplOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Use a template" onClick={(e) => e.stopPropagation()} className="w-full sm:max-w-[460px] max-h-[88dvh] overflow-y-auto rounded-t-[20px] sm:rounded-[20px] border border-[#2a2a2a] bg-[#141414] p-5 flex flex-col gap-3 text-left">
@@ -352,7 +358,15 @@ export default function BookingPackage() {
             <button type="button" onClick={() => setTplOpen(false)} className="min-h-[44px] rounded-[12px] border border-[#333] text-[14.5px] font-semibold">Cancel</button>
           </div>
         </div>
+  );
+  const webBelowSend = (
+    <>
+      {viewAsVenue}
+      {picked?.booking && !tplOpen && <p className="m-0 text-center text-[12.5px] text-white/50">Filled in from {picked.name}'s booking template.</p>}
+      {tplActs.length > 0 && (
+        <button type="button" onClick={() => setTplOpen(true)} className="min-h-[44px] text-[14px] font-semibold" style={{ color: PACKAGE_RED }}>Use a template</button>
       )}
+      {tplOpen && tplModal}
       {form.band_name.trim() && (
         <button type="button" onClick={saveAsTemplate} disabled={savingTpl} className="min-h-[44px] text-[14px] font-semibold disabled:opacity-60" style={{ color: PACKAGE_RED }}>
           {savingTpl ? "Saving…" : `Save as ${form.band_name}'s booking template`}
@@ -454,7 +468,43 @@ export default function BookingPackage() {
     );
   }
 
+  // On a computer (job 527): the actions sit in one header - a Templates
+  // menu, View as the venue - and the template notes and picker under the web.
+  const desk = {
+    toLabel: to.name,
+    actions: (
+      <>
+        {(tplActs.length > 0 || form.band_name.trim()) && (
+          <div className="relative shrink-0" ref={tplMenuRef}>
+            <button type="button" onClick={() => setTplMenu((o) => !o)} aria-expanded={tplMenu} className="h-10 px-3 rounded-[10px] border border-[#333] text-[13.5px] font-semibold text-white/85 flex items-center gap-1.5 hover:border-[#555]">
+              Templates<ChevronDown className="w-4 h-4" />
+            </button>
+            {tplMenu && (
+              <>
+                <div role="menu" className="absolute right-0 top-[46px] z-40 w-[280px] rounded-[12px] border border-[#2a2a2a] bg-[#141414] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.6)]">
+                  {tplActs.length > 0 && <button type="button" role="menuitem" onClick={() => { setTplMenu(false); setTplOpen(true); }} className="w-full text-left px-3 py-2.5 rounded-[8px] text-[14px] hover:bg-white/5">Use a template</button>}
+                  {form.band_name.trim() && <button type="button" role="menuitem" disabled={savingTpl} onClick={() => { setTplMenu(false); saveAsTemplate(); }} className="w-full text-left px-3 py-2.5 rounded-[8px] text-[14px] hover:bg-white/5 disabled:opacity-60">{savingTpl ? "Saving…" : `Save as ${form.band_name}'s booking template`}</button>}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        <button type="button" onClick={() => setPreview(true)} className="shrink-0 h-10 px-3 rounded-[10px] border border-[#333] text-[13.5px] font-semibold text-white/85 flex items-center gap-1.5 hover:border-[#555]">
+          <Eye className="w-4 h-4" /><span className="hidden xl:inline">View as {to.name || "the venue"}</span><span className="xl:hidden">Preview</span>
+        </button>
+      </>
+    ),
+    below: (
+      <>
+        {picked?.booking && <p className="m-0 text-center text-[12.5px] text-white/50">Filled in from {picked.name}'s booking template.</p>}
+        {tplMsg && <p className="m-0 text-center text-[13px] text-white/70">{tplMsg}</p>}
+        {tplOpen && tplModal}
+      </>
+    ),
+  };
+
   return (
+    <>
     <IntakeKeyWeb
       fill // the whole desktop width (job 361)
       startOpen
@@ -481,6 +531,9 @@ export default function BookingPackage() {
       sent={sent}
       onSentOff={() => setSentOff(true)}
       belowSend={webBelowSend}
+      desk={desk}
     />
+    {desktop && <BandBottomTabs />}
+    </>
   );
 }

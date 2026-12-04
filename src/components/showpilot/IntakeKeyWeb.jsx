@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { circleIconFor } from "@/lib/circleIcons";
 import { createPortal } from "react-dom";
-import { Lock, Check, CheckCircle, CalendarDays, X, Plane, ChevronLeft } from "lucide-react";
+import { Lock, Check, CheckCircle, CalendarDays, X, Plane, ChevronLeft, ChevronRight, Send } from "lucide-react";
 import SkyKey from "@/components/showpilot/SkyKey";
 import NightSky from "@/components/showpilot/NightSky";
 import { SCENE_MONO } from "@/lib/sceneStyle";
@@ -229,6 +229,11 @@ export default function IntakeKeyWeb({
   onSave = null, onSend, canSend, sending = false, sendLabel = "Send", error = "", needLine = "",
   sent = false, onSentOff = null, startOpen = false, belowSend = null, onBack = null, readOnly = false, unlockLabel = "Unlock my web", showLabel = "The show",
   fill = false,
+  // A real desktop layout (job 527, Book a date): the app rail, one header
+  // with every action, the web on the left and the open section as a form
+  // on the right. Pages that don't pass it keep the layout they have.
+  //   desk: { actions, toLabel, below }
+  desk = null,
 }) {
   const desktop = useIsDesktop();
   // Submitted: play the send-off, then the page shows the thanks (job 200).
@@ -251,6 +256,15 @@ export default function IntakeKeyWeb({
   const curIdx = cur ? circles.indexOf(cur) : -1;
   const close = () => setPane("start");
   const save = () => { if (cur) onSave?.(cur.key); close(); };
+  const shell = !!(desk && desktop);
+  // In the desktop layout the first section to fill in is open from the start (job 527).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!shell || phase !== "open" || opened.current) return;
+    opened.current = true;
+    const first = circles.find((c) => c.required && !c.done) || circles.find((c) => !c.done);
+    if (first) setPane(first.key);
+  }, [shell, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- The key ----------
   if (phase !== "open") {
@@ -315,7 +329,9 @@ export default function IntakeKeyWeb({
   const nodeSize = N > 9 ? 17 : 20;
   const cornerCls = "absolute w-[15%] aspect-square min-w-[54px] rounded-[12px] border-[1.5px] flex flex-col items-center justify-center gap-1 text-[10.5px] sm:text-[12px] font-bold text-center px-1 leading-tight backdrop-blur-sm";
   // The optional boxes: top right and bottom left.
-  const extraBoxes = [["corner", corner, "right-0 top-0"], ["cornerBL", cornerBL, "left-0 bottom-0"]].filter(([, c]) => c);
+  // In the desktop layout Send to is in the header instead (job 527).
+  const extraBoxes = [["corner", shell ? null : corner, "right-0 top-0"], ["cornerBL", cornerBL, "left-0 bottom-0"]].filter(([, c]) => c);
+  const cornerOpen = shell && pane === "corner" && corner ? corner : null;
   const openBox = extraBoxes.find(([id]) => id === pane)?.[1] || null;
   const web = (
     <div className="relative w-full aspect-square">
@@ -505,6 +521,102 @@ export default function IntakeKeyWeb({
       </div>
     </div>, document.body) : null;
 
+  if (shell) {
+    const needLeftAll = [...needLeft, ...(corner && corner.required && !corner.done ? [corner] : [])];
+    // Save, then the next section still to fill in (none: the summary).
+    const saveNext = () => {
+      if (cur) onSave?.(cur.key); else if (centerOpen) onSave?.("center");
+      const from = cur ? curIdx : -1;
+      const next = [...circles.slice(from + 1), ...circles.slice(0, Math.max(0, from))].find((c) => !c.done && c.key !== cur?.key);
+      setPane(next ? next.key : corner && !corner.done ? "corner" : "start");
+    };
+    const nextAfter = (() => {
+      const from = cur ? curIdx : -1;
+      return [...circles.slice(from + 1), ...circles.slice(0, Math.max(0, from))].find((c) => !c.done && c.key !== cur?.key) || null;
+    })();
+    const open = cur && !cur.page ? { label: cur.label, hint: cur.hint, body: cur.body, status: `${cur.done ? "DONE" : cur.required ? "NEEDED" : "OPTIONAL"} · ${curIdx + 1} / ${N}` }
+      : centerOpen ? { label: centerPane.label, hint: centerPane.hint, body: centerPane.body, status: centerPane.done ? "DONE" : centerPane.required ? "NEEDED" : "OPTIONAL" }
+      : cornerOpen ? { label: cornerOpen.label, hint: "Who the package goes to.", body: cornerOpen.body, status: cornerOpen.done ? "DONE" : "NEEDED" }
+      : openBox ? { label: openBox.label, hint: null, body: openBox.body, status: openBox.done ? "DONE" : "OPTIONAL" } : null;
+    const sendBtn = (
+      <button type="button" disabled={sending} onClick={() => { if (ready && !(corner && corner.required && !corner.done)) onSend(); else if (corner && corner.required && !corner.done && !needLeft.length) setPane("corner"); else { const need = circles.find((c) => c.required && !c.done); if (need) setPane(need.key); } }}
+        className="h-10 px-4 rounded-[10px] font-bold text-[14px] flex items-center gap-2 disabled:opacity-50 shrink-0"
+        style={ready && !(corner && corner.required && !corner.done) ? { background: GREEN, color: "#0d0d0d" } : { background: "#1f1f1f", color: "rgba(255,255,255,0.5)", border: "1px solid #333" }}
+        aria-label={needLeftAll.length ? `${sendLabel}: fill in ${needLeftAll.map((c) => c.short || c.label).join(", ")} first` : sendLabel}>
+        <CheckCircle className="w-4 h-4" />{sending ? "Sending…" : sendLabel}
+      </button>
+    );
+    return (
+      <div className={`min-h-screen text-white bg-[#0b0b0b] ${off ? "relative" : ""}`}>
+        {/* The section bodies are laid out for a phone (centred rows of
+            choices); on a computer they line up from the left. */}
+        <style>{`.ikw-desk-form .flex-wrap.justify-center,.ikw-desk-form div.justify-center{justify-content:flex-start}.ikw-desk-form p.text-center,.ikw-desk-form span.text-center{text-align:left}`}</style>
+        {off && <SkyBack seed={seed} dim={0.25} />}
+        <header className={`sticky top-0 z-30 h-[76px] px-7 border-b border-[#1c1c1c] bg-[#0b0b0b]/95 backdrop-blur flex items-center gap-4 ${off ? "so-gone" : ""}`}>
+          {onBack && (
+            <button type="button" onClick={onBack} className="shrink-0 flex items-center gap-1 h-10 -ml-2 pl-1 pr-2 rounded-[10px] text-[14px] text-white/65 hover:text-white"><ChevronLeft className="w-4 h-4" />Back</button>
+          )}
+          <div className="min-w-[120px] shrink-0 max-w-[260px]">
+            {actName && <div className="text-[10.5px] tracking-[0.14em] truncate" style={{ ...mono, color }}>{String(actName).toUpperCase()}</div>}
+            <h1 className="m-0 text-[24px] leading-tight font-bold truncate">{title}</h1>
+          </div>
+          {corner && (
+            <button type="button" onClick={() => setPane("corner")} aria-pressed={pane === "corner"} className="shrink-0 max-w-[280px] h-10 px-3 rounded-[10px] border text-[13.5px] font-semibold flex items-center gap-2"
+              style={corner.done ? { borderColor: `${GREEN}66`, color: GREEN } : { borderColor: `${color}88`, color, background: pane === "corner" ? `${color}1a` : "transparent" }}>
+              <Send className="w-4 h-4 shrink-0" /><span className="truncate">{corner.done ? `To ${desk.toLabel || "them"}` : <><span className="hidden xl:inline">Send to: pick who it goes to</span><span className="xl:hidden">Send to</span></>}</span>
+            </button>
+          )}
+          <span className="flex-1" />
+          {!readOnly && (
+            <span className="shrink-0 flex items-center gap-2.5 text-[11px] tracking-[0.1em] text-white/70" style={mono}>
+              {done} OF {N}
+              <span className="hidden xl:block w-[110px] h-[5px] rounded-full bg-white/10 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${N ? (done / N) * 100 : 0}%`, background: GREEN }} /></span>
+            </span>
+          )}
+          {desk.actions}
+          {sendBtn}
+        </header>
+        <div className="ikw-in grid grid-cols-[minmax(300px,440px)_minmax(0,1fr)] min-h-[calc(100vh-76px)]">
+          <aside className={`border-r border-[#1c1c1c] px-6 py-6 flex flex-col gap-4 ${off ? "relative" : ""}`}>
+            <div className="w-full max-w-[390px] mx-auto">{web}</div>
+            {error && <p className="m-0 text-[13.5px] text-red-400 text-center">{error}</p>}
+            {desk.below}
+          </aside>
+          <main className={`min-w-0 px-10 py-7 ${off ? "so-gone" : ""}`}>
+            {open ? (
+              <div className="max-w-[980px] ikw-desk-form" key={pane}>
+                <div className="flex items-end justify-between gap-6 pb-4 border-b border-[#1c1c1c]">
+                  <div className="min-w-0">
+                    <h2 className="m-0 text-[30px] leading-tight font-bold">{open.label}</h2>
+                    {open.hint && !readOnly && <p className="m-0 mt-1 text-[14px] text-white/60">{open.hint}</p>}
+                  </div>
+                  <span className="shrink-0 text-[10.5px] tracking-[0.12em]" style={{ ...mono, color: open.status.startsWith("DONE") ? GREEN : "rgba(255,255,255,0.5)" }}>{open.status}</span>
+                </div>
+                <div className="pt-5 text-left">{open.body()}</div>
+                <div className="mt-6 flex items-center justify-end gap-4">
+                  <span className="text-[13px] text-white/45">{nextAfter ? `Next: ${nextAfter.label}` : "That's the last one"}</span>
+                  {readOnly
+                    ? <button type="button" onClick={close} className="h-11 px-5 rounded-[10px] border border-[#333] font-bold text-[14px]">Close</button>
+                    : <button type="button" onClick={saveNext} className="h-11 px-6 rounded-[10px] font-bold text-[15px] flex items-center gap-1.5" style={{ background: GREEN, color: "#0d0d0d" }}>{nextAfter ? <>Save &amp; next<ChevronRight className="w-4 h-4" /></> : "Save"}</button>}
+                </div>
+              </div>
+            ) : (
+              // Nothing open: where things stand, and the way to finish.
+              <div className="max-w-[560px] pt-10 flex flex-col gap-4">
+                <h2 className="m-0 text-[30px] font-bold">{needLeftAll.length ? `${done} of ${N} in` : "Everything needed is in"}</h2>
+                <p className="m-0 text-[15px] text-white/60">{needLeftAll.length ? `Still needed: ${needLeftAll.map((c) => c.label).join(", ")}. Pick a circle, or start with the next one.` : `Send it when you're ready${desk.toLabel ? ` to ${desk.toLabel}` : ""}. You can still open any circle to change it.`}</p>
+                <div className="flex gap-2">
+                  {needLeftAll.length ? <button type="button" onClick={() => setPane(needLeftAll[0] === corner ? "corner" : needLeftAll[0].key)} className="h-11 px-5 rounded-[10px] font-bold text-[14px]" style={{ background: color, color: "#0d0d0d" }}>Open {needLeftAll[0].label}</button> : sendBtn}
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+        {showModal}
+        {fullPage}
+      </div>
+    );
+  }
   if (desktop) {
     return (
       <div className="min-h-screen text-white relative bg-[#05060d]">
