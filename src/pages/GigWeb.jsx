@@ -1061,6 +1061,11 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
   const mine = WEB_ROLES.filter((r) => (pv.permissions?.my_roles || []).includes(r));
   if (!mine.length && WEB_ROLES.includes(ownerType)) mine.push(ownerType);
   const order = [...mine, ...WEB_ROLES.filter((r) => !mine.includes(r))];
+  // Phone (Jay, Dec 4): Artist and Manager are one dropdown, Artist / Mgmt,
+  // and Audio and Lighting are one, Audio / Lighting: whoever uses it is one
+  // or the other. They already share one section of the event and one Save.
+  const pick = (r) => (r === "band" ? "manager" : r === "lighting" ? "engineer" : r);
+  const shown = [...new Set(order.map(pick))];
 
   // Open tasks sitting in a section you can work.
   const forMe = (pv.gig.tasks || []).filter((t) => t.status !== "done" && WEB_ROLES.some((r) => sectionOf(r) === t.section && byRole[r].editable));
@@ -1077,19 +1082,20 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
       )}
       {/* Tasks moved out of the main space: the TASKS button in the header and the
           Tasks feature on each profile's web open the event's task page. */}
-      {(solo ? order.filter((r) => r === selectedRole) : order).map((role) => (
+      {(solo ? order.filter((r) => r === selectedRole) : shown).map((role) => (
         <RoleWorkspace
           key={role}
           layout="pages"
           solo={solo}
+          combined={!solo}
           role={role}
           p={byRole[role]}
-          webSlot={selectedRole === role ? webSlot : null}
-          headSlot={selectedRole === role ? headSlot : null}
+          webSlot={pick(selectedRole) === role ? webSlot : null}
+          headSlot={pick(selectedRole) === role ? headSlot : null}
           wide={wide}
-          selected={selectedRole === role}
-          defaultOpen={solo || (!collapseAll && mine.includes(role))}
-          focus={focus && focus.role === role ? focus : null}
+          selected={pick(selectedRole) === role}
+          defaultOpen={solo || (!collapseAll && mine.some((r) => pick(r) === role))}
+          focus={focus && pick(focus.role) === role ? focus : null}
           leaving={leaving}
           onBack={onBack}
           homeIcon={homeIcon}

@@ -215,11 +215,14 @@ function SideRow({ left, right, rightColor, highlight }) {
 // `template` switches it into template editing (My Templates): only the
 // reusable tabs, no tasks / requests / other sections, and a name field.
 // Shape: { name, setName }. `p` then edits the template instead of an event.
-export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = false, layout, webSlot, leaving = false, onBack, onOpenFanPage, onOpenDj = null, focus = null, defaultOpen = false, selected = false, onInvite = null, showContent = true, initialTab = null, template = null, homeIcon = null, solo = false, headSlot = null, wide = false, onActMembers = null, onlyTab = null }) {
+export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = false, layout, webSlot, leaving = false, onBack, onOpenFanPage, onOpenDj = null, focus = null, defaultOpen = false, selected = false, onInvite = null, showContent = true, initialTab = null, template = null, homeIcon = null, solo = false, headSlot = null, wide = false, onActMembers = null, onlyTab = null, combined = false }) {
   const navigate = useNavigate();
   // The section of the event this circle belongs to (Manager and Artist share one, Audio and Lighting share one).
   const section = SECTION_OF[role] || role;
   const color = ROLE_COLOR[role] || G;
+  // One dropdown for a pair (Jay, Dec 4): whoever uses it is one or the
+  // other, so Artist / Mgmt and Audio / Lighting each show all their pages.
+  const roleTitle = combined && role === "manager" ? "Artist / Mgmt" : combined && role === "engineer" ? "Audio / Lighting" : ROLE_TITLE[role];
   const gig = p.gig;
   const ed = p.editable;
   // Task summary (TaskSheet) open over the workspace, by task id.
@@ -1002,9 +1005,9 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   const ARTIST_PAGES = ["lineup", "setlist", "travel", "merch", "requests"];
   const builders = {
     venue: venueTabs,
-    manager: () => (template ? managerTabs() : managerTabs().filter((t) => MANAGER_PAGES.includes(t.key))),
+    manager: () => (template || combined ? managerTabs() : managerTabs().filter((t) => MANAGER_PAGES.includes(t.key))),
     band: () => managerTabs().filter((t) => ARTIST_PAGES.includes(t.key)),
-    engineer: () => (template ? engineerTabs() : engineerTabsFor("audio")),
+    engineer: () => (template || combined ? engineerTabs() : engineerTabsFor("audio")),
     lighting: () => engineerTabsFor("lighting"),
   };
   const tplParts = template && role === "venue";
@@ -1099,7 +1102,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     // The pages' render() reads p (e.g. which acts are expanded), so the
     // list is rebuilt when those change too (job 148: the Members dropdown).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [role, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
+    [role, combined, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
   );
   const [active, setActiveRaw] = useState(initialTab || null);
   // Several acts (job 494): the Artist / Management web opens a web of the
@@ -1464,7 +1467,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
 
   // The middle of the web: the act when one is open (job 494).
   const actCount = actsOf(gig).length;
-  const webTitle = actBand ? actBand.band_name : ROLE_TITLE[role];
+  const webTitle = actBand ? actBand.band_name : roleTitle;
   const webSub = !multiAct ? (ed ? "CAN EDIT" : "VIEW ONLY")
     : level === "acts" ? `${actCount} ACTS`
     : level === "all" ? "ALL ACTS"
@@ -1590,12 +1593,12 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             <button type="button" onClick={() => setBlockOpen((o) => !o)} aria-expanded={blockOpen} className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3.5 text-left">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[19px] font-bold leading-none tracking-wide truncate" style={{ color: blockOpen || selected ? color : undefined }}>{ROLE_TITLE[role]}</span>
+                <span className="block text-[19px] font-bold leading-none tracking-wide truncate" style={{ color: blockOpen || selected ? color : undefined }}>{roleTitle}</span>
               </span>
               <ChevronDown className="w-4 h-4 shrink-0 text-white/40 transition-transform" style={{ transform: blockOpen ? "rotate(180deg)" : undefined }} />
             </button>
             {onInvite && (
-              <button type="button" onClick={onInvite} aria-label={`Invite to ${ROLE_TITLE[role]}`} className="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border border-white/20 text-white/65 hover:text-white hover:border-white/40">
+              <button type="button" onClick={onInvite} aria-label={`Invite to ${roleTitle}`} className="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border border-white/20 text-white/65 hover:text-white hover:border-white/40">
                 <UserPlus className="w-3.5 h-3.5" /> Invite
               </button>
             )}
@@ -1625,7 +1628,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               })}
               {ed && (
                 <button type="button" onClick={p.handleSave} disabled={p.saving} className="mt-1 py-3 rounded-[10px] text-[15px] font-bold tracking-[0.06em] disabled:opacity-60" style={{ background: G, color: "#0d0d0d" }}>
-                  {p.saved ? "SAVED ✓" : p.saving ? "SAVING..." : `SAVE ${ROLE_TITLE[role].toUpperCase()}`}
+                  {p.saved ? "SAVED ✓" : p.saving ? "SAVING..." : `SAVE ${roleTitle.toUpperCase()}`}
                 </button>
               )}
             </div>
@@ -1688,7 +1691,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               <div className="flex items-center gap-3">
                 <h2 className="text-[24px] font-bold leading-none">{current?.label}</h2>
               </div>
-              <p className="text-[15px] text-white/50">Only {ROLE_TITLE[role]} works on the details here. You can see where it's at and what's needed from you.</p>
+              <p className="text-[15px] text-white/50">Only {roleTitle} works on the details here. You can see where it's at and what's needed from you.</p>
             </section>
             <section>
               <SideLabel className="mb-2">NEEDED FROM YOU</SideLabel>
@@ -1700,7 +1703,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             </section>
             {(theirOpenReqs.length > 0 || sectionTasks.some((t) => t.status !== "done")) && (
               <section>
-                <SideLabel className="mb-2">{ROLE_TITLE[role].toUpperCase()} IS WAITING ON</SideLabel>
+                <SideLabel className="mb-2">{roleTitle.toUpperCase()} IS WAITING ON</SideLabel>
                 <div className="flex flex-col gap-1.5">
                   {theirOpenReqs.map((q) => <SideRow key={q.id} left={q.name} right={(q.status || "requested").toUpperCase()} rightColor={q.status === "conflict" ? "#F87171" : AMBER} />)}
                   {sectionTasks.filter((t) => t.status !== "done").map((t) => (
@@ -1761,7 +1764,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       <button type="button" onClick={onClose} className="flex items-center gap-1.5 text-[15px] font-semibold text-white/55 hover:text-white">
         <ArrowLeft className="w-4 h-4" /> My Templates
       </button>
-      <h1 className="text-[32px] font-bold tracking-wide leading-none whitespace-nowrap">{ROLE_TITLE[role]} template</h1>
+      <h1 className="text-[32px] font-bold tracking-wide leading-none whitespace-nowrap">{roleTitle} template</h1>
       <input
         value={template.name}
         onChange={(e) => template.setName(e.target.value)}
@@ -1779,7 +1782,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       <button type="button" onClick={onClose} className="flex items-center gap-1.5 text-[15px] font-semibold text-white/55 hover:text-white">
         <ArrowLeft className="w-4 h-4" /> {modal ? "Back to board" : "Event board"}
       </button>
-      <h1 className="text-[32px] font-bold tracking-wide leading-none whitespace-nowrap">{ROLE_TITLE[role]}</h1>
+      <h1 className="text-[32px] font-bold tracking-wide leading-none whitespace-nowrap">{roleTitle}</h1>
       <span className="text-[12px] tracking-[0.08em] text-white/55 border border-[#262626] rounded-md px-2.5 py-1.5 truncate uppercase" style={{ fontFamily: SCENE_MONO }}>
         {[gig.event_name || gig.band_name, dateLabel, gig.venue].filter(Boolean).join(" · ")}
       </span>
@@ -1848,7 +1851,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 )}
               </section>
               <section>
-                <SideLabel className="mb-2">WHERE {ROLE_TITLE[role].toUpperCase()} IS AT</SideLabel>
+                <SideLabel className="mb-2">WHERE {roleTitle.toUpperCase()} IS AT</SideLabel>
                 <div className="bg-[#111] border border-[#1f1f1f] rounded-[10px] divide-y divide-[#1c1c1c]">
                   {counted(tabs).map((t) => (
                     <div key={t.key} className="flex items-center gap-3 px-4 py-3">
@@ -1865,7 +1868,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               </section>
               {(theirOpenReqs.length > 0 || sectionTasks.some((t) => t.status !== "done")) && (
                 <section>
-                  <SideLabel className="mb-2">{ROLE_TITLE[role].toUpperCase()} IS WAITING ON</SideLabel>
+                  <SideLabel className="mb-2">{roleTitle.toUpperCase()} IS WAITING ON</SideLabel>
                   <div className="flex flex-col gap-1.5">
                     {theirOpenReqs.map((q) => <SideRow key={q.id} left={q.name} right={(q.status || "requested").toUpperCase()} rightColor={q.status === "conflict" ? "#F87171" : AMBER} />)}
                     {sectionTasks.filter((t) => t.status !== "done").map((t) => (
@@ -2066,7 +2069,7 @@ function templateSide(role, color) {
       <>
         <SideLabel>HOW TEMPLATES WORK</SideLabel>
         <div className="bg-[#151515] border border-[#262626] rounded-[10px] p-4 flex flex-col gap-3 text-[15px] leading-snug text-white/75">
-          <p>Fill this in once. On any event, open your {ROLE_TITLE[role]} section and press <span style={{ color }}>LOAD TEMPLATE</span> to drop it in.</p>
+          <p>Fill this in once. On any event, open your {roleTitle} section and press <span style={{ color }}>LOAD TEMPLATE</span> to drop it in.</p>
           <p>Loading only fills what the template has. Anything already on the event that the template leaves blank stays as it is. Files are added, not replaced.</p>
           <p className="text-white/50">{TEMPLATE_LEFT_OUT[role]}</p>
         </div>
@@ -2130,7 +2133,7 @@ function TemplateTools({ role, color, gig, update, userId, onLoadVenue = null })
         </div>
       ) : (
         <div className="flex flex-col gap-2 rounded-[10px] p-3" style={{ border: `1px solid ${color}55`, background: `${color}0d` }}>
-          <span className="text-[11px] tracking-[0.12em] text-white/55" style={{ fontFamily: SCENE_MONO }}>SAVE THIS {ROLE_TITLE[role].toUpperCase()} SECTION AS A TEMPLATE</span>
+          <span className="text-[11px] tracking-[0.12em] text-white/55" style={{ fontFamily: SCENE_MONO }}>SAVE THIS {roleTitle.toUpperCase()} SECTION AS A TEMPLATE</span>
           <div className="flex gap-2">
             <input
               autoFocus
