@@ -135,7 +135,7 @@ export default function Focus() {
                 style={{ left: b.x, top: b.y, width: b.w, height: b.h, background: "#121214", border: "1px solid #26262a", touchAction: "none", zIndex: drag.current?.key === r.chat_key ? 5 : 1 }}
               >
                 <div className="flex items-baseline gap-2">
-                  <span className="flex-1 min-w-0 truncate text-[17px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
+                  <span className="flex-1 min-w-0 truncate text-[15px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
                   <span className="text-[10.5px] text-white/30 whitespace-nowrap">{ago(r.updated_at)}</span>
                 </div>
                 <div className="mt-1 pl-2 text-[13px] leading-snug text-emerald-300/90 break-words" style={{ borderLeft: "2px solid #34d399" }}>{r.title}</div>
