@@ -39,6 +39,8 @@ const keys = (() => {
     const old = JSON.parse(sessionStorage.getItem(KEY) || "null"); // the job 528 tab-only key
     if (old?.share && !out[old.share]) out[old.share] = old;
   } catch { /* none */ }
+  // A key needs its device secret (job 536); older keys (link only) are dropped.
+  Object.keys(out).forEach((s) => { if (!out[s]?.secret) delete out[s]; });
   return out;
 })();
 const held = () => Object.keys(keys).length > 0;
@@ -53,7 +55,7 @@ keep();
 
 // Set one event's key, or (null) drop every key held on this device.
 export function setGuestKey(k) {
-  if (k?.share) keys[k.share] = { invite: k.invite, share: k.share, role: k.role, granted: k.granted || [] };
+  if (k?.share) keys[k.share] = { invite: k.invite, share: k.share, role: k.role, granted: k.granted || [], secret: k.secret };
   else Object.keys(keys).forEach((s) => delete keys[s]);
   keep();
 }
@@ -95,9 +97,23 @@ supabase.auth.onAuthStateChange((_e, session) => {
   if (session?.user && held()) setGuestKey(null);
 });
 
+// Drop one event's key (its keyword was reset, or the invite closed).
+export function dropGuestKey(share) {
+  if (share && keys[share]) { delete keys[share]; keep(); }
+}
+
 const rawRpc = supabase.rpc.bind(supabase);
 supabase.rpc = (fn, args, opts) => {
   const k = held() && args && ROUTED.has(fn) ? guestKeyFor(args.p_token) : null;
-  if (k) return rawRpc("guest_gig_call", { p_invite: k.invite, p_fn: fn, p_args: args }, opts);
-  return rawRpc(fn, args, opts);
+  if (!k) return rawRpc(fn, args, opts);
+  // The device's secret goes with every call (job 536). If the server no
+  // longer takes it (the sender reset the keyword), go back to the invite
+  // link, which asks for the keyword again.
+  return rawRpc("guest_gig_call", { p_invite: k.invite, p_fn: fn, p_args: args, p_secret: k.secret || null }, opts).then((res) => {
+    if (res?.error && /invite keyword needed/i.test(res.error.message || "") && typeof window !== "undefined") {
+      dropGuestKey(k.share);
+      window.location.replace(`/gig/shared?invite=${encodeURIComponent(k.invite)}`);
+    }
+    return res;
+  });
 };

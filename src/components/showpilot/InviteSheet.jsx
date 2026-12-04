@@ -1,6 +1,6 @@
 import React, { cloneElement, useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { Check, Copy, Share2, X, UserPlus, Link2 } from "lucide-react";
+import { Check, Copy, Share2, X, UserPlus, Link2, KeyRound } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useToast } from "@/components/ui/use-toast";
 import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
@@ -60,13 +60,14 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
   const [fresh, setFresh] = useState([]); // ids generated this visit
   const [copied, setCopied] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(null);
+  const [confirmReset, setConfirmReset] = useState(null); // invite whose keyword is about to be reset (job 536)
   const [names, setNames] = useState({}); // user_id -> display name of who joined
 
   const load = useCallback(async () => {
     if (!showId) return;
     const { data, error: e } = await supabase
       .from("gig_invites")
-      .select("id, invite_token, invited_role, label, status, accepted_at, accepted_by, opened_at, guest_at, created_at, granted_sections")
+      .select("id, invite_token, invited_role, label, status, accepted_at, accepted_by, opened_at, guest_at, guest_keyword_at, created_at, granted_sections")
       .eq("show_id", showId)
       .order("created_at", { ascending: false });
     // Only the profiles ShowPilot offers now: old promoter / booking agent
@@ -159,6 +160,16 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
     setInvites((p) => (p || []).filter((i) => i.id !== inv.id));
     setFresh((p) => p.filter((id) => id !== inv.id));
     onChanged?.();
+  };
+
+  // The invite keyword (job 536): clears it and signs out every device that
+  // unlocked the invite; their next open of the link makes a new one.
+  const resetKeyword = async (inv) => {
+    setConfirmReset(null);
+    const { error: e } = await supabase.rpc("reset_invite_keyword", { p_invite_id: inv.id });
+    if (e) { toast({ title: "Couldn't reset the keyword" }); return; }
+    setInvites((p) => (p || []).map((i) => (i.id === inv.id ? { ...i, guest_keyword_at: null } : i)));
+    toast({ title: "Keyword reset", description: "Their next open of the link asks them to make a new one." });
   };
 
   const freshInvites = (invites || []).filter((i) => fresh.includes(i.id));
@@ -301,7 +312,9 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
                 ? `JOINED${names[inv.accepted_by] ? ` · ${names[inv.accepted_by].toUpperCase()}` : ""} · ${shortDate(inv.accepted_at).toUpperCase()}`
                 // Filling in on the link without an account (job 528).
                 : inv.guest_at
-                  ? `IN AS A GUEST · ${shortDate(inv.guest_at).toUpperCase()}`
+                  ? `IN AS A GUEST · ${shortDate(inv.guest_at).toUpperCase()}${inv.guest_keyword_at ? " · KEYWORD SET" : ""}`
+                : inv.guest_keyword_at
+                  ? "KEYWORD SET"
                 : inv.opened_at
                   ? `OPENED ${shortDate(inv.opened_at).toUpperCase()}, NOT JOINED`
                   : "NOT OPENED YET"}
@@ -314,7 +327,12 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
             )}
           </div>
         </div>
-        {!joined && (confirmCancel === inv.id ? (
+        {!joined && (confirmReset === inv.id ? (
+          <div className="flex items-center gap-1 shrink-0">
+            <button type="button" onClick={() => resetKeyword(inv)} className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold tracking-[0.06em] text-[#FF9A4D] border border-[#FF6A00]/50 bg-[#FF6A00]/10">RESET KEYWORD</button>
+            <button type="button" onClick={() => setConfirmReset(null)} className="px-2 py-1.5 rounded-lg text-[12px] font-bold tracking-[0.06em] text-white/55">KEEP</button>
+          </div>
+        ) : confirmCancel === inv.id ? (
           <div className="flex items-center gap-1 shrink-0">
             <button type="button" onClick={() => cancelInvite(inv)} className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold tracking-[0.06em] bg-red-500/15 text-red-400 border border-red-500/40">CANCEL LINK</button>
             <button type="button" onClick={() => setConfirmCancel(null)} className="px-2 py-1.5 rounded-lg text-[12px] font-bold tracking-[0.06em] text-white/55">KEEP</button>
@@ -334,6 +352,11 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
             {typeof navigator !== "undefined" && navigator.share && (
               <button type="button" onClick={() => shareLink({ url, title: `${r.label} invite` })} title="Share" className="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 text-white/60 hover:text-white">
                 <Share2 className="w-4 h-4" />
+              </button>
+            )}
+            {inv.guest_keyword_at && (
+              <button type="button" onClick={() => setConfirmReset(inv.id)} title="Reset their keyword" aria-label="Reset their keyword" className="w-9 h-9 flex items-center justify-center rounded-lg text-white/40 hover:text-[#FF9A4D] hover:bg-[#FF6A00]/10">
+                <KeyRound className="w-4 h-4" />
               </button>
             )}
             <button type="button" onClick={() => setConfirmCancel(inv.id)} title="Cancel this link" className="w-9 h-9 flex items-center justify-center rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10">

@@ -39,6 +39,7 @@ import { ACCOUNT_TYPE_STYLES, accountTypeOf } from "@/lib/accountTypeStyle";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import EventInviteView from "@/pages/EventInviteView";
 import { setGuestKey, guestKeyFor } from "@/lib/guestKey";
+import InviteKeyGate from "@/components/showpilot/InviteKeyGate";
 import { siteOrigin } from "@/lib/siteUrl";
 
 export const ROLE_COLORS = {
@@ -881,10 +882,19 @@ export default function SharedGig() {
   // event web). A venue's invite does it from "Fill in your part without an
   // account" on its invite web.
   const openGuestInvite = !user && !checkingAuth && !!inviteToken && !!resolvedToken && inviteInfo?.status === "pending" && !inviteInfo.taken && !inviteInfo.is_owner;
-  const enterAsGuest = () => {
-    setGuestKey({ invite: inviteToken, share: resolvedToken, role: inviteInfo.invited_role, granted: inviteInfo.granted_sections || [] });
+  // The invite keyword (job 536): a device that already unlocked this invite
+  // goes straight in; otherwise the key asks for the keyword (or, the first
+  // time, has the invited person make one).
+  const [keyGate, setKeyGate] = useState(false);
+  const goInAsGuest = (secret) => {
+    setGuestKey({ invite: inviteToken, share: resolvedToken, role: inviteInfo.invited_role, granted: inviteInfo.granted_sections || [], secret });
     // Keep the invite in the address so a refresh or a reopened tab finds the key (job 531).
     navigate(`/gig/web?token=${resolvedToken}&invite=${inviteToken}`, { replace: true });
+  };
+  const enterAsGuest = () => {
+    const held = guestKeyFor(resolvedToken);
+    if (held?.secret && held.invite === inviteToken && inviteInfo?.has_keyword) goInAsGuest(held.secret);
+    else setKeyGate(true);
   };
   useEffect(() => {
     if (openGuestInvite && !venueInviteView) enterAsGuest();
@@ -1271,6 +1281,15 @@ export default function SharedGig() {
         </div>
       </div>
     );
+  }
+
+  if (keyGate && openGuestInvite) {
+    const signIn = () => {
+      const path = `/gig/shared?invite=${inviteToken}`;
+      try { sessionStorage.setItem("post_auth_redirect", path); } catch {}
+      navigate("/login?redirect=" + encodeURIComponent(path));
+    };
+    return <InviteKeyGate invite={inviteInfo} gig={gig} inviteToken={inviteToken} shareToken={resolvedToken} onUnlocked={goInAsGuest} onSignIn={signIn} />;
   }
 
   if (venueInviteView) {

@@ -7,6 +7,8 @@ begin
   perform set_config('request.jwt.claim.sub', coalesce(p_uid::text, ''), true);
   perform set_config('request.jwt.claims', case when p_uid is null then '{"role":"anon"}' else json_build_object('sub', p_uid, 'role', 'authenticated')::text end, true);
   perform set_config('request.headers', case when p_invite is null then '{}' else json_build_object('x-sp-invite', p_invite)::text end, true);
+  -- Since job 536 the guest key is the server-side setting guest_gig_call makes.
+  perform set_config('sp.guest_invite', coalesce(p_invite::text, ''), true);
 end $$;
 
 create or replace function pg_temp.try(p_sql text) returns text language plpgsql as $$
