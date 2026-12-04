@@ -8,11 +8,11 @@ import { SCENE_FONT } from "@/lib/sceneStyle";
 import { useVenues } from "@/lib/venues";
 import { localISO } from "@/lib/needsMe";
 import { usd } from "@/lib/settlement";
-import { nightNumbers, usualOf, deltaOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
+import { nightNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
+import { timelineOf, pctOver } from "@/lib/keepsakeTimeline";
 
 // The event sheet imports this file, so it is loaded lazily to avoid a loop.
 const EventOverviewSheet = lazy(() => import("@/components/showpilot/EventOverviewSheet"));
-const RED = "#EF4444";
 
 // How it went (job 496): the keepsake page for a finished night, venue side
 // first. On a phone each section is its own page with Next; on a computer the
@@ -20,10 +20,9 @@ const RED = "#EF4444";
 // (the settlement, the head count, the capacity, the lineup) and is compared
 // with this venue's own earlier nights. A section with nothing to show is left out.
 
-const BLUE = "#60A5FA", GREEN = "#8CFF3D", AMBER = "#F5B84B", MUTE = "rgba(255,255,255,0.55)";
+const BLUE = "#60A5FA", GREEN = "#8CFF3D", AMBER = "#F5B84B", RED = "#EF4444", MUTE = "rgba(255,255,255,0.55)";
 const norm = (s) => String(s || "").trim().toLowerCase();
 const dow = (d) => new Date(d + "T00:00:00").getDay();
-const ACT_COLORS = ["#EF4444", "#F87171", "#FB923C", "#EF4444"];
 
 function useWide() {
   const q = "(min-width: 1024px)";
@@ -44,59 +43,125 @@ const Card = ({ kicker, children }) => (
   </section>
 );
 
-const Delta = ({ d }) => d ? <span className="text-[12.5px] font-bold" style={{ color: d.up == null ? MUTE : d.up ? GREEN : AMBER }}>{d.text}</span> : null;
-
-function Tile({ k, v, d, c }) {
+// The recap ring: blue up to your usual, green for what you gained over it
+// (or amber for what you fell short), a white mark where your usual is.
+function Ring({ now, usual }) {
+  const C = 301.6, a = (p) => (Math.max(0, Math.min(100, p)) / 100) * C;
+  const hasU = usual != null;
+  const up = hasU && now >= usual;
+  const base = hasU ? Math.min(now, usual) : now;
+  const gap = hasU ? Math.abs(now - usual) : 0;
+  const ang = hasU ? (usual / 100) * 2 * Math.PI : 0;
+  const tx = (r) => 60 + r * Math.sin(ang), ty = (r) => 60 - r * Math.cos(ang);
+  const pct = hasU ? pctOver(now, usual) : null;
   return (
-    <div className="rounded-[14px] border border-[#26262a] bg-[#141416] px-3 py-3 flex flex-col gap-0.5 min-w-0">
-      <span className="text-[12px] text-white/50">{k}</span>
-      <span className="text-[19px] font-extrabold text-white truncate" style={c ? { color: c } : undefined}>{v}</span>
-      <Delta d={d} />
-    </div>
-  );
-}
-
-function Bar({ segs }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex gap-[3px] h-[34px]">
-        {segs.map((s, i) => (
-          <div key={i} className="rounded-md flex items-center justify-center text-[11px] font-bold overflow-hidden whitespace-nowrap px-1" style={{ width: `${s.pct}%`, background: s.bg, color: s.fg || "#0b0b0c" }}>{s.top}</div>
-        ))}
-      </div>
-      <div className="flex gap-[3px]">
-        {segs.map((s, i) => <div key={i} className="text-[11px] text-white/50 text-center leading-tight overflow-hidden" style={{ width: `${s.pct}%` }}>{s.bottom}</div>)}
-      </div>
-    </div>
-  );
-}
-
-function TrendChart({ values, usual, range, fmt }) {
-  const W = 300, H = 190, x0 = 18, x1 = 178;
-  const all = [...values, ...(range ? [range.lo, range.hi] : []), ...(usual != null ? [usual] : [])];
-  const lo = Math.min(...all), hi = Math.max(...all);
-  const y = (v) => 150 - ((v - lo) / (hi - lo || 1)) * 110;
-  const x = (i) => (values.length === 1 ? x1 : x0 + (i * (x1 - x0)) / (values.length - 1));
-  const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
-  const last = values.length - 1;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Your recent nights and where the next ones are heading" className="block">
-      {range && <rect x="196" y={y(range.hi)} width="96" height={Math.max(8, y(range.lo) - y(range.hi))} rx="6" fill={BLUE} fillOpacity="0.16" />}
-      {usual != null && <>
-        <line x1="8" y1={y(usual)} x2="292" y2={y(usual)} stroke="#f4f4f5" strokeOpacity="0.35" strokeDasharray="3 4" />
-        <text x="10" y={y(usual) - 5} fontSize="9" fill="#a1a1aa">your usual {fmt(usual)}</text>
+    <svg viewBox="-40 0 196 120" className="block w-full max-w-[300px] mx-auto" role="img" aria-label={`${Math.round(now)} percent of the room full`} style={{ filter: "drop-shadow(0 0 10px rgba(96,165,250,0.45))" }}>
+      <circle cx="60" cy="60" r="48" fill="none" stroke="#26303f" strokeWidth="11" />
+      <circle cx="60" cy="60" r="48" fill="none" stroke={BLUE} strokeWidth="11" strokeDasharray={`${a(base)} ${C}`} transform="rotate(-90 60 60)" />
+      {hasU && gap > 0 && <circle cx="60" cy="60" r="48" fill="none" stroke={up ? GREEN : AMBER} strokeOpacity={up ? 1 : 0.55} strokeWidth="11" strokeDasharray={`${a(gap)} ${C}`} strokeDashoffset={-a(base)} transform="rotate(-90 60 60)" />}
+      {hasU && <>
+        <line x1={tx(42)} y1={ty(42)} x2={tx(56)} y2={ty(56)} stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
+        <text x={usual > 50 ? -2 : 118} y="80" fontSize="10.5" fontWeight="800" textAnchor={usual > 50 ? "end" : "start"} fill="#fff">usual</text>
+        <text x={usual > 50 ? -2 : 118} y="92" fontSize="10.5" textAnchor={usual > 50 ? "end" : "start"} fill="#a1a1aa">{Math.round(usual)}%</text>
+        {pct && pct.up != null && <text x={usual > 50 ? -2 : 118} y="42" fontSize="13" fontWeight="800" textAnchor={usual > 50 ? "end" : "start"} fill={pct.up ? GREEN : AMBER}>{pct.up ? "+" : "−"}{Math.abs(pct.pct)}%</text>}
       </>}
-      <line x1="190" y1="14" x2="190" y2="160" stroke="#3f3f46" strokeDasharray="2 3" />
-      <polyline points={pts} fill="none" stroke={BLUE} strokeWidth="3" strokeLinejoin="round" />
-      {range && <polyline points={`${x(last)},${y(values[last])} 210,${y(range.mid)} 242,${y(range.mid)} 274,${y(range.mid)}`} fill="none" stroke={BLUE} strokeWidth="2.5" strokeDasharray="5 4" />}
-      {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === last ? 6 : 3.5} fill={BLUE} stroke={i === last ? "#0b0b0c" : "none"} strokeWidth="2" />)}
-      <text x={x(last)} y={y(values[last]) - 12} fontSize="10" fontWeight="700" textAnchor="middle" fill="#f4f4f5">{fmt(values[last])}</text>
-      {range && <text x="242" y={y(range.hi) - 6} fontSize="9.5" fontWeight="700" textAnchor="middle" fill={BLUE}>{fmt(range.lo)} to {fmt(range.hi)}</text>}
-      {range && <text x="242" y="176" fontSize="9" textAnchor="middle" fill="#a1a1aa">next nights</text>}
-      <text x="98" y="176" fontSize="9" textAnchor="middle" fill="#a1a1aa">your recent nights</text>
+      <text x="60" y="64" fontSize="32" fontWeight="800" textAnchor="middle" fill="#f4f4f5">{Math.round(now)}%</text>
+      <text x="60" y="80" fontSize="10" textAnchor="middle" fill="#a1a1aa">of the room full</text>
     </svg>
   );
 }
+
+// One number against your usual: this night's bar over a gray usual bar.
+function CompareRow({ label, now, usual, show, color }) {
+  const p = pctOver(now, usual);
+  const top = Math.max(Math.abs(now), usual || 0) || 1;
+  return (
+    <div className="rounded-[12px] border border-[#26262a] bg-[#141416] px-3 py-2.5 flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] text-white/55 min-w-0">{label}{usual != null && <span className="text-white/40"> · usual {show(usual)}</span>}</span>
+        <span className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[17px] font-extrabold" style={{ color }}>{show(now)}</span>
+          {p && <span className="text-[11.5px] font-extrabold rounded-full px-2 py-0.5" style={{ color: p.up == null ? MUTE : p.up ? GREEN : AMBER, background: p.up ? "#142108" : p.up == null ? "#1f1f22" : "#261a05" }}>{p.text}</span>}
+        </span>
+      </div>
+      <span className="block h-[6px] rounded" style={{ width: `${Math.max(3, (Math.abs(now) / top) * 100)}%`, background: color }} />
+      {usual != null && <span className="block h-[6px] rounded bg-[#52525b]" style={{ width: `${Math.max(3, (usual / top) * 100)}%` }} />}
+    </div>
+  );
+}
+
+// The night as a vertical line: a dot per stop, a small gray dot per break.
+function Timeline({ rows }) {
+  return (
+    <div className="flex flex-col">
+      {rows.map((r, i) => {
+        const br = r.kind === "break";
+        const last = i === rows.length - 1;
+        return (
+          <div key={i} className="flex gap-3">
+            <span className="w-[46px] pt-px text-[12.5px] font-bold text-white/50 text-right flex-shrink-0">{r.time}</span>
+            <span className="relative w-[14px] flex justify-center flex-shrink-0">
+              <span className="w-[2px] h-full bg-[#3f3f46]" />
+              <span className="absolute rounded-full" style={{ top: 3, width: br ? 9 : 12, height: br ? 9 : 12, background: br ? "#71717a" : BLUE }} />
+            </span>
+            <span className="min-w-0" style={{ paddingBottom: last ? 2 : br ? 14 : 18, fontSize: br ? 12.5 : 16, fontWeight: br ? 600 : 700, lineHeight: 1.2, color: br ? (r.long ? AMBER : "#a1a1aa") : "#f4f4f5" }}>
+              {br ? `Break · ${r.minutes} min` : r.label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Your recent nights, this one, and where the next ones are likely to land.
+function TrendChart({ values, usual, range, fmt }) {
+  const all = [...values, ...(range ? [range.lo, range.hi] : []), ...(usual != null ? [usual] : [])];
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.12; lo -= pad; hi += pad;
+  const y = (v) => 138 - ((v - lo) / (hi - lo)) * 120;
+  const x0 = 44, x1 = 204, n = values.length;
+  const x = (i) => (n === 1 ? x1 : x0 + (i * (x1 - x0)) / (n - 1));
+  const last = n - 1, lastY = y(values[last]);
+  const ticks = [0, 1, 2, 3].map((k) => lo + ((hi - lo) * k) / 3);
+  const hw = range ? Math.max(range.hi - range.mid, range.mid - range.lo) : 0;
+  const bx = [230.7, 257.3, 284], grow = [0.5, 0.75, 1];
+  const up = range ? bx.map((px, k) => `${px},${y(range.mid + hw * grow[k])}`) : [];
+  const dn = range ? bx.map((px, k) => `${px},${y(range.mid - hw * grow[k])}`).reverse() : [];
+  return (
+    <svg viewBox="0 0 300 170" width="100%" role="img" aria-label="Your recent nights and where the next ones are heading" className="block">
+      {ticks.map((t, k) => <g key={k}><line x1="34" y1={y(t)} x2="292" y2={y(t)} stroke={k === 0 ? "#3f3f46" : "#26262a"} /><text x="28" y={y(t) + 3} fontSize="10" textAnchor="end" fill="#a1a1aa">{fmt(t)}</text></g>)}
+      {range && <rect x="190.7" y="14" width="101.3" height="124" fill={BLUE} fillOpacity="0.06" />}
+      {range && <line x1="190.7" y1="14" x2="190.7" y2="138" stroke="#52525b" strokeDasharray="2 3" />}
+      {range && <polygon points={`${x1},${lastY} ${up.join(" ")} ${dn.join(" ")}`} fill={BLUE} fillOpacity="0.24" />}
+      {usual != null && <line x1="34" y1={y(usual)} x2={range ? 190.7 : 292} y2={y(usual)} stroke="#a1a1aa" strokeOpacity="0.7" strokeDasharray="3 4" />}
+      <polyline points={values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke={GREEN} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      {range && <polyline points={`${x1},${lastY} ${bx.map((px) => `${px},${y(range.mid)}`).join(" ")}`} fill="none" stroke={BLUE} strokeWidth="2.5" strokeDasharray="5 4" />}
+      {values.map((v, i) => i < last && <circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill={GREEN} />)}
+      <circle cx={x(last)} cy={lastY} r="6.5" fill={GREEN} stroke="#0b0b0c" strokeWidth="2" />
+      <text x={x(last)} y={lastY - 12} fontSize="11" fontWeight="800" textAnchor="middle" fill={GREEN}>{fmt(values[last])}</text>
+      {range && <circle cx="284" cy={y(range.mid)} r="4" fill={BLUE} />}
+      <text x={n > 1 ? 44 : 60} y="157" fontSize="10" textAnchor="middle" fill="#a1a1aa">{n > 1 ? "earlier" : ""}</text>
+      <text x={x1} y="157" fontSize="10" fontWeight="800" textAnchor="middle" fill="#f4f4f5">this night</text>
+      {range && <text x="278" y="157" fontSize="10" textAnchor="middle" fill="#a1a1aa">next</text>}
+    </svg>
+  );
+}
+
+const Legend = ({ items }) => (
+  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-white/50">
+    {items.map(([c, t, kind]) => <span key={t} className="flex items-center gap-1.5">{kind === "dash" ? <span className="w-3.5 border-t-2 border-dashed" style={{ borderColor: c }} /> : kind === "dot" ? <span className="w-3.5 border-t-2 border-dotted" style={{ borderColor: c }} /> : kind === "band" ? <span className="w-2.5 h-2 rounded-sm" style={{ background: c, opacity: 0.4 }} /> : <span className="w-2 h-2 rounded-full" style={{ background: c }} />}{t}</span>)}
+  </div>
+);
+
+const MoneyLine = ({ k, v, c, big }) => (
+  <div className="flex items-baseline justify-between py-2.5 border-b border-[#26262a]">
+    <span className="text-[14.5px] text-white/80">{k}</span>
+    <span className="font-extrabold" style={{ color: c, fontSize: big ? 24 : 16 }}>{v}</span>
+  </div>
+);
+
+const signed = (n, plus = true) => `${n < 0 ? "−" : plus ? "+" : ""}${usd(Math.abs(Math.round(n)))}`;
 
 export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
   const { user } = useAuth();
@@ -154,7 +219,9 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
     const metric = capacity && now.fill != null && prior.filter((n) => n.fill != null).length >= 2 ? "fill" : "people";
     const series = [...prior.map((n) => n[metric]).filter((v) => v != null), ...(now[metric] != null ? [now[metric]] : [])];
     const rangeVals = [...prior.map((n) => n[metric]), now[metric]];
-    return { capacity, now, usual, metric, series, range: rangeOf(rangeVals), acts: actStrip(gig.bands || []) };
+    const grossVals = [...prior.map((n) => n.gross), now.gross].filter((v) => v != null);
+    const houseVals = [...prior.map((n) => n.house), now.house].filter((v) => v != null);
+    return { capacity, now, usual, metric, series, range: rangeOf(rangeVals), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: rangeOf(grossVals), houseRange: rangeOf(houseVals) };
   }, [load, venues, gig]);
 
   const title = eventTitle(gig);
@@ -165,7 +232,13 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
     const { now, usual, capacity, metric, series, range, acts } = model;
     const hasNumbers = !!(now.people || now.gross);
     const fmt = metric === "fill" ? (v) => `${Math.round(v)}%` : (v) => `${Math.round(v)}`;
+    const { timeline, grossRange, houseRange } = model;
+    const money$ = (n) => usd(Math.round(n));
+    const kShort = (v) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(1).replace(/\.0$/, "")}k` : `$${Math.round(v)}`);
     // 1. Recap
+    const pctNow = metric === "fill" ? pctOver(now.fill, usual.fill) : pctOver(now.people, usual.people);
+    const headline = !pctNow ? "How it went." : pctNow.pct >= 10 ? "A strong night." : pctNow.pct <= -10 ? "A quieter night." : "About a usual night.";
+    const headColor = !pctNow || (pctNow.pct > -10 && pctNow.pct < 10) ? "#f4f4f5" : pctNow.pct >= 10 ? GREEN : AMBER;
     pages.push({
       id: "recap", kicker: "RECAP",
       body: !hasNumbers ? (
@@ -175,19 +248,24 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
         </>
       ) : (
         <>
-          <div className="flex items-baseline gap-3 flex-wrap">
-            <span className="text-[64px] leading-none font-extrabold tracking-tight" style={{ color: BLUE, fontFamily: SCENE_FONT }}>
-              {now.fill != null ? `${now.fill}%` : now.people != null ? now.people : usd(now.gross)}
-            </span>
-            <span className="text-[15px] text-white/60">{now.fill != null ? "of the room full" : now.people != null ? "people came" : "at the door"}</span>
-            <Delta d={now.fill != null ? deltaOf(now.fill, usual.fill, (n) => `${Math.round(n)}`) : now.people != null ? deltaOf(now.people, usual.people) : null} />
+          <div className="flex flex-col gap-1">
+            <div className="text-[30px] leading-[1.05] font-extrabold tracking-tight" style={{ color: headColor, fontFamily: SCENE_FONT }}>{headline}</div>
+            <p className="m-0 text-[14px] leading-snug text-white/60">{storyOf(now, usual)}</p>
           </div>
-          <p className="m-0 text-[16px] leading-snug text-white/85">{storyOf(now, usual)}</p>
-          <div className="grid grid-cols-2 gap-2.5">
-            {now.people != null && <Tile k="People through the door" v={now.people} d={deltaOf(now.people, usual.people)} />}
-            {now.gross != null && <Tile c={now.gross > 0 ? GREEN : undefined} k="Door money" v={usd(now.gross)} d={deltaOf(now.gross, usual.gross, (n) => usd(Math.round(n)))} />}
-            {now.perPerson != null && <Tile c={now.perPerson > 0 ? GREEN : undefined} k="Per person" v={usd(now.perPerson)} d={deltaOf(now.perPerson, usual.perPerson, (n) => usd(Math.round(n * 100) / 100))} />}
-            {now.house != null && <Tile c={now.house >= 0 ? GREEN : RED} k="Left for the house" v={usd(now.house)} d={deltaOf(now.house, usual.house, (n) => usd(Math.round(n)))} />}
+          {now.fill != null ? (
+            <div className="rounded-[20px] border border-[#60A5FA]/45 py-3 px-2" style={{ background: "linear-gradient(180deg, #112340 0%, #141416 100%)" }}>
+              <Ring now={now.fill} usual={usual.fill} />
+            </div>
+          ) : (
+            <div className="rounded-[20px] border border-[#60A5FA]/45 py-5 px-4 flex items-baseline gap-3 flex-wrap" style={{ background: "linear-gradient(180deg, #112340 0%, #141416 100%)" }}>
+              <span className="text-[56px] leading-none font-extrabold" style={{ color: BLUE, fontFamily: SCENE_FONT }}>{now.people != null ? now.people : money$(now.gross)}</span>
+              <span className="text-[15px] text-white/60">{now.people != null ? "people came" : "at the door"}</span>
+            </div>
+          )}
+          <div className="flex flex-col gap-2">
+            {now.people != null && <CompareRow label="People through the door" now={now.people} usual={usual.people} show={(v) => `${Math.round(v)}`} color={BLUE} />}
+            {now.gross != null && <CompareRow label="Door money" now={now.gross} usual={usual.gross} show={money$} color={GREEN} />}
+            {now.house != null && <CompareRow label="Left for the house" now={now.house} usual={usual.house} show={money$} color={now.house >= 0 ? GREEN : RED} />}
           </div>
           {now.people != null && !capacity && <p className="m-0 text-[13px] text-white/45">Add your capacity on your venue profile (Me) to see how full the room got.</p>}
           {usual.n < 2 && <p className="m-0 text-[13px] text-white/45">Comparisons appear once two earlier nights at this venue have numbers.</p>}
@@ -195,30 +273,28 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
       ),
     });
     // 2. The night
-    const money = now.lineup && now.gross ? (() => {
-      const total = now.gross || 1; const costs = now.costs || 0; const acts$ = now.actsEarned || 0; const house = Math.max(0, now.house || 0);
-      return [
-        { pct: Math.max(8, Math.round((costs / total) * 100)), top: usd(costs), bottom: "Costs", bg: "#991B1B", fg: "#f4f4f5" },
-        { pct: Math.max(8, Math.round((acts$ / total) * 100)), top: usd(acts$), bottom: "The acts", bg: RED, fg: "#f4f4f5" },
-        { pct: Math.max(8, Math.round((house / total) * 100)), top: usd(house), bottom: "Left for you", bg: GREEN },
-      ];
-    })() : null;
-    if (acts.length || money) {
+    const lineRows = timeline.length ? timeline : acts.map((a) => ({ time: "", label: a.name, kind: "stop" }));
+    const showMoney = now.gross != null;
+    if (lineRows.length || showMoney) {
       pages.push({
         id: "night", kicker: "THE NIGHT",
         body: (
           <>
-            {acts.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/45">THE ACTS, IN ORDER</span>
-                <Bar segs={acts.map((a, i) => ({ pct: a.pct, top: `${a.minutes}m`, bottom: a.name, bg: ACT_COLORS[i % ACT_COLORS.length] }))} />
-                <span className="text-[13px] text-white/45">Width follows each set's length.</span>
-              </div>
-            )}
-            {money && (
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-extrabold tracking-[0.12em] text-white/45">WHERE THE DOOR MONEY WENT</span>
-                <Bar segs={money} />
+            {lineRows.length > 0 && <Timeline rows={lineRows} />}
+            {showMoney && (
+              <div className="border-t border-[#26262a]">
+                {now.lineup ? (
+                  <>
+                    <MoneyLine k="Costs" v={signed(-(now.costs || 0))} c={RED} />
+                    <MoneyLine k={acts.length > 1 ? `The ${acts.length} acts` : "The act"} v={signed(-(now.actsEarned || 0))} c={RED} />
+                    <MoneyLine k="Left for you" v={signed(now.house || 0)} c={(now.house || 0) >= 0 ? GREEN : RED} big />
+                  </>
+                ) : (
+                  <>
+                    <MoneyLine k="Door money" v={signed(now.gross)} c={GREEN} />
+                    {now.costs != null && <MoneyLine k="Door costs" v={signed(-now.costs)} c={RED} />}
+                  </>
+                )}
               </div>
             )}
           </>
@@ -227,15 +303,34 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
     }
     // 3. Projection
     if (series.length >= 3) {
+      const moneyRows = [
+        grossRange && { k: "Door brings in", s: "Money coming in", v: `+${kShort(grossRange.lo)} to ${kShort(grossRange.hi)}`, c: GREEN },
+        now.lineup && now.costs != null && { k: "Costs and acts", s: "Money going out, about what it was this night", v: signed(-((now.costs || 0) + (now.actsEarned || 0))), c: RED },
+        houseRange && { k: "Left for you", s: "Profit after everything is paid", v: `${houseRange.lo < 0 ? "−" : "+"}${kShort(Math.abs(houseRange.lo))} to ${houseRange.hi < 0 ? "−" : "+"}${kShort(Math.abs(houseRange.hi))}`, c: houseRange.mid >= 0 ? GREEN : RED },
+      ].filter(Boolean);
       pages.push({
         id: "trend", kicker: "PROJECTION",
         body: (
           <>
-            <p className="m-0 text-[15px] text-white/80">{metric === "fill" ? "How full the room got" : "People through the door"}, night by night.</p>
-            <div className="rounded-[14px] border border-[#26262a] bg-[#141416] p-2">
+            <p className="m-0 text-[14px] text-white/70">{metric === "fill" ? "How full the room got" : "People through the door"}, night by night, and where the next ones are heading.</p>
+            <div className="rounded-[14px] border border-[#26262a] bg-[#141416] pt-2.5 px-1.5 pb-1">
               <TrendChart values={series} usual={usual[metric]} range={range} fmt={fmt} />
             </div>
-            <p className="m-0 text-[13px] text-white/45">{range ? "The shaded range comes from your own recent nights. It is not a promise." : "Needs three nights with numbers for a range."}</p>
+            <Legend items={[[GREEN, "Your nights"], ...(usual[metric] != null ? [["#a1a1aa", `Your usual ${fmt(usual[metric])}`, "dot"]] : []), ...(range ? [[BLUE, "Expected", "dash"], [BLUE, `Likely range ${fmt(range.lo)} to ${fmt(range.hi)}`, "band"]] : [])]} />
+            {moneyRows.length > 0 && (
+              <>
+                <div className="text-[11px] font-extrabold tracking-[0.12em] text-white/45 mt-1">NEXT SIMILAR NIGHT, IN DOLLARS</div>
+                <div className="flex flex-col gap-1.5">
+                  {moneyRows.map((r) => (
+                    <div key={r.k} className="flex items-center gap-2.5 rounded-[12px] border border-[#26262a] bg-[#141416] px-3 py-2">
+                      <span className="flex flex-col flex-1 min-w-0"><span className="text-[13px] font-bold text-white">{r.k}</span><span className="text-[11.5px] text-white/50">{r.s}</span></span>
+                      <span className="text-[15px] font-extrabold whitespace-nowrap" style={{ color: r.c }}>{r.v}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            <p className="m-0 text-[12.5px] text-white/40">{range ? "The shaded range comes from your own recent nights. It is not a promise." : "Needs three nights with numbers for a range."}</p>
           </>
         ),
       });
@@ -319,3 +414,5 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
     document.body
   );
 }
+
+export { Ring, CompareRow, Timeline, TrendChart };

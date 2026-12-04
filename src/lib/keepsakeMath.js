@@ -75,11 +75,10 @@ export function storyOf(n, u) {
   let s = parts.join(", and ");
   s = s.charAt(0).toUpperCase() + s.slice(1) + ".";
   const key = n.fill != null && u.fill != null ? "fill" : n.people != null && u.people != null ? "people" : null;
-  if (key) {
-    const d = n[key] - u[key];
-    const unit = key === "fill" ? "points fuller" : "more people";
-    const unitLess = key === "fill" ? "points emptier" : "fewer people";
-    if (Math.abs(d) >= 1) s += ` That is ${Math.round(Math.abs(d))} ${d > 0 ? unit : unitLess} than your usual.`;
+  if (key && u[key] > 0) {
+    const pct = Math.round((Math.abs(n[key] - u[key]) / u[key]) * 100);
+    const up = n[key] > u[key];
+    if (pct >= 1) s += ` That is ${pct}% ${key === "fill" ? (up ? "fuller" : "emptier") : (up ? "more people" : "fewer people")} than your usual.`;
   }
   return s;
 }
