@@ -76,7 +76,7 @@ export default function Focus() {
             <div key={r.chat_key} className="group relative flex items-center gap-2 rounded-[10px] pl-3 pr-2 py-2" style={{ background: "#121214", border: "1px solid #26262a" }}>
               <div className="flex-1 min-w-0 flex flex-col">
                 <div className="flex items-baseline gap-2">
-                  <span className="flex-1 min-w-0 truncate text-[17px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
+                  <span className="flex-1 min-w-0 truncate text-[15px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
                   <span className="text-[10.5px] text-white/30 whitespace-nowrap">{ago(r.updated_at)}</span>
                 </div>
                 <div className="text-[13px] leading-snug text-white/65 break-words">{r.title}</div>
