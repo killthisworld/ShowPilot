@@ -66,7 +66,7 @@ const CX = W * 0.28; // the hole's centre
 const CY = H * 0.5;
 const HOLE_R = 26; // the hole's radius on the board (RS in the tracer)
 // The part of the board the map covers (scripts/trace-portal-map.py).
-const MAP = { x0: 0, x1: 330, y0: 20, y1: 220, rin: 3, rout: 18 };
+const MAP = { x0: 0, x1: 330, y0: 20, y1: 220, rin: 2.5, rout: 18 };
 // The owner's key rings, as bands in the disk (radius: the horizon is 1).
 const RINGS = [{ slots: 22, at: 3.2, half: 0.45 }, { slots: 30, at: 5.5, half: 0.8 }, { slots: 38, at: 9, half: 1.2 }];
 const FALL_MS = 800;
@@ -167,7 +167,11 @@ function loadMap() {
       skyBend.push(smooth(0.25, 1.5, bend) * (1 - smooth(1.5, 2.2, rho)));
       // light bent right round the back (close to the edge) sees sky that
       // isn't on the card: dark
-      skyDim.push(smooth(1.15, 2.3, rho));
+      // Dark right round the hole, but not behind see-through gas further
+      // out: there a dark band read as a shadow, making the ring look like
+      // it curled into the hole where it meets the band.
+      const dim = smooth(1.1, 1.5, rho);
+      skyDim.push(rq ? Math.max(dim, smooth(1.2, 1.3, rho)) : dim);
     }
     return {
       skyIdx: Int32Array.from(skyIdx), skyX: Float32Array.from(skyX), skyY: Float32Array.from(skyY), skyBend: Float32Array.from(skyBend), skyDim: Float32Array.from(skyDim),

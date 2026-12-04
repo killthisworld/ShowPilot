@@ -38,8 +38,9 @@ EL = np.radians(2.2)           # camera height above the disk plane: nearly edge
                                # like Interstellar's Gargantua (a thin straight band
                                # through the middle, the full ring round the hole)
 ROLL = np.radians(-11.0)       # the whole picture tipped, rising to the right
-RIN, ROUT = 3.0, 18.0          # the gas: from the innermost stable orbit out (as in
-                               # Interstellar: a clean gap between the ring and the hole)
+RIN, ROUT = 2.5, 18.0          # the gas: from a little inside the innermost stable
+                               # orbit out (as in Interstellar: a thin dark gap between
+                               # the ring and the hole)
 B_SHADOW = 1.5 * np.sqrt(3.0)  # apparent shadow radius (impact parameter)
 S = RS / B_SHADOW              # board units per unit of impact parameter
 
