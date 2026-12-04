@@ -703,14 +703,9 @@ export default function BandHome() {
                       <span className="h-[28px] flex items-center text-[20px] font-bold tracking-[0.08em] truncate" style={{ fontFamily: SCENE_FONT, color: accent }}>{bankLabel(monthKey)}</span>
                     </div>
                     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-1">
-                      {/* Job 538: the month columns show even before the first show (a
-                          newly added venue or act), with the add button in the first month. */}
-                      {monthGigs.length === 0 && (sortedGigs.length === 0 && ci === 0 ? (
-                        <button type="button" onClick={handleCreateEvent} className="mx-1 mt-1 rounded-xl border border-dashed border-[#2a2a2a] hover:border-[#8CFF3D]/50 py-6 flex flex-col items-center gap-2 text-white/40 hover:text-white transition-colors">
-                          <Plus className="w-6 h-6" style={{ color: accountStyle.color }} />
-                          <span className="text-[15px]">No shows yet · add the first one</span>
-                        </button>
-                      ) : <p className="px-1 pt-1 text-[14px] text-white/30">No events</p>)}
+                      {/* Job 538: the month columns show even before the first show. An
+                          empty month stays empty (Jay, 2026-12-04): shows are added with
+                          the New event button at the top right. */}
                       {monthGigs.map((g) => {
                         const typeColor = eventTypeColor(g.event_type);
                         const color = typeColor || (g.is_owned ? "#8CFF3D" : "#F472B6");
