@@ -70,8 +70,7 @@ const MAP = { x0: 0, x1: 330, y0: 20, y1: 220, rin: 2.5, rout: 18 };
 // The owner's key rings, as bands in the disk (radius: the horizon is 1).
 const RINGS = [{ slots: 22, at: 3.2, half: 0.45 }, { slots: 30, at: 5.5, half: 0.8 }, { slots: 38, at: 9, half: 1.2 }];
 const FALL_MS = 800;
-// Idle: the inner edge goes round about once a minute; outer gas slower.
-const SPIN = 0.25;
+const SPIN = 0.7; // the inner gas goes round about every 8 seconds, the outer slower
 const NOISE_BINS = 96;
 const NOISE_N = 1024;
 
@@ -272,31 +271,65 @@ function paint(map, own, L, px, t) {
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const rgb01 = (hex) => hexRgb(hex).map((v) => (v / 255).toFixed(3));
 
-// The space behind it: clouds and stars, from the seed.
+// The space behind it: clouds and stars, from the seed. Stars are mostly
+// faint and a few bright, a little warm or cool (on dark cards), some in
+// clusters; the brighter ones glow and twinkle.
+const STAR_TINTS = ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#D8E6FF", "#D8E6FF", "#FFF0D6", "#FFD9B5"];
 function useSky(seedText) {
   return useMemo(() => {
     const base = hashString(seedText || "showpilot");
     const sb = hashString(`${seedText || "showpilot"}stars`);
-    const stars = Array.from({ length: 190 }, (_, i) => ({
-      x: seededRandom(sb + i * 7) * W,
-      y: seededRandom(sb + i * 13) * H,
-      r: 0.25 + Math.pow(seededRandom(sb + i * 17), 3) * 1.1,
-      o: 0.2 + seededRandom(sb + i * 23) * 0.75,
-    }));
+    const R = (k) => seededRandom(sb + k);
+    const twinkle = (k) => ({ dur: 2.4 + R(k) * 4, delay: -R(k + 1) * 6 });
+    const star = (x, y, u, k) => {
+      const r = 0.16 + Math.pow(u, 5) * 1.35;
+      return {
+        x, y, r,
+        o: Math.min(1, 0.22 + (r - 0.16) * 0.7 + R(k + 3) * 0.25),
+        tint: STAR_TINTS[Math.floor(R(k + 5) * STAR_TINTS.length)],
+        tw: r > 0.5 || R(k + 7) < 0.18 ? twinkle(k + 9) : null,
+      };
+    };
+    const stars = Array.from({ length: 240 }, (_, i) => star(R(i * 7) * W, R(i * 13) * H, R(i * 17), i * 31));
+    // Clusters: a dense knot of small stars with a faint haze, away from the
+    // hole and the words.
+    const spots = [[300, 26], [355, 222], [190, 214], [36, 30], [250, 34], [42, 214]];
+    const pick = Math.floor(R(4001) * spots.length);
+    const clusters = [spots[pick], spots[(pick + 2 + Math.floor(R(4003) * 3)) % spots.length]].map(([cx, cy], c) => {
+      const spread = 7 + R(4005 + c) * 6;
+      const members = Array.from({ length: 70 }, (_, i) => {
+        const k = 5000 + c * 997 + i * 11;
+        const a = R(k) * Math.PI * 2; const d = Math.sqrt(-2 * Math.log(Math.max(1e-6, R(k + 1)))) * spread * 0.6;
+        return star(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, R(k + 2) * 0.82, k);
+      });
+      return { cx, cy, spread, members };
+    });
+    // The brightest few, with soft spikes.
     const glints = Array.from({ length: 5 }, (_, i) => ({
-      x: seededRandom(sb + i * 71 + 3) * W,
-      y: seededRandom(sb + i * 89 + 5) * H,
-      l: 5 + seededRandom(sb + i * 5) * 7,
+      x: R(i * 71 + 3) * W,
+      y: R(i * 89 + 5) * H,
+      l: 4 + R(i * 5) * 6,
+      tw: twinkle(i * 19 + 700),
     }));
+    // Shooting stars: two, each crossing now and then, high up (above the
+    // words, which start about a quarter of the way down).
+    // (the first one a few seconds after the card shows: each crosses at
+    // 90% of its cycle)
+    const meteors = [
+      { x: 330 + R(6001) * 30, y: 6 + R(6003) * 8, dur: 9 + R(6005) * 4, at: 2.5 + R(6007) * 2 },
+      { x: 150 + R(6011) * 50, y: 8 + R(6013) * 12, dur: 13 + R(6015) * 5, at: 8 + R(6017) * 3 },
+    ].map((m) => ({ ...m, delay: m.at - 0.9 * m.dur }));
     // Extra faint stars near the hole, only drawn bent round it.
     const near = Array.from({ length: 260 }, (_, i) => {
-      const a = seededRandom(sb + i * 41 + 9) * Math.PI * 2;
-      const d = HOLE_R * (1.05 + Math.pow(seededRandom(sb + i * 43 + 11), 1.6) * 2.6);
-      return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, r: 0.15 + seededRandom(sb + i * 47) * 0.35, o: 0.12 + seededRandom(sb + i * 53) * 0.4 };
+      const a = R(i * 41 + 9) * Math.PI * 2;
+      const d = HOLE_R * (1.05 + Math.pow(R(i * 43 + 11), 1.6) * 2.6);
+      return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, r: 0.15 + R(i * 47) * 0.35, o: 0.12 + R(i * 53) * 0.4 };
     });
-    return { stars, glints, near, cloud: base % 97, cloud2: (base >> 5) % 97 };
+    const all = [...stars, ...clusters.flatMap((c) => c.members)];
+    return { stars, clusters, glints, meteors, near, still: all.filter((st) => !st.tw), twinkling: all.filter((st) => st.tw), cloud: base % 97, cloud2: (base >> 5) % 97 };
   }, [seedText]);
 }
+
 
 // The sky bent round the hole: the card's own sky (its SVG, drawn into a
 // canvas) seen through the traced map, so stars and clouds near the hole
@@ -339,6 +372,62 @@ async function bendSky(svgEl, map, cv, edge) {
   }
 }
 
+// The moving sky, one frame at time t (seconds): twinkling stars (the
+// brightest with a soft glow and spikes) and, now and then, a shooting
+// star. Stars near the hole are left to the bent stars (paintStars).
+function drawLive(ctx, sky, L, t, still) {
+  const sc = STAR_SCALE;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W * sc, H * sc);
+  ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  const near = (x, y) => Math.hypot(x - CX, y - CY) / (HOLE_R * STAR_OUT);
+  const tw = (st) => (still ? 1 : 0.3 + 0.7 * (0.5 + 0.5 * Math.cos(((t + st.tw.delay) / st.tw.dur) * Math.PI * 2)));
+  for (const st of sky.twinkling) {
+    const fade = smooth(3 / STAR_OUT, 1, near(st.x, st.y));
+    if (fade <= 0) continue;
+    const a = st.o * L.stars * tw(st) * fade;
+    const fill = L.dark ? st.tint : L.ink;
+    if (st.r > 0.6) {
+      const g = ctx.createRadialGradient(st.x, st.y, 0, st.x, st.y, st.r * 3.2);
+      g.addColorStop(0, fill); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = a * 0.45; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(st.x, st.y, st.r * 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = a; ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = L.ink; ctx.fillStyle = L.ink;
+  for (const gl of sky.glints) {
+    const fade = smooth(3 / STAR_OUT, 1, near(gl.x, gl.y));
+    if (fade <= 0) continue;
+    const a = 0.9 * tw(gl) * fade;
+    const g = ctx.createRadialGradient(gl.x, gl.y, 0, gl.x, gl.y, 3.4);
+    g.addColorStop(0, L.ink); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = a * 0.5; ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(gl.x, gl.y, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a; ctx.fillStyle = L.ink;
+    ctx.beginPath(); ctx.arc(gl.x, gl.y, 1.1, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a * 0.5; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(gl.x - gl.l, gl.y); ctx.lineTo(gl.x + gl.l, gl.y); ctx.moveTo(gl.x, gl.y - gl.l); ctx.lineTo(gl.x, gl.y + gl.l); ctx.stroke();
+  }
+  if (still) return;
+  // Shooting stars: each crosses in the last tenth of its cycle.
+  for (const m of sky.meteors) {
+    let p = ((t + m.delay) / m.dur) % 1; if (p < 0) p += 1;
+    if (p < 0.9) continue;
+    const q = (p - 0.9) / 0.1;
+    const x = m.x - 138 * q; const y = m.y + 34.5 * q;
+    const a = Math.min(1, (p - 0.9) / 0.01) * (1 - smooth(0.7, 1, q));
+    const g = ctx.createLinearGradient(x, y, x + 26, y - 6.5);
+    g.addColorStop(0, L.ink); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = a; ctx.strokeStyle = g; ctx.lineWidth = 0.7; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 26, y - 6.5); ctx.stroke();
+    ctx.fillStyle = L.ink;
+    ctx.beginPath(); ctx.arc(x, y, 0.7, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // Stars near the hole, bent round it (a point lens: each star shows as an
 // arc pushed out from the hole, longer the closer it is to the ring, plus a
 // faint second image on the far side, inside the ring). The bending eases
@@ -353,6 +442,7 @@ function paintStars(sky, L, cv) {
   const tE = HOLE_R * 1.5; // the Einstein ring
   const all = [
     ...sky.stars.map((s) => ({ ...s, o: s.o * L.stars })),
+    ...sky.clusters.flatMap((c) => c.members).map((s) => ({ ...s, o: s.o * L.stars })),
     ...sky.glints.map((g) => ({ x: g.x, y: g.y, r: 1.1, o: 0.85 })),
     ...sky.near.map((s) => ({ ...s, o: s.o * L.stars })),
   ];
@@ -456,6 +546,7 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
   const bloomRef = useRef(null);
   const skyRef = useRef(null);
   const starsRef = useRef(null);
+  const liveRef = useRef(null);
   const ringRef = useRef(null);
   const svgRef = useRef(null);
   const timers = useRef([]);
@@ -477,11 +568,16 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
       for (let i = 0; i < map.shadow.length; i++) px[map.shadow[i] * 4 + 3] = map.cover[i];
       if (ringRef.current) paintRing(map, L, ringRef.current);
       if (starsRef.current) paintStars(sky, L, starsRef.current);
+      const live = liveRef.current;
+      const lctx = live ? (live.width = W * STAR_SCALE, live.height = H * STAR_SCALE, live.getContext("2d")) : null;
+      const skyStart = performance.now();
+      if (lctx) drawLive(lctx, sky, L, 0, reduced);
       if (skyRef.current && svgRef.current) bendSky(svgRef.current, map, skyRef.current, L.dark ? [0, 0, 0] : hexRgb(L.bg)).catch(() => {});
       let cost = 0; let frames = 0; let step = 1 / 24;
       const draw = () => {
         const t0 = performance.now();
         paint(map, own, L, px, turned);
+        if (lctx && !reduced) drawLive(lctx, sky, L, (performance.now() - skyStart) / 1000, false);
         // A slow phone: turn more slowly rather than hog it.
         cost += performance.now() - t0; frames++;
         if (frames === 20 && cost / frames > 12) step = 1 / 12;
@@ -559,6 +655,10 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
             <stop offset="1" stopColor="#fff" />
           </radialGradient>
           <mask id={`${id}smk`}><rect width={W} height={H} fill={`url(#${id}sm)`} /></mask>
+          <radialGradient id={`${id}haze`}>
+            <stop offset="0" stopColor={L.ink} stopOpacity={L.dark ? 0.2 : 0.1} />
+            <stop offset="1" stopColor={L.ink} stopOpacity="0" />
+          </radialGradient>
         </defs>
         <rect width={W} height={H} fill={L.bg} />
         <g mask={`url(#${id}mk)`}>
@@ -566,15 +666,21 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
           <rect width={W} height={H} filter={`url(#${id}n2)`} opacity={L.nebOp[1]} />
         </g>
         <g mask={`url(#${id}smk)`}>
-          {sky.stars.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(2)} fill={L.ink} opacity={(s.o * L.stars).toFixed(2)} />)}
-          {sky.glints.map((g, i) => (
-            <g key={i} opacity="0.85">
-              <circle cx={g.x} cy={g.y} r="1.3" fill={L.ink} />
-              <path d={`M${g.x - g.l} ${g.y}H${g.x + g.l}M${g.x} ${g.y - g.l}V${g.y + g.l}`} stroke={L.ink} strokeWidth="0.5" opacity="0.55" />
-            </g>
+          {/* Clusters: a faint haze, then their stars (the still ones; the
+              twinkling ones are on their own layer below). */}
+          {sky.clusters.map((c, i) => (
+            <circle key={`h${i}`} cx={c.cx} cy={c.cy} r={c.spread * 2.4} fill={`url(#${id}haze)`} />
+          ))}
+          {sky.still.map((st, i) => (
+            <circle key={i} cx={st.x.toFixed(1)} cy={st.y.toFixed(1)} r={st.r.toFixed(2)} fill={L.dark ? st.tint : L.ink} opacity={+(st.o * L.stars).toFixed(2)} />
           ))}
         </g>
       </svg>
+
+      {/* The moving sky on its own canvas, drawn in the same loop as the
+          gas: twinkling stars, the brightest with soft spikes, and the
+          shooting stars. */}
+      <canvas ref={liveRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" />
 
       {/* The hole. Tapped: it grows until it swallows the card. */}
       <span
