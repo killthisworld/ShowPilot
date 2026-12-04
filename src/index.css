@@ -6,6 +6,8 @@
 
 @layer base {
   :root {
+    /* A dark app: browsers don't darken it again (job 537). */
+    color-scheme: dark;
     --background: 0 0% 5%;
     --foreground: 0 0% 95%;
     --card: 0 0% 8%;

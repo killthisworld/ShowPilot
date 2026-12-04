@@ -1,11 +1,24 @@
-import React from "react";
-import { ChevronRight } from "lucide-react";
-import Soundwave from "@/components/showpilot/Soundwave";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { hashString, seededRandom } from "@/lib/constellation";
+import portalMapUrl from "@/assets/portal-map.webp";
+import portalMap2Url from "@/assets/portal-map-2.webp";
+import portalSkyUrl from "@/assets/portal-map-sky.webp";
+import portalBackUrl from "@/assets/portal-map-back.webp";
+import portalTiltUrl from "@/assets/portal-map-tilt.webp";
 
-// The back of a venue's or an act's digital card (jobs 532, 536): a booking
-// link in the card's soundwave style. Venues and acts pick from their own
-// colour (blue for a venue, red for an artist / management), black, white
-// or green; techs keep the logbook back and its three styles.
+// The back of a venue's or an act's digital card (jobs 532, 536, 537): a
+// booking portal. A black hole on the left, deep space behind it, and TAP
+// TO / BOOK A DATE on the right. The hole's shape is real: light bent round
+// a black hole, ray-traced once into src/assets/portal-map*.webp (made by
+// scripts/trace-portal-map.py). The card paints its disk from that map: hot
+// and bright where it turns towards you, the far side bent over the top and
+// under the bottom, streaked like gas, with the owner's own access-key arcs
+// (the same as SkyKey's) as the bright bands in it. The whole card is the
+// link: tapping it spins you into the hole, then opens the
+// booking page. Every owner gets their own disk pattern and their own sky.
+// Styles: venues Blue / Black / White / Green, acts Red / Black / White /
+// Green. White and Green are negatives of the space look (ink clouds, black
+// stars). Techs keep the logbook back and its three soundwave styles.
 export const PROFILE_BLUE = "#60A5FA";
 export const PROFILE_RED = "#F87171";
 
@@ -16,10 +29,16 @@ const BASE = {
 };
 
 // The styles a card can pick, by whose it is ("venue", "act" or "tech").
+// bg / wave: the picker swatch's background and its mark.
 export function waveStyles(kind) {
   if (kind === "tech") return BASE;
   const c = kind === "venue" ? PROFILE_BLUE : PROFILE_RED;
-  return { accent: { bg: `linear-gradient(140deg, ${c}33, transparent 80%), #0b0b0b`, wave: c, label: kind === "venue" ? "Blue" : "Red" }, ...BASE };
+  return {
+    accent: { bg: `radial-gradient(circle at 40% 50%, ${c}55, transparent 70%), #020309`, wave: c, label: kind === "venue" ? "Blue" : "Red" },
+    black: { ...BASE.black, bg: "radial-gradient(circle at 40% 50%, #ffffff33, transparent 70%), #000000" },
+    white: { ...BASE.white, bg: "#F4F5F7", label: "White / Black" },
+    green: BASE.green,
+  };
 }
 // The style in use: a venue's or an act's card starts in its own colour.
 export function waveStyleKey(kind, saved) {
@@ -28,40 +47,562 @@ export function waveStyleKey(kind, saved) {
   return kind === "tech" ? "black" : "accent";
 }
 
-// How the booking back looks in each style.
+// How the portal looks in each style.
 function look(kind, key) {
   const c = kind === "venue" ? PROFILE_BLUE : PROFILE_RED;
-  const deep = kind === "venue" ? "#2563EB" : "#DC2626";
+  const deep = kind === "venue" ? "#1D4ED8" : "#9F1239";
   switch (key) {
-    case "black": return { bg: "#000000", wave: "#FFFFFF", waveOpacity: 0.9, text: "#FFFFFF", sub: "rgba(255,255,255,0.75)", kicker: c, btnBg: c, btnText: "#0b0b0b", border: "#222" };
-    case "white": return { bg: "#FFFFFF", wave: "#000000", waveOpacity: 0.85, text: "#0b0b0b", sub: "rgba(11,11,11,0.7)", kicker: deep, btnBg: "#0b0b0b", btnText: "#FFFFFF", border: "#ddd" };
-    case "green": return { bg: "#8CFF3D", wave: "#000000", waveOpacity: 0.85, text: "#0b0b0b", sub: "rgba(11,11,11,0.72)", kicker: "#0b0b0b", btnBg: "#0b0b0b", btnText: "#8CFF3D", border: "#8CFF3D" };
-    default: return { bg: `linear-gradient(140deg, ${c}33, transparent 80%), #0b0b0b`, wave: c, waveOpacity: 0.6, text: "#FFFFFF", sub: "rgba(255,255,255,0.75)", kicker: c, btnBg: c, btnText: "#0b0b0b", border: "#222" };
+    case "black": return { dark: true, bg: "#000000", neb: "#9AA0B0", neb2: "#3A3F4A", nebOp: [0.85, 0.6], ink: "#FFFFFF", stars: 0.9, disk: "#FFFFFF", hot: "#FFFFFF", tap: "rgba(255,255,255,0.62)", book: "#FFFFFF", glow: "#FFFFFF", border: "#222222" };
+    case "white": return { dark: false, bg: "#F4F5F7", neb: "#2A2F3A", neb2: "#000000", nebOp: [0.5, 0.32], ink: "#000000", stars: 0.85, disk: "#000000", hot: "#000000", tap: "rgba(0,0,0,0.55)", book: "#0B0B0B", glow: null, border: "#DDDDDD" };
+    case "green": return { dark: false, bg: "#8CFF3D", neb: "#0F3D00", neb2: "#000000", nebOp: [0.5, 0.3], ink: "#000000", stars: 0.8, disk: "#000000", hot: "#000000", tap: "rgba(0,0,0,0.6)", book: "#0B0B0B", glow: null, border: "#8CFF3D" };
+    default: return { dark: true, bg: "#020309", neb: c, neb2: deep, nebOp: [0.85, 0.6], ink: "#FFFFFF", stars: 1, disk: c, hot: "#FFFFFF", tap: c, book: "#FFFFFF", glow: c, border: "#141826" };
   }
 }
 
-// kind: "venue" | "act"; style: the saved soundwave_template; line: the
-// sub line under the name; onClick: open the booking page (none: a preview).
-export default function CardBookingBack({ kind, style, seed, name, line, onClick, title, className = "", shadow = "shadow-2xl" }) {
-  const L = look(kind, waveStyleKey(kind, style));
+// The card is drawn on a 384 x 240 board (16:10) and scales with the card.
+const W = 384;
+const H = 240;
+const CX = W * 0.28; // the hole's centre
+const CY = H * 0.5;
+const HOLE_R = 26; // the hole's radius on the board (RS in the tracer)
+// The part of the board the map covers (scripts/trace-portal-map.py).
+const MAP = { x0: 0, x1: 330, y0: 20, y1: 220, rin: 3, rout: 18 };
+// The owner's key rings, as bands in the disk (radius: the horizon is 1).
+const RINGS = [{ slots: 22, at: 3.2, half: 0.45 }, { slots: 30, at: 5.5, half: 0.8 }, { slots: 38, at: 9, half: 1.2 }];
+const FALL_MS = 800;
+// Idle: the inner edge goes round about once a minute; outer gas slower.
+const SPIN = 0.25;
+const NOISE_BINS = 96;
+const NOISE_N = 1024;
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// How bright the gas glows at radius r with Doppler / redshift factor g:
+// evenly bright out to r = 8, then dropping to a faint glow further out (so
+// the ring round the hole has a clean outer edge, as in Interstellar, while
+// the band, seen edge-on, still reaches far, fading out as it reaches the
+// words), brighter where it comes at you
+// (real gas would be g^4; a gentler g^1.8 keeps the far side lit).
+const glow = (r, g) => Math.pow(r / 2.6, -0.8) * smooth(MAP.rin, MAP.rin + 0.5, r) * (1 - 0.92 * smooth(8, 11, r)) * (1 - smooth(11, 15.5, r)) * Math.pow(g, 1.8);
+
+// How much brighter gas looks for how steeply the light crosses it (c:
+// |cos| x 255): a thin sheet seen edge-on glows far brighter than seen face
+// on. That's what makes the band through the middle bright and the ring
+// round the hole fine.
+const slab = (c) => Math.pow(Math.max(c / 255, 0.05), -0.7) * 0.8;
+
+// The traced map, loaded once for every card on the page.
+let mapPromise = null;
+const loadImage = (url) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = url;
+});
+const pixels = (img) => {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  return x.getImageData(0, 0, c.width, c.height).data;
+};
+function loadMap() {
+  if (mapPromise) return mapPromise;
+  mapPromise = Promise.all([loadImage(portalMapUrl), loadImage(portalMap2Url), loadImage(portalSkyUrl), loadImage(portalBackUrl), loadImage(portalTiltUrl)]).then(([ia, ib, ic, id, ie]) => {
+    const w = ia.naturalWidth; const h = ia.naturalHeight;
+    const A = pixels(ia); const B = pixels(ib); const C = pixels(ic); const Dm = pixels(id); const Em = pixels(ie);
+    const cw = ic.naturalWidth;
+    const shadow = []; const cover = []; const idx = []; const em = []; const om = []; const phi = []; const bin = []; const ring = []; const band = []; const back = [];
+    const em2 = []; const om2 = []; const phi2 = []; const bin2 = [];
+    for (let i = 0, n = w * h; i < n; i++) {
+      const o = i * 4;
+      if (!A[o + 3]) continue;
+      const rq = (A[o] << 8) | A[o + 1];
+      if (!rq) { shadow.push(i); cover.push(B[o + 2]); continue; }
+      const r = MAP.rin + ((rq - 1) / 65534) * (MAP.rout - MAP.rin);
+      const g = 0.2 + (B[o + 1] / 255) * 1.6;
+      // Seen edge-on, light passes through much more gas: brighter.
+      const e = glow(r, g) * slab(Em[o]);
+      // The gas seen through this gas (the far side wrapping under the hole).
+      const r2 = Dm[o] ? MAP.rin + ((Dm[o] - 1) / 254) * (MAP.rout - MAP.rin) : 0;
+      const e2 = Dm[o] ? glow(r2, 0.2 + (Dm[o + 1] / 255) * 1.6) * slab(Em[o + 1]) : 0;
+      // Gas too faint to see isn't painted (keeps each frame quick), unless
+      // the hole is behind it (then it's what keeps that pixel black).
+      if (e + e2 < 0.0015 && B[o + 2] !== 255) continue;
+      idx.push(i);
+      back.push(B[o + 2] === 255 ? 1 : 0);
+      em.push(e);
+      om.push(Math.pow(r, -1.5));
+      phi.push(((A[o + 2] << 8) | B[o]) / 65536);
+      bin.push(((r - MAP.rin) / (MAP.rout - MAP.rin)) * (NOISE_BINS - 1));
+      let ri = -1; let bw = 0;
+      RINGS.forEach((rg, k) => { const t = 1 - ((r - rg.at) / rg.half) ** 2; if (t > bw) { bw = t; ri = k; } });
+      ring.push(ri); band.push(bw);
+      if (Dm[o]) {
+        em2.push(e2); om2.push(Math.pow(r2, -1.5));
+        phi2.push(Dm[o + 2] / 256); bin2.push(((r2 - MAP.rin) / (MAP.rout - MAP.rin)) * (NOISE_BINS - 1));
+      } else { em2.push(0); om2.push(0); phi2.push(0); bin2.push(0); }
+    }
+    // The bent sky: where on the card's sky each pixel's light came from,
+    // and how far that is from where the pixel is (none: no bending to show).
+    const skyIdx = []; const skyX = []; const skyY = []; const skyBend = []; const skyDim = [];
+    for (let i = 0, n = w * h; i < n; i++) {
+      const o = i * 4;
+      const rq = (A[o] << 8) | A[o + 1];
+      if (A[o + 3] && ((!rq && B[o + 2] === 255) || (rq && B[o + 2] === 255))) continue; // all hole, or gas with the hole behind
+      const oc = ((((i / w) | 0) >> 1) * cw + Math.min(cw - 1, (i % w) >> 1)) * 4; // the sky map is half size
+      const qx = (C[oc] << 4) | (C[oc + 1] >> 4); const qy = ((C[oc + 1] & 15) << 8) | C[oc + 2];
+      const sx = (qx / 4095) * 1000 - 300; const sy = (qy / 4095) * 1000 - 300;
+      const bx = MAP.x0 + ((i % w) + 0.5) * ((MAP.x1 - MAP.x0) / w); const by = MAP.y0 + (((i / w) | 0) + 0.5) * ((MAP.y1 - MAP.y0) / h);
+      // Strong bending near the hole, easing off further out (seen this
+      // close, the whole sky would swirl; that reads as a whirlpool, not space).
+      const rho = Math.hypot(bx - CX, by - CY) / HOLE_R;
+      const k = 1 - 0.95 * smooth(1.1, 1.9, rho);
+      const ex = bx + (sx - bx) * k; const ey = by + (sy - by) * k;
+      const bend = Math.hypot(ex - bx, ey - by);
+      if (bend < 0.25 || rho > 2.2) continue;
+      skyIdx.push(i); skyX.push(ex); skyY.push(ey);
+      // alpha (fades out with distance) and how lit (right at the edge the
+      // whole sky is squeezed into a thin dark band)
+      skyBend.push(smooth(0.25, 1.5, bend) * (1 - smooth(1.5, 2.2, rho)));
+      // light bent right round the back (close to the edge) sees sky that
+      // isn't on the card: dark
+      skyDim.push(smooth(1.15, 2.3, rho));
+    }
+    return {
+      skyIdx: Int32Array.from(skyIdx), skyX: Float32Array.from(skyX), skyY: Float32Array.from(skyY), skyBend: Float32Array.from(skyBend), skyDim: Float32Array.from(skyDim),
+      w, h, shadow: Int32Array.from(shadow), cover: Uint8Array.from(cover), idx: Int32Array.from(idx), back: Uint8Array.from(back),
+      em: Float32Array.from(em), om: Float32Array.from(om), phi: Float32Array.from(phi),
+      bin: Float32Array.from(bin), ring: Int8Array.from(ring), band: Float32Array.from(band),
+      em2: Float32Array.from(em2), om2: Float32Array.from(om2), phi2: Float32Array.from(phi2), bin2: Float32Array.from(bin2),
+    };
+  });
+  mapPromise.catch(() => { mapPromise = null; });
+  return mapPromise;
+}
+
+// The owner's own disk: their key's arcs (on / off slots, as SkyKey makes
+// them) and the streaks of gas, both from the seed.
+function ownerDisk(seedText) {
+  const base = hashString(seedText || "showpilot");
+  const slots = RINGS.map((ring, ri) => {
+    const on = Array.from({ length: ring.slots }, (_, i) => seededRandom(base + ri * 997 + i * 31) > 0.38);
+    on[0] = true;
+    return Uint8Array.from(on, Number);
+  });
+  // Smooth both round the disk and across it (so the gas flows in soft
+  // bands, not thin stripes): layers of eased noise, [cells round, cells
+  // across, strength].
+  const noise = new Float32Array(NOISE_BINS * NOISE_N);
+  const ease = (f) => f * f * (3 - 2 * f);
+  [[6, 4, 1], [16, 10, 0.6], [40, 26, 0.35], [90, 50, 0.2]].forEach(([cu, cr, amp], o) => {
+    const lat = (j, b) => seededRandom(base + o * 104729 + b * 7919 + (j % cu) * 13);
+    for (let b = 0; b < NOISE_BINS; b++) {
+      const v = (b / (NOISE_BINS - 1)) * cr; const b0 = Math.floor(v); const fb = ease(v - b0);
+      for (let k = 0; k < NOISE_N; k++) {
+        const u = (k / NOISE_N) * cu; const j = Math.floor(u); const fu = ease(u - j);
+        const a0 = lat(j, b0) * (1 - fu) + lat(j + 1, b0) * fu;
+        const a1 = lat(j, b0 + 1) * (1 - fu) + lat(j + 1, b0 + 1) * fu;
+        noise[b * NOISE_N + k] += amp * (a0 * (1 - fb) + a1 * fb);
+      }
+    }
+  });
+  let lo = Infinity; let hi = -Infinity;
+  noise.forEach((v) => { if (v < lo) lo = v; if (v > hi) hi = v; });
+  for (let i = 0; i < noise.length; i++) noise[i] = (noise[i] - lo) / (hi - lo || 1);
+  return { slots, noise };
+}
+
+// Paint one frame of the disk into `px` (RGBA). t: how far it has turned.
+// The gas streaks at angle ph (turns) and radius bin bf, smooth between
+// samples and between radii.
+function streaks(noise, ph, bf) {
+  const u = ph * NOISE_N; const j = u | 0; const fu = u - j; const j2 = (j + 1) % NOISE_N;
+  const b0 = bf | 0; const fb = bf - b0; const b1 = Math.min(NOISE_BINS - 1, b0 + 1);
+  const n0 = noise[b0 * NOISE_N + j] * (1 - fu) + noise[b0 * NOISE_N + j2] * fu;
+  const n1 = noise[b1 * NOISE_N + j] * (1 - fu) + noise[b1 * NOISE_N + j2] * fu;
+  const n = n0 * (1 - fb) + n1 * fb;
+  return 0.3 + 1.05 * n * Math.sqrt(n); // n^1.5: crisper strands
+}
+
+function paint(map, own, L, px, t) {
+  const [dr, dg, db] = L.diskRgb;
+  const dark = L.dark;
+  for (let k = 0, n = map.idx.length; k < n; k++) {
+    let ph = map.phi[k] - t * map.om[k];
+    ph -= Math.floor(ph);
+    let tex = streaks(own.noise, ph, map.bin[k]);
+    // The owner's key arcs: brighter where an arc is, dimmer in its gaps,
+    // with soft ends.
+    const ri = map.ring[k];
+    if (ri >= 0) {
+      const sl = own.slots[ri]; const ns = RINGS[ri].slots;
+      const v = ph * ns; const s0 = v | 0; const f = v - s0;
+      const here = sl[s0]; const next = sl[(s0 + 1) % ns]; const prev = sl[(s0 + ns - 1) % ns];
+      let on = here;
+      if (f > 0.85) on = here + (next - here) * smooth(0.85, 1.15, f);
+      else if (f < 0.15) on = prev + (here - prev) * smooth(-0.15, 0.15, f);
+      tex *= 1 + map.band[k] * (on * 0.8 - 0.3);
+    }
+    let I = map.em[k] * tex * L.exposure;
+    if (map.em2[k] > 0) {
+      let p2 = map.phi2[k] - t * map.om2[k];
+      p2 -= Math.floor(p2);
+      I += map.em2[k] * streaks(own.noise, p2, map.bin2[k]) * L.exposure * 0.9;
+    }
+    const a = 1 - Math.exp(-I);
+    const o = map.idx[k] * 4;
+    // The hole behind this gas: glowing gas over black, not over space.
+    const hole = map.back[k] === 1;
+    if (dark) {
+      const w = a > 0.6 ? Math.min(1, (a - 0.6) / 0.4) : 0; // white-hot where brightest
+      const m = hole ? Math.min(1, a * 1.5) : 1;
+      px[o] = (dr + (255 - dr) * w) * m; px[o + 1] = (dg + (255 - dg) * w) * m; px[o + 2] = (db + (255 - db) * w) * m;
+      px[o + 3] = hole ? 255 : a * 255;
+    } else {
+      px[o] = 0; px[o + 1] = 0; px[o + 2] = 0; px[o + 3] = hole ? 255 : Math.min(1, a * 1.15) * 255;
+    }
+  }
+}
+
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgb01 = (hex) => hexRgb(hex).map((v) => (v / 255).toFixed(3));
+
+// The space behind it: clouds and stars, from the seed.
+function useSky(seedText) {
+  return useMemo(() => {
+    const base = hashString(seedText || "showpilot");
+    const sb = hashString(`${seedText || "showpilot"}stars`);
+    const stars = Array.from({ length: 190 }, (_, i) => ({
+      x: seededRandom(sb + i * 7) * W,
+      y: seededRandom(sb + i * 13) * H,
+      r: 0.25 + Math.pow(seededRandom(sb + i * 17), 3) * 1.1,
+      o: 0.2 + seededRandom(sb + i * 23) * 0.75,
+    }));
+    const glints = Array.from({ length: 5 }, (_, i) => ({
+      x: seededRandom(sb + i * 71 + 3) * W,
+      y: seededRandom(sb + i * 89 + 5) * H,
+      l: 5 + seededRandom(sb + i * 5) * 7,
+    }));
+    // Extra faint stars near the hole, only drawn bent round it.
+    const near = Array.from({ length: 260 }, (_, i) => {
+      const a = seededRandom(sb + i * 41 + 9) * Math.PI * 2;
+      const d = HOLE_R * (1.05 + Math.pow(seededRandom(sb + i * 43 + 11), 1.6) * 2.6);
+      return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, r: 0.15 + seededRandom(sb + i * 47) * 0.35, o: 0.12 + seededRandom(sb + i * 53) * 0.4 };
+    });
+    return { stars, glints, near, cloud: base % 97, cloud2: (base >> 5) % 97 };
+  }, [seedText]);
+}
+
+// The sky bent round the hole: the card's own sky (its SVG, drawn into a
+// canvas) seen through the traced map, so stars and clouds near the hole
+// smear into arcs. Fades out where the bending is too small to see. If the
+// browser won't let the sky be read back, the card simply goes without.
+async function bendSky(svgEl, map, cv, edge) {
+  const scale = map.w / (MAP.x1 - MAP.x0);
+  const fw = Math.round(W * scale); const fh = Math.round(H * scale);
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute("width", String(fw)); clone.setAttribute("height", String(fh));
+  clone.setAttribute("preserveAspectRatio", "none");
+  clone.removeAttribute("class");
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
+  try {
+    const img = await loadImage(url);
+    const c = document.createElement("canvas");
+    c.width = fw; c.height = fh;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, fw, fh);
+    const src = x.getImageData(0, 0, fw, fh).data;
+    cv.width = map.w; cv.height = map.h;
+    const ctx = cv.getContext("2d");
+    const out = ctx.createImageData(map.w, map.h);
+    const d = out.data;
+    const fold = (v, n) => { v %= 2 * n; if (v < 0) v += 2 * n; return v < n ? v : 2 * n - 1 - v; };
+    for (let k = 0, n = map.skyIdx.length; k < n; k++) {
+      const i = map.skyIdx[k];
+      const sx = fold(Math.round(map.skyX[k] * scale), fw); const sy = fold(Math.round(map.skyY[k] * scale), fh);
+      const j = (sy * fw + sx) * 4; const o = i * 4;
+      // Right at the hole's edge the whole sky is squeezed into a thin band:
+      // dark on a dark card, the card's own colour on a light one (so the
+      // hole keeps a crisp edge).
+      const m = map.skyDim[k];
+      d[o] = edge[0] + (src[j] - edge[0]) * m; d[o + 1] = edge[1] + (src[j + 1] - edge[1]) * m; d[o + 2] = edge[2] + (src[j + 2] - edge[2]) * m;
+      d[o + 3] = Math.max(map.skyBend[k], 1 - m) * 255;
+    }
+    ctx.putImageData(out, 0, 0);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// Stars near the hole, bent round it (a point lens: each star shows as an
+// arc pushed out from the hole, longer the closer it is to the ring, plus a
+// faint second image on the far side, inside the ring). The bending eases
+// off further out, where the card's own (unbent) stars take over.
+const STAR_SCALE = 3; // canvas pixels per board unit
+const STAR_OUT = 3.8; // bent out to this many hole radii
+function paintStars(sky, L, cv) {
+  cv.width = W * STAR_SCALE; cv.height = H * STAR_SCALE;
+  const ctx = cv.getContext("2d");
+  ctx.scale(STAR_SCALE, STAR_SCALE);
+  ctx.lineCap = "round";
+  const tE = HOLE_R * 1.5; // the Einstein ring
+  const all = [
+    ...sky.stars.map((s) => ({ ...s, o: s.o * L.stars })),
+    ...sky.glints.map((g) => ({ x: g.x, y: g.y, r: 1.1, o: 0.85 })),
+    ...sky.near.map((s) => ({ ...s, o: s.o * L.stars })),
+  ];
+  // Tapered: brightest in the middle, thinning out to the ends.
+  const arc = (rad, ang, half, width, alpha) => {
+    if (alpha < 0.02) return;
+    [[1, 0.3, 0.7], [0.55, 0.45, 0.85], [0.22, 0.7, 1]].forEach(([f, a, wf]) => {
+      ctx.globalAlpha = Math.min(1, alpha * a);
+      ctx.lineWidth = width * wf;
+      ctx.beginPath();
+      ctx.arc(CX, CY, rad, ang - half * f, ang + half * f);
+      ctx.stroke();
+    });
+  };
+  ctx.strokeStyle = L.ink;
+  for (const s of all) {
+    const dx = s.x - CX; const dy = s.y - CY;
+    const t = Math.hypot(dx, dy);
+    if (t > HOLE_R * STAR_OUT || t < 0.5) continue;
+    const fade = 1 - smooth(HOLE_R * 3, HOLE_R * STAR_OUT, t); // hand over to the unbent stars
+    const ang = Math.atan2(dy, dx);
+    const root = Math.sqrt(t * t + 4 * tE * tE);
+    const lensK = 1 - smooth(HOLE_R * 2.6, HOLE_R * STAR_OUT, t);
+    const t1 = t + ((t + root) / 2 - t) * lensK;
+    const rho1 = t1 / HOLE_R;
+    const half = (0.01 + 0.5 * Math.exp(-(rho1 - 1.15) * 1.9)) * (0.3 + 0.7 * lensK);
+    const w = Math.max(0.28, s.r * 1.0);
+    arc(t1, ang, half, w, (s.o * fade * 2) / (1 + half * 1.5));
+    // the second image, on the far side, just outside the hole
+    const t2 = (root - t) / 2;
+    if (t2 > HOLE_R * 1.08 && lensK > 0.3) arc(t2, ang + Math.PI, half * 1.3, w * 0.8, s.o * fade * 0.35 * lensK);
+  }
+}
+
+// The photon ring: light that goes round the hole many times before it
+// gets out, a thin bright ring right at the hole's edge, brighter on the
+// side turning towards you. Drawn once.
+function paintRing(map, L, cv) {
+  cv.width = map.w; cv.height = map.h;
+  const ctx = cv.getContext("2d");
+  const out = ctx.createImageData(map.w, map.h);
+  const d = out.data;
+  const sx = (MAP.x1 - MAP.x0) / map.w; const sy = (MAP.y1 - MAP.y0) / map.h;
+  const [dr, dg, db] = L.diskRgb;
+  // The ring is behind the hole's near side: where that gas crosses in
+  // front, it hides the ring, as much as the gas is bright.
+  const hide = new Float32Array(map.w * map.h);
+  for (let k = 0, n = map.idx.length; k < n; k++) {
+    if (map.phi[k] < 0.5) hide[map.idx[k]] = 1 - Math.exp(-map.em[k] * L.exposure * 1.5);
+  }
+  const x0 = Math.max(0, Math.floor((CX - HOLE_R * 1.6 - MAP.x0) / sx)); const x1 = Math.min(map.w, Math.ceil((CX + HOLE_R * 1.6 - MAP.x0) / sx));
+  const y0 = Math.max(0, Math.floor((CY - HOLE_R * 1.6 - MAP.y0) / sy)); const y1 = Math.min(map.h, Math.ceil((CY + HOLE_R * 1.6 - MAP.y0) / sy));
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const dx = MAP.x0 + (x + 0.5) * sx - CX; const dy = MAP.y0 + (y + 0.5) * sy - CY;
+      const rho = Math.hypot(dx, dy) / HOLE_R;
+      if (rho < 0.9 || rho > 1.6) continue;
+      const side = 1 - 0.5 * (dx / (rho * HOLE_R)); // brighter on the left
+      const I = (2.4 * Math.exp(-(((rho - 1.025) / 0.025) ** 2)) + 0.12 * Math.exp(-(((rho - 1.06) / 0.06) ** 2))) * side;
+      const o = (y * map.w + x) * 4;
+      const a = (1 - Math.exp(-I * (L.dark ? 1.4 : 1))) * (1 - hide[y * map.w + x]);
+      if (L.dark) {
+        const w = a > 0.5 ? Math.min(1, (a - 0.5) / 0.5) : 0;
+        d[o] = dr + (255 - dr) * w; d[o + 1] = dg + (255 - dg) * w; d[o + 2] = db + (255 - db) * w;
+      }
+      d[o + 3] = a * 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+// The picker's little mark for a portal style: a tipped ring round a black hole.
+export function HorizonSwatch({ color }) {
+  return (
+    <svg viewBox="0 0 60 40" className="w-full h-full" aria-hidden="true">
+      <ellipse cx="30" cy="20" rx="24" ry="5" fill="none" stroke={color} strokeWidth="2" transform="rotate(-9 30 20)" />
+      <path d="M19 19 A11 11 0 0 1 41 16" fill="none" stroke={color} strokeWidth="3" transform="rotate(-9 30 20)" />
+      <circle cx="30" cy="20" r="8.5" fill="#000" />
+      <path d="M7 24 Q30 29 53 16" fill="none" stroke={color} strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+// kind: "venue" | "act"; style: the saved soundwave_template; name: whose
+// card (for the label only); onClick: open the booking page (none: a preview).
+export default function CardBookingBack({ kind, style, seed, name, onClick, title, className = "", shadow = "shadow-2xl" }) {
+  const styleKey = waveStyleKey(kind, style);
+  const L = useMemo(() => {
+    const l = look(kind, styleKey);
+    return { ...l, diskRgb: hexRgb(l.dark ? l.disk : "#000000"), exposure: l.dark ? 3.6 : 2.8 };
+  }, [kind, styleKey]);
+  const sky = useSky(seed);
+  const own = useMemo(() => ownerDisk(seed), [seed]);
+  const id = `cbb${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [falling, setFalling] = useState(false);
+  const fallingRef = useRef(false);
+  fallingRef.current = falling;
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const bloomRef = useRef(null);
+  const skyRef = useRef(null);
+  const starsRef = useRef(null);
+  const ringRef = useRef(null);
+  const svgRef = useRef(null);
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Paint the disk, and keep it turning while the card is on screen.
+  useEffect(() => {
+    let raf = 0; let alive = true; let seen = true; let last = 0; let turned = 0; let speed = 1;
+    let io = null;
+    loadMap().then((map) => {
+      const cv = canvasRef.current; const bl = bloomRef.current;
+      if (!alive || !cv) return;
+      cv.width = map.w; cv.height = map.h;
+      if (bl) { bl.width = map.w; bl.height = map.h; }
+      const ctx = cv.getContext("2d");
+      const bctx = bl?.getContext("2d");
+      const frame = ctx.createImageData(map.w, map.h);
+      const px = frame.data;
+      for (let i = 0; i < map.shadow.length; i++) px[map.shadow[i] * 4 + 3] = map.cover[i];
+      if (ringRef.current) paintRing(map, L, ringRef.current);
+      if (starsRef.current) paintStars(sky, L, starsRef.current);
+      if (skyRef.current && svgRef.current) bendSky(svgRef.current, map, skyRef.current, L.dark ? [0, 0, 0] : hexRgb(L.bg)).catch(() => {});
+      let cost = 0; let frames = 0; let step = 1 / 24;
+      const draw = () => {
+        const t0 = performance.now();
+        paint(map, own, L, px, turned);
+        // A slow phone: turn more slowly rather than hog it.
+        cost += performance.now() - t0; frames++;
+        if (frames === 20 && cost / frames > 12) step = 1 / 12;
+        ctx.putImageData(frame, 0, 0);
+        if (bctx) { bctx.clearRect(0, 0, map.w, map.h); bctx.drawImage(cv, 0, 0); if (ringRef.current) bctx.drawImage(ringRef.current, 0, 0); }
+      };
+      draw();
+      if (reduced) return;
+      const tick = (now) => {
+        if (!alive) return;
+        raf = requestAnimationFrame(tick);
+        if (!seen || document.hidden) { last = now; return; }
+        const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+        if (dt < step && last) return; // about 24 frames a second is plenty
+        last = now;
+        // Tapped: the disk spins up as you fall in.
+        speed = fallingRef.current ? Math.min(40, speed * 1.25 + 1) : Math.max(1, speed * 0.9);
+        turned += dt * SPIN * speed;
+        draw();
+      };
+      raf = requestAnimationFrame(tick);
+      if (typeof IntersectionObserver !== "undefined" && wrapRef.current) {
+        io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; });
+        io.observe(wrapRef.current);
+      }
+    }).catch(() => {});
+    return () => { alive = false; cancelAnimationFrame(raf); io?.disconnect(); };
+  }, [own, L, sky, reduced]);
+
+  const go = () => {
+    if (!onClick || falling) return;
+    if (reduced) { onClick(); return; }
+    setFalling(true);
+    timers.current.push(setTimeout(() => {
+      onClick();
+      // Still here (the page didn't change): come back out of the hole.
+      timers.current.push(setTimeout(() => setFalling(false), 500));
+    }, FALL_MS));
+  };
+
+  const [r1, g1, b1] = rgb01(L.neb);
+  const [r2, g2, b2] = rgb01(L.neb2);
+  const pct = (v, of) => `${(v / of) * 100}%`;
+  const mapBox = { left: pct(MAP.x0, W), top: pct(MAP.y0, H), width: pct(MAP.x1 - MAP.x0, W), height: pct(MAP.y1 - MAP.y0, H) };
+
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
-      {...(onClick ? { type: "button", onClick, "aria-label": kind === "act" ? `Make an offer to ${name}` : `Book a date at ${name}` } : {})}
+      ref={wrapRef}
+      {...(onClick ? { type: "button", onClick: go, "aria-label": kind === "act" ? `Book a date with ${name || "this act"}` : `Book a date at ${name || "this venue"}` } : {})}
       title={title}
-      className={`w-full rounded-3xl overflow-hidden ${shadow} border aspect-[16/10] relative flex flex-col justify-end p-6 text-left ${className}`}
+      className={`w-full rounded-3xl overflow-hidden ${shadow} border aspect-[16/10] relative block text-left [container-type:inline-size] ${className}`}
       style={{ background: L.bg, borderColor: L.border }}
     >
-      {/* A flat strip, so the soundwave keeps its bars instead of shrinking
-          into a clump (its drawing is made for the strip's shape). */}
-      <span aria-hidden="true" className="absolute top-6 left-6 right-6 h-8" style={{ opacity: L.waveOpacity }}>
-        <Soundwave seed={seed || "pilot"} color={L.wave} bars={56} height={11} />
+      {/* Deep space: clouds and stars, drawn once. */}
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
+        <defs>
+          <filter id={`${id}n1`} x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="5" seed={sky.cloud} />
+            <feColorMatrix type="matrix" values={`0 0 0 0 ${r1} 0 0 0 0 ${g1} 0 0 0 0 ${b1} 2.4 0 0 0 -1.05`} />
+          </filter>
+          <filter id={`${id}n2`} x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.014 0.02" numOctaves="4" seed={sky.cloud2} />
+            <feColorMatrix type="matrix" values={`0 0 0 0 ${r2} 0 0 0 0 ${g2} 0 0 0 0 ${b2} 0 2.6 0 0 -1.15`} />
+          </filter>
+          <radialGradient id={`${id}m`} cx={CX} cy={CY} r={W * 0.75} gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#fff" />
+            <stop offset="0.55" stopColor="#fff" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0.08" />
+          </radialGradient>
+          <mask id={`${id}mk`}><rect width={W} height={H} fill={`url(#${id}m)`} /></mask>
+          {/* Near the hole the stars are drawn bent instead (paintStars). */}
+          <radialGradient id={`${id}sm`} cx={CX} cy={CY} r={HOLE_R * STAR_OUT} gradientUnits="userSpaceOnUse">
+            <stop offset={(3 / STAR_OUT).toFixed(3)} stopColor="#000" />
+            <stop offset="1" stopColor="#fff" />
+          </radialGradient>
+          <mask id={`${id}smk`}><rect width={W} height={H} fill={`url(#${id}sm)`} /></mask>
+        </defs>
+        <rect width={W} height={H} fill={L.bg} />
+        <g mask={`url(#${id}mk)`}>
+          <rect width={W} height={H} filter={`url(#${id}n1)`} opacity={L.nebOp[0]} />
+          <rect width={W} height={H} filter={`url(#${id}n2)`} opacity={L.nebOp[1]} />
+        </g>
+        <g mask={`url(#${id}smk)`}>
+          {sky.stars.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(2)} fill={L.ink} opacity={(s.o * L.stars).toFixed(2)} />)}
+          {sky.glints.map((g, i) => (
+            <g key={i} opacity="0.85">
+              <circle cx={g.x} cy={g.y} r="1.3" fill={L.ink} />
+              <path d={`M${g.x - g.l} ${g.y}H${g.x + g.l}M${g.x} ${g.y - g.l}V${g.y + g.l}`} stroke={L.ink} strokeWidth="0.5" opacity="0.55" />
+            </g>
+          ))}
+        </g>
+      </svg>
+
+      {/* The hole. Tapped: it grows until it swallows the card. */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{ transformOrigin: `${pct(CX, W)} ${pct(CY, H)}`, transform: falling ? "scale(9.5)" : "scale(1)", transition: `transform ${FALL_MS}ms cubic-bezier(.6,0,.9,.3)` }}
+      >
+        <canvas ref={skyRef} className="absolute" style={mapBox} />
+        <canvas ref={starsRef} className="absolute inset-0 w-full h-full" />
+        <span className="absolute rounded-full" style={{ left: pct(CX - 150, W), top: pct(CY - 70, H), width: pct(300, W), height: pct(140, H), background: `radial-gradient(closest-side, ${L.dark ? L.disk : "#000000"}${L.dark ? "22" : "10"}, transparent)` }} />
+        <canvas ref={bloomRef} className="absolute" style={{ ...mapBox, filter: "blur(1.4cqw)", opacity: L.dark ? 0.5 : 0.3, mixBlendMode: L.dark ? "screen" : "multiply" }} />
+        <canvas ref={ringRef} className="absolute" style={mapBox} />
+        <canvas ref={canvasRef} className="absolute" style={mapBox} />
+        {/* Falling in: a smooth black disc over the hole, so it stays round as it grows. */}
+        <span className="absolute rounded-full" style={{ left: pct(CX - HOLE_R, W), top: pct(CY - HOLE_R, H), width: pct(HOLE_R * 2, W), height: pct(HOLE_R * 2, H), background: "radial-gradient(closest-side, #000 94%, transparent)", opacity: falling ? 1 : 0, transition: "opacity 420ms ease-in 140ms" }} />
       </span>
-      <span className="relative text-[10.5px] tracking-[0.16em] font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: L.kicker }}>{kind === "act" ? "BOOK THIS ACT" : "PLAY HERE"}</span>
-      <span className="relative mt-1 text-[28px] leading-none font-extrabold tracking-[0.02em] truncate font-['Barlow_Condensed',sans-serif] uppercase" style={{ color: L.text }}>{name || "ShowPilot"}</span>
-      <span className="relative mt-1.5 text-[13px] truncate" style={{ color: L.sub }}>{line}</span>
-      <span className="relative mt-3 self-start h-10 px-4 rounded-full font-extrabold text-[14px] flex items-center gap-1" style={{ background: L.btnBg, color: L.btnText }}>
-        {kind === "act" ? "Make an offer" : "Book a date"}<ChevronRight className="w-4 h-4" />
+
+      <span
+        className="absolute inset-y-0 right-0 flex flex-col justify-center transition-opacity duration-300"
+        style={{ left: "56.5%", opacity: falling ? 0 : 1 }}
+      >
+        <span className="flex items-center font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: L.tap, fontSize: "max(9px, 2.6cqw)", letterSpacing: "0.42em", gap: "2.6cqw" }}>
+          <span aria-hidden="true" className="block h-px" style={{ width: "5.7cqw", background: L.tap }} />
+          TAP TO
+        </span>
+        <span
+          className="block uppercase"
+          style={{ fontFamily: "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif", color: L.book, fontSize: "15.1cqw", lineHeight: 0.84, letterSpacing: "0.005em", marginTop: "2.6cqw", fontWeight: 800, textShadow: L.glow ? `0 0 7cqw ${L.glow}55` : `0 0 6cqw ${L.bg}` }}
+        >
+          <span className="block whitespace-nowrap">Book</span>
+          <span className="block whitespace-nowrap">a date</span>
+        </span>
       </span>
     </Tag>
   );

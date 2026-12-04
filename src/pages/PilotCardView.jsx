@@ -233,16 +233,15 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
       )}
 
       {showBack && bookBack ? (
-        // The back of a venue's or an act's card is a way to book (jobs 532,
-        // 536): an act's -> Make an offer to them; a venue's -> Book a date
-        // there. In the card's soundwave style.
+        // The back of a venue's or an act's card is a booking portal (jobs 532,
+        // 536, 537): an act's -> an offer to them; a venue's -> a booking
+        // package for a date there. In the card's portal style.
         <div className="w-full max-w-sm">
           <CardBookingBack
             kind={ownerKind}
             style={card.soundwave_template}
             seed={card.user_id || "pilot"}
             name={card.display_name}
-            line={ownerKind === "act" ? "Send an offer: dates, deal, your stage." : venueLine || "Send your booking package for a date."}
             onClick={() => {
               if (modal) { try { sessionStorage.setItem("sp_reopen_card", token); } catch {} }
               navigate(ownerKind === "act" ? `/offer?to=${token}` : `/book?to=${token}`);
