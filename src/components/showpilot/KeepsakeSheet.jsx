@@ -592,7 +592,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
 
   return createPortal(
     <div className="fixed inset-0 z-[65] bg-[#0d0d0d] overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-label="How it went" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div className="max-w-lg lg:max-w-5xl mx-auto pb-16">
+      <div className="max-w-lg lg:max-w-[1360px] mx-auto pb-16">
         <div className="flex items-center px-3 pt-[max(14px,env(safe-area-inset-top))] gap-2">
           <button type="button" onClick={onClose} aria-label="Back" className="w-11 h-11 flex items-center justify-center text-white"><ArrowLeft className="w-[22px] h-[22px]" /></button>
         </div>
@@ -604,13 +604,17 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         {!model ? (
           <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: BLUE + "40", borderTopColor: BLUE }} /></div>
         ) : wide ? (
-          // Two columns that each stack their own cards, so a short card never leaves a hole beside a tall one.
-          <div className="px-6 flex gap-4 items-start">
-            {[0, 1].map((col) => (
-              <div key={col} className="flex-1 min-w-0 flex flex-col gap-4">
-                {pages.filter((_, i) => i % 2 === col).map((p) => <Card key={p.id} accent={ACC} kicker={p.kicker}>{p.body}</Card>)}
-              </div>
-            ))}
+          // Board 18: the whole keepsake on one screen, three cards across, in rows.
+          <div className="px-10 flex flex-col gap-5">
+            {[["recap", "night", "goal"], ["wins", "trend", "ideas"], ["ahead", "keep"]].map((ids) => {
+              const row = ids.map((id) => pages.find((p) => p.id === id)).filter(Boolean);
+              if (!row.length) return null;
+              return (
+                <div key={ids[0]} className="grid gap-5 items-stretch" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                  {row.map((p) => <Card key={p.id} accent={ACC} kicker={`${pages.indexOf(p) + 1} · ${p.kicker}`}>{p.body}</Card>)}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="px-4" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
