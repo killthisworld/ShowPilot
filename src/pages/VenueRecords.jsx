@@ -5,6 +5,7 @@ import { useGoBack } from "@/lib/navHistory";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
+import Achievements from "@/components/showpilot/Achievements";
 import { RecordModal } from "@/components/showpilot/RecordView";
 import { RECORD_KINDS, listVenueRecords, fmtDate, daysLeft } from "@/lib/eventBusiness";
 
@@ -33,6 +34,7 @@ export default function VenueRecords() {
   const [kind, setKind] = useState("all");
   const [q, setQ] = useState("");
   const [view, setView] = useState(null);
+  const [tab, setTab] = useState("records");
 
   useEffect(() => {
     listVenueRecords().then(setRecords).catch((e) => { console.error(e); setErr("Couldn't load your records."); setRecords([]); });
@@ -103,6 +105,12 @@ export default function VenueRecords() {
       </div>
 
       <div className={`mx-auto px-4 pt-4 flex flex-col gap-4 ${desktop ? "max-w-[1180px]" : "max-w-lg"}`}>
+        <div className="flex gap-1.5">
+          {[["records", "Records"], ["ach", "Achievements"]].map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setTab(k)} className="px-4 py-2 rounded-full text-[14px] font-bold" style={tab === k ? { background: C, color: "#0d0d0d" } : { border: "1px solid #2a2a2a", color: "rgba(255,255,255,0.7)" }}>{label}</button>
+          ))}
+        </div>
+        {tab === "ach" ? <Achievements /> : (<>
         <p className="flex items-center gap-1.5 text-[13px] text-white/45"><Lock className="w-3.5 h-3.5 shrink-0" /> Each record is a dated copy that can't be edited. Filing again from the event adds a new version.</p>
 
         {coiAlerts.length > 0 && (
@@ -182,6 +190,7 @@ export default function VenueRecords() {
             </button>
           </div>
         )}
+        </>)}
       </div>
 
       <RecordModal record={view} versions={view ? versionsOf(view) : []} onClose={() => setView(null)} />

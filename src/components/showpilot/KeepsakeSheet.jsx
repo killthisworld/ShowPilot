@@ -14,6 +14,8 @@ import { accountTypeOf } from "@/lib/accountTypeStyle";
 import { useActs } from "@/lib/acts";
 import { timelineOf, pctOver } from "@/lib/keepsakeTimeline";
 import { winsAndSlips } from "@/lib/keepsakeWins";
+import { ideasFor, checkGoal, goalForNight, worthSaving, snapshotOf, EXCEED_PCT } from "@/lib/keepsakeIdeas";
+import { GoalPage, IdeasPage, KeepPage } from "@/components/showpilot/KeepsakeGoals";
 
 // The event sheet imports this file, so it is loaded lazily to avoid a loop.
 const EventOverviewSheet = lazy(() => import("@/components/showpilot/EventOverviewSheet"));
@@ -207,6 +209,33 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const [idx, setIdx] = useState(0);
   const touch = useRef(null);
   const [openGig, setOpenGig] = useState(null);
+  const [goals, setGoals] = useState(null); // this account's goals (null while loading)
+  const [savedRow, setSavedRow] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [goalErr, setGoalErr] = useState("");
+  const persisted = useRef("");
+  useEffect(() => {
+    if (!user || !gig?.id) return;
+    let off = false;
+    (async () => {
+      const [g, sv] = await Promise.all([
+        supabase.from("keepsake_goals").select("*").order("created_at", { ascending: true }),
+        supabase.from("saved_nights").select("*").eq("show_id", gig.id).maybeSingle(),
+      ]);
+      if (off) return;
+      if (g.error) console.error(g.error);
+      setGoals(g.data || []);
+      setSavedRow(sv.data || null);
+    })();
+    return () => { off = true; };
+  }, [user, gig?.id]);
+  const addGoal = async (i) => {
+    setBusy(true); setGoalErr("");
+    const { data, error } = await supabase.from("keepsake_goals").insert({ idea_key: i.key || i.idea_key, title: i.title, metric: i.metric, target: i.target, comparator: i.comparator, source_show: gig.id, source_date: gig.date }).select().single();
+    setBusy(false);
+    if (error) { console.error(error); setGoalErr("Couldn't save that goal. Try again."); return; }
+    setGoals((cur) => [...(cur || []), data]);
+  };
   const openNight = async (r) => {
     if (r.venue_info !== undefined) { setOpenGig(r); return; } // a whole event already
     const { data, error } = await supabase.from("shows").select("*").eq("id", r.id).maybeSingle();
@@ -312,6 +341,8 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const dateText = gig.date ? new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "";
 
   const pages = [];
+  let goalCtx = null; // { goal, status } for the keepsake
+  let toPersist = null; // an open goal this night can settle
   if (model) {
     const { now, usual, capacity, metric, series, range, acts } = model;
     const hasNumbers = !!(now.people || now.gross || now.pay || now.merch || now.tickets);
@@ -399,7 +430,18 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         ),
       });
     }
-    // 3. Wins and slips
+    // 3. Goal (only when an earlier night's goal can be checked on this one)
+    const nightTasks = artistSide ? (gig.tasks || []).filter((t) => t.section === "manager") : gig.tasks;
+    const goalNow = goals ? goalForNight(goals, gig, now, nightTasks) || goals.find((g) => g.checked_show === gig.id && g.status !== "open" && g.status !== "retired") || null : null;
+    const goalRes = goalNow ? (goalNow.status === "open" ? checkGoal(goalNow, now, nightTasks) : { value: Number(goalNow.result), status: goalNow.status }) : null;
+    if (goalNow && goalRes) {
+      goalCtx = { ...goalNow, status: goalRes.status };
+      if (goalNow.status === "open") toPersist = { id: goalNow.id, status: goalRes.status, value: goalRes.value };
+      const again = () => addGoal({ ...goalNow, key: goalNow.idea_key });
+      const raise = () => addGoal({ ...goalNow, key: goalNow.idea_key, target: Math.ceil(Number(goalNow.target) * (1 + EXCEED_PCT / 100)) });
+      pages.push({ id: "goal", kicker: "YOUR GOAL", body: <GoalPage goal={goalNow} result={goalRes} busy={busy} onAgain={again} onRaise={raise} onPick={() => { const i = pages.findIndex((p) => p.id === "ideas"); if (i >= 0) setIdx(i); }} /> });
+    }
+    // 4. Wins and slips
     {
       const ws = winsAndSlips({ now, usual, role: artistSide ? "artist" : "venue", tasks: artistSide ? (gig.tasks || []).filter((t) => t.section === "manager") : gig.tasks });
       if (ws.wins.length || ws.slips.length) pages.push({ id: "wins", kicker: "WINS AND SLIPS", body: <WinsSlips wins={ws.wins} slips={ws.slips} /> });
@@ -442,7 +484,16 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         ),
       });
     }
-    // 4. Looking ahead
+    // 5. Ideas for next time
+    const ideas = ideasFor({ now, usual, role: artistSide ? "artist" : "venue", tasks: nightTasks, goals: goals || [] });
+    const mineHere = (goals || []).filter((g) => g.source_show === gig.id);
+    if (goals && ideas.length) {
+      pages.push({ id: "ideas", kicker: "IDEAS FOR NEXT TIME", body: (<>
+        <IdeasPage ideas={ideas} accent={ACC} pickedKeys={new Set(mineHere.map((g) => g.idea_key))} onPick={addGoal} />
+        {goalErr && <p className="m-0 text-[13px]" style={{ color: RED }}>{goalErr}</p>}
+      </>) });
+    }
+    // 6. Looking ahead
     if (load.upcoming.length) {
       pages.push({
         id: "ahead", kicker: "LOOKING AHEAD",
@@ -473,6 +524,36 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         ),
       });
     }
+  }
+
+  useEffect(() => {
+    if (!toPersist || persisted.current === toPersist.id) return;
+    persisted.current = toPersist.id;
+    supabase.from("keepsake_goals").update({ status: toPersist.status, result: toPersist.value, checked_show: gig.id, checked_at: new Date().toISOString() }).eq("id", toPersist.id).then(({ error }) => {
+      if (error) { console.error(error); persisted.current = ""; return; }
+      setGoals((cur) => (cur || []).map((g) => (g.id === toPersist.id ? { ...g, status: toPersist.status, result: toPersist.value, checked_show: gig.id } : g)));
+    });
+  }, [toPersist?.id, toPersist?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 7. Keep this night (venue and artist alike); suggested when it beat the usual or met a goal
+  if (model && model.now && (model.now.people || model.now.gross || model.now.pay || model.now.merch || model.now.tickets)) {
+    const m = model;
+    const pctK = m.metric === "fill" ? pctOver(m.now.fill, m.usual.fill) : pctOver(m.now.people, m.usual.people);
+    const gs = goalCtx;
+    const gres = gs ? { status: gs.status } : null;
+    const suggested = worthSaving({ pctNow: pctK, goalStatus: gres?.status });
+    const keep = async () => {
+      setBusy(true); setGoalErr("");
+      const ws = winsAndSlips({ now: m.now, usual: m.usual, role: artistSide ? "artist" : "venue", tasks: gig.tasks });
+      const { data, error } = await supabase.from("saved_nights").upsert({ show_id: gig.id, title: title, event_date: gig.date, snapshot: snapshotOf({ gig, now: m.now, usual: m.usual, wins: ws.wins, goal: gs }) }, { onConflict: "owner_id,show_id" }).select().single();
+      setBusy(false);
+      if (error) { console.error(error); setGoalErr("Couldn't keep this night. Try again."); return; }
+      setSavedRow(data);
+    };
+    pages.push({ id: "keep", kicker: "KEEP THIS NIGHT", body: (<>
+      <KeepPage saved={!!savedRow} suggested={suggested} busy={busy} onKeep={keep} accent={ACC} />
+      {goalErr && <p className="m-0 text-[13px]" style={{ color: RED }}>{goalErr}</p>}
+    </>) });
   }
 
   const last = pages.length - 1;
