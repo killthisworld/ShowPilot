@@ -947,7 +947,23 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
               </span>
             </>
           ) : showTabMode || !phoneOverview ? null : (
-            <span className="text-white font-semibold text-base">Overview</span>
+            <>
+              <span className="text-white font-semibold text-base">Overview</span>
+              {/* Invite: an icon at the bottom right of the web, on the Overview row (Jay, Dec 4). */}
+              {permissions?.is_owner && gig?.id && (
+                <InviteSheet
+                  showId={gig.id}
+                  elevated
+                  trigger={
+                    <button type="button" aria-label="Invite profiles and users" title="Invite profiles & users"
+                      className="ml-auto w-10 h-10 rounded-full flex items-center justify-center"
+                      style={{ color: "#8CFF3D", background: "rgba(140,255,61,0.1)", border: "1px solid rgba(140,255,61,0.45)" }}>
+                      <UserPlus className="w-[18px] h-[18px]" />
+                    </button>
+                  }
+                />
+              )}
+            </>
           )}
         </div>
 
@@ -994,7 +1010,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           <div className="mb-4 flex flex-col gap-3">
             {!selectedRole && phoneOverview && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
-                <OverviewBoard hideTypeSetup foldEditor canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
+                <OverviewBoard hideTypeSetup foldEditor hideInvite canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
               </div>
             )}
             <EventSections
