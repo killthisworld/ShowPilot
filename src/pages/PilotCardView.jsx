@@ -4,6 +4,7 @@ import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
 import { User, Mail, Phone, Briefcase, Check, RotateCw, Wallet, Plus, ArrowLeft, ExternalLink, X, ChevronRight } from "lucide-react";
 import { venueTypeLabel } from "@/lib/venues";
+import CardBookingBack from "@/components/showpilot/CardBookingBack";
 import Soundwave from "@/components/showpilot/Soundwave";
 import ColorPicker from "@/components/showpilot/ColorPicker";
 import { Button } from "@/components/ui/button";
@@ -160,7 +161,6 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
   const isOwn = !!currentUser && currentUser.id === card.user_id;
   const viewerFits = !viewerType || (ownerKind === "act" ? viewerType === "venue" : viewerType === "manager" || viewerType === "band");
   const bookBack = ownerKind !== "tech" && (isOwn || viewerFits);
-  const bookColor = ownerKind === "venue" ? "#60A5FA" : "#F87171";
   const v = card.venue || {};
   const venueLine = [venueTypeLabel(v), v.capacity ? `cap ${v.capacity}` : "", [v.city, v.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const template = SOUNDWAVE_TEMPLATES[card.soundwave_template] || SOUNDWAVE_TEMPLATES.black;
@@ -233,26 +233,22 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
       )}
 
       {showBack && bookBack ? (
-        // The back of a venue's or an act's card is a way to book (job 532):
-        // an act's -> Make an offer to them; a venue's -> Book a date there.
-        <button
-          type="button"
-          onClick={() => {
-            if (modal) { try { sessionStorage.setItem("sp_reopen_card", token); } catch {} }
-            navigate(ownerKind === "act" ? `/offer?to=${token}` : `/book?to=${token}`);
-          }}
-          className="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-[#222] aspect-[16/10] relative flex flex-col justify-end p-6 text-left"
-          style={{ background: `linear-gradient(140deg, ${bookColor}33, transparent 80%), #0b0b0b` }}
-          aria-label={ownerKind === "act" ? `Make an offer to ${card.display_name}` : `Book a date at ${card.display_name}`}
-        >
-          <span aria-hidden="true" className="absolute top-5 left-6 right-6 h-9 opacity-50"><Soundwave seed={card.user_id || "pilot"} color={bookColor} /></span>
-          <span className="relative text-[10.5px] tracking-[0.16em] font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: bookColor }}>{ownerKind === "act" ? "BOOK THIS ACT" : "PLAY HERE"}</span>
-          <span className="relative mt-1 text-[28px] leading-none font-extrabold tracking-[0.02em] text-white truncate font-['Barlow_Condensed',sans-serif] uppercase">{card.display_name || "ShowPilot"}</span>
-          <span className="relative mt-1.5 text-[13px] text-white/75 truncate">{ownerKind === "act" ? "Send an offer: dates, deal, your stage." : venueLine || "Send your booking package for a date."}</span>
-          <span className="relative mt-3 self-start h-10 px-4 rounded-full font-extrabold text-[14px] flex items-center gap-1" style={{ background: bookColor, color: "#0b0b0b" }}>
-            {ownerKind === "act" ? "Make an offer" : "Book a date"}<ChevronRight className="w-4 h-4" />
-          </span>
-        </button>
+        // The back of a venue's or an act's card is a way to book (jobs 532,
+        // 536): an act's -> Make an offer to them; a venue's -> Book a date
+        // there. In the card's soundwave style.
+        <div className="w-full max-w-sm">
+          <CardBookingBack
+            kind={ownerKind}
+            style={card.soundwave_template}
+            seed={card.user_id || "pilot"}
+            name={card.display_name}
+            line={ownerKind === "act" ? "Send an offer: dates, deal, your stage." : venueLine || "Send your booking package for a date."}
+            onClick={() => {
+              if (modal) { try { sessionStorage.setItem("sp_reopen_card", token); } catch {} }
+              navigate(ownerKind === "act" ? `/offer?to=${token}` : `/book?to=${token}`);
+            }}
+          />
+        </div>
       ) : showBack ? (
         <div
           onClick={() => {

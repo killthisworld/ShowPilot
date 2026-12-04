@@ -23,6 +23,7 @@ import StarSummary from "@/components/showpilot/StarSummary";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import { useVenues, venueTypeLabel } from "@/lib/venues";
+import CardBookingBack, { waveStyles, waveStyleKey } from "@/components/showpilot/CardBookingBack";
 import { useActs } from "@/lib/acts";
 import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
@@ -775,25 +776,21 @@ export default function Cockpit({ embedded = false } = {}) {
   // Pieces shared by the phone layout and the desktop layout below.
   // The back of a venue's or an act's card is a booking link (job 532): your
   // preview shows it as others will see it. Techs keep the logbook.
-  const ownKind = viewType === "venue" ? "venue" : viewType === "manager" || viewType === "band" ? "act" : "tech";
-  const ownBookColor = ownKind === "venue" ? "#60A5FA" : "#F87171";
+  const ownKind = draft?.entity_kind === "venue" ? "venue" : draft?.entity_kind === "artist" ? "act"
+    : viewType === "venue" ? "venue" : viewType === "manager" || viewType === "band" ? "act" : "tech";
   const ownVenue = (viewVenues.currentVenue || viewVenues.venues[0])?.data || {};
   const ownVenueLine = [venueTypeLabel(ownVenue), ownVenue.capacity ? `cap ${ownVenue.capacity}` : "", [ownVenue.city, ownVenue.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const cardFace = (
             showBack && ownKind !== "tech" ? (
-              <div
-                className="w-full rounded-3xl overflow-hidden shadow-xl border border-[#222] aspect-[16/10] relative flex flex-col justify-end p-6"
-                style={{ background: `linear-gradient(140deg, ${ownBookColor}33, transparent 80%), #0b0b0b` }}
+              <CardBookingBack
+                kind={ownKind}
+                style={draft.soundwave_template}
+                seed={user?.id || "pilot"}
+                name={draft.display_name || "Your name"}
+                line={ownKind === "act" ? "Send an offer: dates, deal, your stage." : ownVenueLine || "Send your booking package for a date."}
                 title={ownKind === "act" ? "Others tap this to make you an offer" : "Others tap this to book a date at your venue"}
-              >
-                <span aria-hidden="true" className="absolute top-5 left-6 right-6 h-9 opacity-50"><Soundwave seed={user?.id || "pilot"} color={ownBookColor} /></span>
-                <span className="relative text-[10.5px] tracking-[0.16em] font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: ownBookColor }}>{ownKind === "act" ? "BOOK THIS ACT" : "PLAY HERE"}</span>
-                <span className="relative mt-1 text-[28px] leading-none font-extrabold tracking-[0.02em] text-white truncate font-['Barlow_Condensed',sans-serif] uppercase">{draft.display_name || "Your name"}</span>
-                <span className="relative mt-1.5 text-[13px] text-white/75 truncate">{ownKind === "act" ? "Send an offer: dates, deal, your stage." : ownVenueLine || "Send your booking package for a date."}</span>
-                <span className="relative mt-3 self-start h-10 px-4 rounded-full font-extrabold text-[14px] flex items-center gap-1" style={{ background: ownBookColor, color: "#0b0b0b" }}>
-                  {ownKind === "act" ? "Make an offer" : "Book a date"}<ChevronRight className="w-4 h-4" />
-                </span>
-              </div>
+                shadow="shadow-xl"
+              />
             ) : showBack ? (
               <div
                 onClick={() => navigate("/logbook")}
@@ -911,19 +908,23 @@ export default function Cockpit({ embedded = false } = {}) {
             showBack ? (
               <div className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-4 space-y-3">
                 <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace] block mb-1">Soundwave Style</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {Object.entries(SOUNDWAVE_TEMPLATES).map(([key, tpl]) => (
+                {/* Venues and acts: their own colour, black, white, green (job 536). */}
+                <div className={`grid ${ownKind === "tech" ? "grid-cols-3" : "grid-cols-4"} gap-2`}>
+                  {Object.entries(waveStyles(ownKind)).map(([key, tpl]) => (
                     <button
                       key={key}
+                      type="button"
                       onClick={() => update("soundwave_template", key)}
-                      className={`rounded-xl border-2 overflow-hidden aspect-[4/3] flex items-center justify-center p-2 transition-all ${draft.soundwave_template === key || (!draft.soundwave_template && key === "black") ? "border-[#8CFF3D]" : "border-[#2a2a2a]"}`}
-                      style={{ backgroundColor: tpl.bg }}
+                      aria-label={`${tpl.label} soundwave style`}
+                      aria-pressed={waveStyleKey(ownKind, draft.soundwave_template) === key}
+                      className={`rounded-xl border-2 overflow-hidden aspect-[4/3] flex items-center justify-center p-2 transition-all ${waveStyleKey(ownKind, draft.soundwave_template) === key ? "border-white" : "border-[#2a2a2a]"}`}
+                      style={{ background: tpl.bg }}
                     >
                       <Soundwave seed={user?.id || "pilot"} color={tpl.wave} bars={16} />
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-white/30 pt-1">Tap the soundwave to view your work history, grouped by state and city.</p>
+                <p className="text-xs text-white/30 pt-1">{ownKind === "tech" ? "Tap the soundwave to view your work history, grouped by state and city." : ownKind === "act" ? "The back of your card is how people book you: Make an offer." : "The back of your card is how acts book a date at your venue."}</p>
               </div>
             ) : (
               <div className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-4 space-y-3">
@@ -1531,7 +1532,7 @@ export default function Cockpit({ embedded = false } = {}) {
                     {shareButton}
                   </div>
                   <p className="text-center text-xs text-white/35" style={{ fontFamily: SCENE_MONO }}>
-                    {showBack ? "CLICK THE SOUNDWAVE TO OPEN YOUR LOGBOOK" : "CLICK THE CARD TO CHANGE ITS BACKGROUND · CLICK THE PHOTO TO CHANGE IT"}
+                    {showBack ? (ownKind === "tech" ? "CLICK THE SOUNDWAVE TO OPEN YOUR LOGBOOK" : "THE BACK IS HOW PEOPLE BOOK YOU · PICK ITS STYLE UNDER SOUNDWAVE STYLE") : "CLICK THE CARD TO CHANGE ITS BACKGROUND · CLICK THE PHOTO TO CHANGE IT"}
                   </p>
                 </div>
               </div>
