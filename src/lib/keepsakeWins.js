@@ -35,6 +35,12 @@ export function winsAndSlips({ now, usual, tasks, role }) {
     if (dM != null && dM >= MIN_PCT) wins.push({ t: "Merch beat your usual", d: `${money(n.merch)} against ${money(u.merch)}${n.merchBest ? `, ${n.merchBest.name} led` : ""}`, big: `+${money(n.merch - u.merch)}`, w: 3 });
     if (dM != null && dM <= -MIN_PCT) slips.push({ t: "Merch under your usual", d: `${money(n.merch)} against ${money(u.merch)}`, big: `−${money(u.merch - n.merch)}`, money: true, w: 3 });
   }
+  // Ticket sales (artist and manager): door and online money in against your usual.
+  if (role === "artist") {
+    const dT = n.tickets != null && u.tickets != null ? pct(n.tickets, u.tickets) : null;
+    if (dT != null && dT >= MIN_PCT) wins.push({ t: "Ticket sales beat your usual", d: `${money(n.tickets)} against ${money(u.tickets)}`, big: `+${dT}%`, w: 3 });
+    if (dT != null && dT <= -MIN_PCT) slips.push({ t: "Ticket sales under your usual", d: `${money(n.tickets)} against ${money(u.tickets)}`, big: `−${Math.abs(dT)}%`, money: true, w: 3 });
+  }
   // Schedule: asked once the morning after.
   if (n.late === 0) wins.push({ t: "Ran on schedule", d: "The night finished on the plan", big: "On time", w: 3 });
   else if (n.late > 0) slips.push({ t: "Ran behind schedule", d: "The night finished behind the plan", big: `−${n.late} min`, w: 4 });

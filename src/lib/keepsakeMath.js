@@ -30,7 +30,7 @@ export function nightNumbers(figures, capacity) {
   };
 }
 
-const KEYS = ["people", "gross", "house", "perPerson", "fill", "pay", "merch"];
+const KEYS = ["people", "gross", "house", "perPerson", "fill", "pay", "merch", "tickets"];
 
 // An artist's or manager's side of a night: the turnout (what the venue entered
 // and they can already see) and their own pay. Never the house's figures.
@@ -41,6 +41,8 @@ export function artistNumbers(figures, owed, capacity, actName = "", merch = nul
   const people = peopleOf(f);
   const cap = capacityOf(capacity);
   let pay = null;
+  // Ticket sales (door and online): the night's money in, which the settlement already shows to every side.
+  const tix = isLineup(f) ? nightMath(f).gross : num(f.gross_door);
   if (isLineup(f)) {
     const key = String(actName || "").trim().toLowerCase();
     const lines = nightMath(f).acts.filter((a) => !key || String(a.name || "").trim().toLowerCase() === key);
@@ -49,7 +51,7 @@ export function artistNumbers(figures, owed, capacity, actName = "", merch = nul
   } else if (owed != null && Number(owed) > 0) {
     pay = Number(owed);
   }
-  return { people, late: lateOf(f), merch: merch?.revenue ?? null, merchUnits: merch?.units ?? null, merchBest: merch?.best ?? null, pay, capacity: cap, fill: people && cap ? Math.round((people / cap) * 100) : null, gross: null, house: null, perPerson: null, costs: null, actsEarned: null, lineup: false };
+  return { people, late: lateOf(f), tickets: tix > 0 ? tix : null, merch: merch?.revenue ?? null, merchUnits: merch?.units ?? null, merchBest: merch?.best ?? null, pay, capacity: cap, fill: people && cap ? Math.round((people / cap) * 100) : null, gross: null, house: null, perPerson: null, costs: null, actsEarned: null, lineup: false };
 }
 
 // Your usual: the average of the earlier nights that have the number. Needs
