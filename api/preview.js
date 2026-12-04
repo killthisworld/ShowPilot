@@ -42,6 +42,10 @@ export default async function handler(req, res) {
       `<meta name="description" content="${esc(desc)}" />`,
     ].join("\n    ");
     html = html
+      // Drop the main site's default card tags (index.html) so this event's
+      // card is the only one; crawlers take the first og:image they find.
+      .replace(/\s*<!-- Link preview card[\s\S]*?-->/i, "")
+      .replace(/\s*<meta (?:property="og:[^"]*"|name="twitter:[^"]*"|name="description")[^>]*>/gi, "")
       // No page title (job 221): the card picture already carries the event
       // name, so the strip under it in a text just shows showpilot.space.
       .replace(/<title>[^<]*<\/title>\s*/i, "")
