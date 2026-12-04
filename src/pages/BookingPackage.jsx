@@ -97,6 +97,20 @@ export default function BookingPackage() {
     window.location.href = "/login?redirect=" + encodeURIComponent(path);
   }, [isLoadingAuth, user]);
 
+  // From a venue's card ("Play here", job 532): ?to=<card token> fills Send
+  // to with that venue's name, email and phone. A new package only.
+  useEffect(() => {
+    const tok = new URLSearchParams(window.location.search).get("to");
+    if (!user || routeId || !tok) return;
+    let gone = false;
+    supabase.rpc("get_pilot_card_by_token", { p_token: tok }).then(({ data }) => {
+      const c = Array.isArray(data) ? data[0] : data;
+      if (gone || !c) return;
+      setTo((t) => (t.name || t.email || t.phone ? t : { name: c.display_name || "", email: c.contact_email || "", phone: c.contact_phone || "" }));
+    });
+    return () => { gone = true; };
+  }, [user, routeId]);
+
   // My card for the centre, and the package (or a fresh one).
   useEffect(() => {
     if (!user) return;

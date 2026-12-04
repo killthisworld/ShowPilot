@@ -22,7 +22,7 @@ import { hashColor, getConstellationLayout, ShowStamp } from "@/lib/constellatio
 import StarSummary from "@/components/showpilot/StarSummary";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import ActSwitcher from "@/components/showpilot/ActSwitcher";
-import { useVenues } from "@/lib/venues";
+import { useVenues, venueTypeLabel } from "@/lib/venues";
 import { useActs } from "@/lib/acts";
 import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
@@ -773,8 +773,28 @@ export default function Cockpit({ embedded = false } = {}) {
   const textColor = draft.card_text_color || "#FFFFFF";
 
   // Pieces shared by the phone layout and the desktop layout below.
+  // The back of a venue's or an act's card is a booking link (job 532): your
+  // preview shows it as others will see it. Techs keep the logbook.
+  const ownKind = viewType === "venue" ? "venue" : viewType === "manager" || viewType === "band" ? "act" : "tech";
+  const ownBookColor = ownKind === "venue" ? "#60A5FA" : "#F87171";
+  const ownVenue = (viewVenues.currentVenue || viewVenues.venues[0])?.data || {};
+  const ownVenueLine = [venueTypeLabel(ownVenue), ownVenue.capacity ? `cap ${ownVenue.capacity}` : "", [ownVenue.city, ownVenue.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const cardFace = (
-            showBack ? (
+            showBack && ownKind !== "tech" ? (
+              <div
+                className="w-full rounded-3xl overflow-hidden shadow-xl border border-[#222] aspect-[16/10] relative flex flex-col justify-end p-6"
+                style={{ background: `linear-gradient(140deg, ${ownBookColor}33, transparent 80%), #0b0b0b` }}
+                title={ownKind === "act" ? "Others tap this to make you an offer" : "Others tap this to book a date at your venue"}
+              >
+                <span aria-hidden="true" className="absolute top-5 left-6 right-6 h-9 opacity-50"><Soundwave seed={user?.id || "pilot"} color={ownBookColor} /></span>
+                <span className="relative text-[10.5px] tracking-[0.16em] font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: ownBookColor }}>{ownKind === "act" ? "BOOK THIS ACT" : "PLAY HERE"}</span>
+                <span className="relative mt-1 text-[28px] leading-none font-extrabold tracking-[0.02em] text-white truncate font-['Barlow_Condensed',sans-serif] uppercase">{draft.display_name || "Your name"}</span>
+                <span className="relative mt-1.5 text-[13px] text-white/75 truncate">{ownKind === "act" ? "Send an offer: dates, deal, your stage." : ownVenueLine || "Send your booking package for a date."}</span>
+                <span className="relative mt-3 self-start h-10 px-4 rounded-full font-extrabold text-[14px] flex items-center gap-1" style={{ background: ownBookColor, color: "#0b0b0b" }}>
+                  {ownKind === "act" ? "Make an offer" : "Book a date"}<ChevronRight className="w-4 h-4" />
+                </span>
+              </div>
+            ) : showBack ? (
               <div
                 onClick={() => navigate("/logbook")}
                 className="w-full rounded-3xl overflow-hidden shadow-xl border border-[#222] aspect-[16/10] flex items-center justify-center cursor-pointer p-8"

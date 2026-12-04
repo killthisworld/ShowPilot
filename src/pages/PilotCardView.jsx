@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
-import { User, Mail, Phone, Briefcase, Check, RotateCw, Wallet, Plus, ArrowLeft, ExternalLink, X } from "lucide-react";
+import { User, Mail, Phone, Briefcase, Check, RotateCw, Wallet, Plus, ArrowLeft, ExternalLink, X, ChevronRight } from "lucide-react";
+import { venueTypeLabel } from "@/lib/venues";
 import Soundwave from "@/components/showpilot/Soundwave";
 import ColorPicker from "@/components/showpilot/ColorPicker";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
+  const [viewerType, setViewerType] = useState(""); // "" = signed out or not known yet
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showBack, setShowBack] = useState(false);
@@ -44,7 +46,12 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
   const [newWalletColor, setNewWalletColor] = useState("#8CFF3D");
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setCurrentUser(data?.user || null));
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data?.user || null;
+      setCurrentUser(u);
+      // Who's looking decides the back's button (job 532).
+      if (u) supabase.from("user_preferences").select("account_type").eq("user_id", u.id).maybeSingle().then(({ data: p }) => setViewerType(p?.account_type || ""));
+    });
 
     supabase.rpc("get_pilot_card_by_token", { p_token: token }).then(({ data, error }) => {
       if (error || !data || data.length === 0) {
@@ -142,6 +149,20 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
   }
 
   const textColor = card.card_text_color || "#FFFFFF";
+
+  // Whose card this is (job 532): a venue, an act (artist / management), or
+  // a tech. Venues' and acts' backs are a booking link, aimed at who'd use
+  // it: an act's card -> venues (and anyone signed out); a venue's card ->
+  // artists / managers (and anyone signed out). The owner sees it too, as
+  // others will. Everyone else, and techs' cards, keep the logbook.
+  const ownerKind = card.entity_kind === "venue" || card.account_type === "venue" ? "venue"
+    : card.entity_kind === "artist" || card.account_type === "manager" || card.account_type === "band" ? "act" : "tech";
+  const isOwn = !!currentUser && currentUser.id === card.user_id;
+  const viewerFits = !viewerType || (ownerKind === "act" ? viewerType === "venue" : viewerType === "manager" || viewerType === "band");
+  const bookBack = ownerKind !== "tech" && (isOwn || viewerFits);
+  const bookColor = ownerKind === "venue" ? "#60A5FA" : "#F87171";
+  const v = card.venue || {};
+  const venueLine = [venueTypeLabel(v), v.capacity ? `cap ${v.capacity}` : "", [v.city, v.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const template = SOUNDWAVE_TEMPLATES[card.soundwave_template] || SOUNDWAVE_TEMPLATES.black;
 
   const body = (
@@ -211,7 +232,28 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
         </div>
       )}
 
-      {showBack ? (
+      {showBack && bookBack ? (
+        // The back of a venue's or an act's card is a way to book (job 532):
+        // an act's -> Make an offer to them; a venue's -> Book a date there.
+        <button
+          type="button"
+          onClick={() => {
+            if (modal) { try { sessionStorage.setItem("sp_reopen_card", token); } catch {} }
+            navigate(ownerKind === "act" ? `/offer?to=${token}` : `/book?to=${token}`);
+          }}
+          className="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-[#222] aspect-[16/10] relative flex flex-col justify-end p-6 text-left"
+          style={{ background: `linear-gradient(140deg, ${bookColor}33, transparent 80%), #0b0b0b` }}
+          aria-label={ownerKind === "act" ? `Make an offer to ${card.display_name}` : `Book a date at ${card.display_name}`}
+        >
+          <span aria-hidden="true" className="absolute top-5 left-6 right-6 h-9 opacity-50"><Soundwave seed={card.user_id || "pilot"} color={bookColor} /></span>
+          <span className="relative text-[10.5px] tracking-[0.16em] font-semibold font-['IBM_Plex_Mono',monospace]" style={{ color: bookColor }}>{ownerKind === "act" ? "BOOK THIS ACT" : "PLAY HERE"}</span>
+          <span className="relative mt-1 text-[28px] leading-none font-extrabold tracking-[0.02em] text-white truncate font-['Barlow_Condensed',sans-serif] uppercase">{card.display_name || "ShowPilot"}</span>
+          <span className="relative mt-1.5 text-[13px] text-white/75 truncate">{ownerKind === "act" ? "Send an offer: dates, deal, your stage." : venueLine || "Send your booking package for a date."}</span>
+          <span className="relative mt-3 self-start h-10 px-4 rounded-full font-extrabold text-[14px] flex items-center gap-1" style={{ background: bookColor, color: "#0b0b0b" }}>
+            {ownerKind === "act" ? "Make an offer" : "Book a date"}<ChevronRight className="w-4 h-4" />
+          </span>
+        </button>
+      ) : showBack ? (
         <div
           onClick={() => {
             // Over a form (the intake): open the logbook in this tab and come
