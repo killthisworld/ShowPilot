@@ -36,6 +36,7 @@ import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
 import { isDesktopNow } from "@/lib/showRoute";
 import EventLinkBuilder from "@/components/showpilot/EventLinkBuilder";
 import TechAssign from "@/components/showpilot/TechAssign";
+import { VENUE_CHECKLIST_ITEMS } from "@/components/showpilot/VenueInfoFields";
 import { keepNamed } from "@/lib/namedTemplates";
 import CateringMenu, { cateringOf, hasCatering } from "@/components/showpilot/CateringMenu";
 
@@ -269,11 +270,32 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   };
 
   // Section data and setters for each role.
-  const vi = gig.venue_info || {};
+  // Events made from an older venue template (an audio engineer's, job 534)
+  // keep the venue in the event's own columns: city / state as "location",
+  // contacts, and the Venue Provides checklist. Show those wherever the
+  // newer fields are still empty, so the venue reads complete for everyone.
+  const loc = String(gig.location || "").split(",").map((x) => x.trim());
+  const gigCity = gig.city || (gig.city == null && loc[0]) || "";
+  const gigState = gig.state || (gig.state == null && loc.length > 1 && loc[loc.length - 1]) || "";
+  const vc = gig.venue_checklist || {};
+  const provides = VENUE_CHECKLIST_ITEMS.filter((it) => vc[it.key]?.checked && it.key !== "console" && it.key !== "wifi" && it.key !== "pa_house_monitors")
+    .map((it) => (vc[it.key]?.notes ? `${it.label}: ${vc[it.key].notes}` : it.label)).join("\n");
+  const paFromList = vc.pa_house_monitors?.checked ? vc.pa_house_monitors.notes || "House PA" : "";
+  const vi = { ...(gig.venue_info || {}), pa: gig.venue_info?.pa || paFromList, mics_monitors: gig.venue_info?.mics_monitors || provides };
+  const venueContacts = (Array.isArray(gig.contacts) ? gig.contacts : []).filter((c) => c && (c.name || c.phone || c.email));
   const setVi = (k, v) => p.update("venue_info", { ...(gig.venue_info || {}), [k]: v });
   const mi = gig.manager_info || {};
   const setMi = (k, v) => p.updateSection("manager_info", k, v);
-  const ei = gig.engineer_info || {};
+  // The audio / lighting tech on the event (job 535): the owner when their
+  // account is a tech, else whoever accepted that invite (get_shared_gig
+  // tech_people). Shown until someone types a different name.
+  const tp = gig.tech_people || {};
+  const withTech = (info, t) => {
+    if (!t?.name || info?.contact_name || info?.contact_phone || info?.contact_email) return info;
+    return { ...(info || {}), contact_name: t.name, contact_phone: t.phone || "", contact_email: t.email || "", photo: t.photo || "" };
+  };
+  const eiRaw = gig.engineer_info || {};
+  const ei = { ...eiRaw, audio: withTech(eiRaw.audio, tp.audio), lighting: eiRaw.lighting?.same_as_audio ? eiRaw.lighting : withTech(eiRaw.lighting, tp.lighting) };
 
   // Business page (job 104, 116): Paperwork, with the deal inside it. Only
   // the event owner, the venue side and the manager / artist side get it;
@@ -331,7 +353,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       {
         key: "address", label: "Venue & address",
         summary: [gig.venue, vi.address].filter(Boolean).join(" · ") || "Name and street address",
-        state: stateOf(countFilled([gig.venue, gig.city, vi.address]), 3),
+        state: stateOf(countFilled([gig.venue, gigCity, vi.address]), 3),
         render: () => (
           <>
             {/* No photo here (job 303): on an event the venue's picture is
@@ -339,8 +361,22 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 on My Template. */}
             <In label="Venue" value={gig.venue} onChange={(v) => p.update("venue", v)} disabled={off} placeholder="Venue name" />
             <In label="Street address" value={vi.address} onChange={(v) => setVi("address", v)} disabled={off} placeholder="1604 8th Ave S" />
-            <Grid><In label="City" value={gig.city} onChange={(v) => p.update("city", v)} disabled={off} /><In label="State" value={gig.state} onChange={(v) => p.update("state", v)} disabled={off} /></Grid>
+            <Grid><In label="City" value={gigCity} onChange={(v) => p.update("city", v)} disabled={off} /><In label="State" value={gigState} onChange={(v) => p.update("state", v)} disabled={off} /></Grid>
             <Grid><In label="Capacity" value={vi.capacity} onChange={(v) => setVi("capacity", v)} disabled={off} placeholder="250" /><In label="Age policy" value={vi.age_policy} onChange={(v) => setVi("age_policy", v)} disabled={off} placeholder="18+ · 21+ to drink" /></Grid>
+            {venueContacts.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <span className={labelCls} style={{ fontFamily: SCENE_MONO }}>VENUE CONTACT{venueContacts.length > 1 ? "S" : ""}</span>
+                {venueContacts.map((c, ci) => (
+                  <div key={ci} className="rounded-[10px] bg-[#0b0b0b] border border-[#232323] px-3 py-2.5">
+                    <div className="text-[15px] font-semibold text-white">{c.name || "Contact"}{c.role ? <span className="font-normal text-white/50"> · {c.role}</span> : null}</div>
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[14px]">
+                      {c.phone && <a href={`tel:${String(c.phone).replace(/[^0-9+]/g, "")}`} style={{ color }}>{c.phone}</a>}
+                      {c.email && <a href={`mailto:${c.email}`} className="truncate" style={{ color }}>{c.email}</a>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         ),
       },
@@ -614,7 +650,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
         <>
           <SideLabel>WHAT THE CREW SEES{gig.date ? ` · ${shortDate(gig.date).toUpperCase()}` : ""}</SideLabel>
           <div className="bg-[#151515] border border-[#262626] rounded-[10px] p-4 flex flex-col gap-2">
-            <div className="text-[22px] font-bold leading-tight">{[gig.venue, gig.city].filter(Boolean).join(", ") || "Venue not set yet"}</div>
+            <div className="text-[22px] font-bold leading-tight">{[gig.venue, gigCity].filter(Boolean).join(", ") || "Venue not set yet"}</div>
             {vi.load_in_location && <div className="text-[14px] text-white/55 leading-snug">Load in at {vi.load_in_location}.</div>}
             {run.length > 0 ? (
               <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1.5 mt-1 text-[16px]">
@@ -687,71 +723,83 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
         state: (gig.bands || []).filter((b) => b.band_name).length === 0 ? "empty" : (gig.bands || []).every((b) => !b.band_name || has(setTimes[b.band_name])) ? "done" : "partial",
         render: () => (
           <>
-            <TableBox>
-              {(gig.bands || []).map((b, i) => (
-                // Two lines per act so it fits the workspace column at any width:
-                // order + name on top, billing / length / start time underneath.
-                <div key={i} className="grid grid-cols-[52px_minmax(0,1fr)_36px] gap-x-2 gap-y-2 px-3 py-3 items-center">
-                  <div className="flex items-center gap-0.5 row-span-2 self-start pt-1.5">
-                    <span className="w-6 text-right text-[18px] font-bold tabular-nums" style={{ color }}>{i + 1}</span>
-                    {lineupEd && (
-                      <span className="flex flex-col">
-                        <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => { const list = [...gig.bands]; [list[i - 1], list[i]] = [list[i], list[i - 1]]; p.update("bands", list); }} className="p-0.5 max-lg:p-2 text-white/40 hover:text-white disabled:opacity-20"><ArrowUp className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4" /></button>
-                        <button type="button" aria-label="Move later" disabled={i === gig.bands.length - 1} onClick={() => { const list = [...gig.bands]; [list[i + 1], list[i]] = [list[i], list[i + 1]]; p.update("bands", list); }} className="p-0.5 max-lg:p-2 text-white/40 hover:text-white disabled:opacity-20"><ArrowDown className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4" /></button>
-                      </span>
-                    )}
-                  </div>
-                  <input value={b.band_name || ""} onChange={(e) => {
-                    const old = b.band_name;
-                    p.updateBand(i, "band_name", e.target.value);
-                    if (old && has(setTimes[old])) { const t = { ...setTimes, [e.target.value]: setTimes[old] }; delete t[old]; setMi("set_times", t); }
-                  }} disabled={!lineupEd} placeholder="Act name" className={`${inputCls} font-semibold`} aria-label="Act name" />
-                  {lineupEd ? <button type="button" onClick={() => p.removeBand(i)} aria-label="Remove act" className="p-2 text-white/30 hover:text-red-400 justify-self-center"><Trash2 className="w-4 h-4" /></button> : <span />}
-                  {/* Genre and the spot the act asked for (from their intake), as on the phone. */}
-                  {((b.genre_tags || []).length > 0 || b.requested_order) && (
-                    <div className="col-start-2 col-span-2 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/50">
-                      {(b.genre_tags || []).length > 0 && <span className="truncate">{b.genre_tags.join(", ")}</span>}
-                      {b.requested_order && <span style={{ fontFamily: SCENE_MONO }} title="Lineup position the act asked for">ASKED FOR #{b.requested_order}</span>}
+            {/* One card per act (job 533, was a cramped table row): its spot
+                and name on top, billing and length side by side, start time
+                on its own line, then its stage plot, notes and members. */}
+            <div className="flex flex-col gap-3">
+              {(gig.bands || []).map((b, i) => {
+                const move = (d) => { const list = [...gig.bands]; [list[i + d], list[i]] = [list[i], list[i + d]]; p.update("bands", list); };
+                const tile = "rounded-[12px] bg-[#0b0b0b] border border-[#232323] px-3 pt-2 pb-2.5 flex flex-col gap-1.5 min-w-0";
+                const cap = "text-[10px] tracking-[0.12em] text-white/45";
+                const bare = "w-full bg-transparent text-white text-[16px] font-semibold outline-none disabled:opacity-100 placeholder:text-white/25 appearance-none";
+                return (
+                  <div key={i} className="rounded-[16px] border bg-[#121212] overflow-hidden" style={{ borderColor: color + "33" }}>
+                    <div className="flex items-center gap-3 px-3.5 pt-3.5 pb-3">
+                      <span className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[17px] font-bold tabular-nums" style={{ border: `2px solid ${color}`, color, background: color + "14" }} aria-label={`Spot ${i + 1}`}>{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <input value={b.band_name || ""} onChange={(e) => {
+                          const old = b.band_name;
+                          p.updateBand(i, "band_name", e.target.value);
+                          if (old && has(setTimes[old])) { const t = { ...setTimes, [e.target.value]: setTimes[old] }; delete t[old]; setMi("set_times", t); }
+                        }} disabled={!lineupEd} placeholder="Act name" aria-label="Act name"
+                          className="w-full bg-transparent text-white text-[19px] font-bold leading-tight outline-none rounded-md disabled:opacity-100 placeholder:text-white/25 focus:bg-[#0b0b0b] focus:px-2 -mx-0 transition-[padding]" />
+                        {((b.genre_tags || []).length > 0 || b.requested_order) && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] text-white/50">
+                            {(b.genre_tags || []).length > 0 && <span className="truncate max-w-full">{b.genre_tags.join(", ")}</span>}
+                            {b.requested_order && <span className="text-[10.5px] tracking-[0.08em]" style={{ fontFamily: SCENE_MONO }} title="Lineup position the act asked for">ASKED FOR #{b.requested_order}</span>}
+                          </div>
+                        )}
+                      </div>
+                      {lineupEd && (
+                        <div className="shrink-0 flex items-center">
+                          <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => move(-1)} className="w-9 h-9 rounded-full flex items-center justify-center text-white/45 hover:text-white hover:bg-white/5 disabled:opacity-20"><ArrowUp className="w-4 h-4" /></button>
+                          <button type="button" aria-label="Move later" disabled={i === gig.bands.length - 1} onClick={() => move(1)} className="w-9 h-9 rounded-full flex items-center justify-center text-white/45 hover:text-white hover:bg-white/5 disabled:opacity-20"><ArrowDown className="w-4 h-4" /></button>
+                          <button type="button" onClick={() => p.removeBand(i)} aria-label="Remove act" className="w-9 h-9 rounded-full flex items-center justify-center text-white/30 hover:text-red-400 hover:bg-white/5"><Trash2 className="w-4 h-4" /></button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div className="col-start-2 col-span-2 flex flex-wrap gap-2 items-end">
-                    <label className="grid gap-1 min-w-[120px] flex-[1.4]">
-                      <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>BILLING</span>
-                      <select value={b.role || "N/A"} onChange={(e) => p.updateBand(i, "role", e.target.value)} disabled={!lineupEd} className={inputCls} aria-label="Billing">
-                        {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                    </label>
-                    <label className="grid gap-1 w-[76px] shrink-0">
-                      <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>MINUTES</span>
-                      <input value={b.set_length_minutes || ""} onChange={(e) => p.updateBand(i, "set_length_minutes", e.target.value.replace(/[^0-9]/g, ""))} disabled={!lineupEd} placeholder="45" inputMode="numeric" className={inputCls} aria-label="Set length in minutes" />
-                    </label>
-                    <div className="grid gap-1 shrink-0">
-                      <span className="text-[10px] tracking-[0.1em] text-white/40" style={{ fontFamily: SCENE_MONO }}>ON AT</span>
+                    <div className="px-3.5 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
+                      <label className={tile}>
+                        <span className={cap} style={{ fontFamily: SCENE_MONO }}>BILLING</span>
+                        <select value={b.role || "N/A"} onChange={(e) => p.updateBand(i, "role", e.target.value)} disabled={!lineupEd} className={bare} aria-label="Billing">
+                          {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </label>
+                      <label className={tile}>
+                        <span className={cap} style={{ fontFamily: SCENE_MONO }}>LENGTH</span>
+                        <span className="flex items-baseline gap-1">
+                          <input value={b.set_length_minutes || ""} onChange={(e) => p.updateBand(i, "set_length_minutes", e.target.value.replace(/[^0-9]/g, ""))} disabled={!lineupEd} placeholder="45" inputMode="numeric" className={`${bare} w-[3.2em]`} aria-label="Set length in minutes" />
+                          <span className="text-[13px] text-white/45">min</span>
+                        </span>
+                      </label>
+                    </div>
+                    <div className="mx-3.5 mt-2 rounded-[12px] bg-[#0b0b0b] border border-[#232323] pl-3 pr-1.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+                      <span className={cap} style={{ fontFamily: SCENE_MONO }}>ON AT</span>
                       <TimeSelect value={setTimes[b.band_name]} onChange={(v) => setMi("set_times", { ...setTimes, [b.band_name]: v })} disabled={off || !b.band_name} color={color} label={b.band_name ? `${b.band_name} set time` : "Set time"} />
                     </div>
+                    {/* Notes and the act's stage plot (job 280): the whole stage
+                        lives on its own page, opened from Stage Plot. */}
+                    <div className="mt-3 px-3.5 py-3 border-t border-[#1f1f1f] flex items-center gap-2 flex-wrap">
+                      {/* The LD (job 433): the event's 3D stage with the act on it - tap to open. */}
+                      {ldViewer && !template && <div className="w-full"><LdActStage act={b} rig={gig.lighting_rig || null} onOpen={() => setStageAt(i)} /></div>}
+                      {!ldViewer && (stageEditable || hasStagePlot(b)) && (
+                        <button type="button" onClick={() => setStageAt(i)} aria-label={`${b.band_name || "This act"}'s stage plot`}
+                          className="h-10 px-3.5 rounded-[10px] border bg-black flex items-center gap-2 text-[13.5px] font-semibold" style={{ borderColor: G + "55", color: G }}>
+                          <StageIcon className="w-5 h-5" />Stage Plot
+                        </button>
+                      )}
+                      <ActNotesButton act={b} onClick={() => { setFxAct(i); setFxTarget(i); }} />
+                      {(b.band_members || []).length > 0 && (
+                        <span className="ml-auto text-[11px] tracking-[0.1em] text-white/45" style={{ fontFamily: SCENE_MONO }}>
+                          {b.band_members.length} MEMBER{b.band_members.length === 1 ? "" : "S"}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  {/* Notes and the act's stage plot (job 280): the whole stage
-                      lives on its own page, opened from Stage Plot. */}
-                  <div className="col-start-2 col-span-2 flex items-center gap-2 flex-wrap">
-                    <ActNotesButton act={b} onClick={() => { setFxAct(i); setFxTarget(i); }} />
-                    {/* The LD (job 433): the event's 3D stage with the act on it - tap to open. */}
-                    {ldViewer && !template && <div className="w-full"><LdActStage act={b} rig={gig.lighting_rig || null} onOpen={() => setStageAt(i)} /></div>}
-                    {!ldViewer && (stageEditable || hasStagePlot(b)) && (
-                      <button type="button" onClick={() => setStageAt(i)} aria-label={`${b.band_name || "This act"}'s stage plot`}
-                        className="h-10 px-3 rounded-[10px] border bg-black flex items-center gap-2 text-[13px] font-semibold" style={{ borderColor: G + "55", color: G }}>
-                        <StageIcon className="w-5 h-5" />Stage Plot
-                      </button>
-                    )}
-                    {(b.band_members || []).length > 0 && (
-                      <span className="text-[11px] tracking-[0.08em] text-white/40" style={{ fontFamily: SCENE_MONO }}>
-                        {b.band_members.length} MEMBER{b.band_members.length === 1 ? "" : "S"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {(gig.bands || []).length === 0 && <p className="px-4 py-4 text-white/35 text-[15px]">No acts yet.</p>}
-            </TableBox>
+                );
+              })}
+              {(gig.bands || []).length === 0 && <p className="px-1 py-2 text-white/35 text-[15px]">No acts yet.</p>}
+            </div>
             <AddButton color={color} disabled={!lineupEd} onClick={p.addBand}>Add an act</AddButton>
           </>
         ),
