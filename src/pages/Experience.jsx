@@ -84,8 +84,9 @@ export default function Cockpit({ embedded = false } = {}) {
   // everything, as before.
   const viewVenues = useVenues();
   const viewActs = useActs();
-  const viewing = viewVenues.multi && viewVenues.currentVenue ? { kind: "venue", name: viewVenues.currentVenue.name }
-    : viewActs.multi && viewActs.current ? { kind: "act", name: viewActs.current } : null;
+  const viewType = accountTypeOf(preferences);
+  const viewing = viewType === "venue" && viewVenues.multi && viewVenues.currentVenue ? { kind: "venue", name: viewVenues.currentVenue.name }
+    : (viewType === "manager" || viewType === "band") && viewActs.multi && viewActs.current ? { kind: "act", name: viewActs.current } : null;
   const viewingKey = viewing ? `${viewing.kind}:${viewing.name}` : "";
   // Tech profiles (audio / lighting) use the tech rail; everyone else the
   // company rail. Both get the one-screen desktop layout (job 74).

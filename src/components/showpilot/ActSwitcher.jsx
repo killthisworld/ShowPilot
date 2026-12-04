@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Check, ChevronDown, MapPin, Music, Users } from "lucide-react";
 import { useActs, pickAct } from "@/lib/acts";
 import { useVenues, pickVenue } from "@/lib/venues";
-import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
+import { ACCOUNT_TYPE_STYLES, accountTypeOf } from "@/lib/accountTypeStyle";
+import { usePreferences } from "@/hooks/usePreferences";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 
 // "Viewing as" (job 518; was the act / venue chips of job 73 and 509). For a
@@ -24,8 +25,14 @@ export default function ActSwitcher({ className = "", compact = false }) {
     document.addEventListener("pointerdown", off);
     return () => document.removeEventListener("pointerdown", off);
   }, [open]);
-  if (!multi && !v.multi) return null;
-  const isVenue = v.multi;
+  const { preferences } = usePreferences();
+  // Only the profiles that run several venues or acts (job 522): techs save
+  // acts in My Templates too, but never get a Roster.
+  const type = accountTypeOf(preferences);
+  const actsOk = (type === "manager" || type === "band") && multi;
+  const venuesOk = type === "venue" && v.multi;
+  if (!actsOk && !venuesOk) return null;
+  const isVenue = venuesOk;
   const color = isVenue ? ACCOUNT_TYPE_STYLES.venue?.color || "#60A5FA" : ACCOUNT_TYPE_STYLES.band?.color || "#F87171";
   const list = isVenue
     ? v.venues.map((x) => ({ key: x.id, name: x.name, logo: x.logo, banner: x.banner }))
