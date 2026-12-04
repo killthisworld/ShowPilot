@@ -1471,6 +1471,19 @@ export default function SharedGig() {
           </div>
         )}
 
+        {/* Invited, on a tech phone (job 539): their own tech page, with one
+            line saying whose event it is and what they're on. */}
+        {techPhone && gig && !permissions?.is_owner && (permissions?.my_roles || []).some((r) => r === "engineer" || r === "lighting") && (
+          <div className="rounded-2xl px-3.5 py-2.5 flex items-center gap-3" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.4)" }}>
+            <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold" style={{ color: "#8CFF3D", border: "2px solid #8CFF3D", background: "#0f1a09" }}>
+              {String(gig.owner_display_name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+            </span>
+            <p className="text-[13.5px] leading-snug text-white/85 min-w-0">
+              <span className="font-semibold text-[#8CFF3D]">{gig.owner_display_name || "Someone"} invited you</span> on {(permissions?.my_roles || []).includes("lighting") ? "lighting" : "audio"}
+              <span className="block text-[12px] text-white/45">Your tech page for their event.</span>
+            </p>
+          </div>
+        )}
         {techPhone && (
           <button type="button" onClick={() => setEventOpen((o) => !o)} aria-expanded={eventOpen} aria-label={eventOpen ? "Hide event info" : "Show event info"}
             className="relative block w-full text-left p-0 bg-transparent border-0 rounded-2xl">
@@ -1479,6 +1492,21 @@ export default function SharedGig() {
               <ChevronDown className={`w-5 h-5 transition-transform ${eventOpen ? "rotate-180" : ""}`} />
             </span>
           </button>
+        )}
+        {/* Engineers on call right under the banner, as on the tech's own
+            event page (job 539). */}
+        {techPhone && gig && (
+          <OnCallStrip
+            gig={gig}
+            ownerType={permissions?.owner_account_type}
+            canEdit={canEditEngineerSection()}
+            onSetLightsToo={async (v) => {
+              const ei = gig.engineer_info || {};
+              const next = { ...ei, lighting: { ...(ei.lighting || {}), same_as_audio: v } };
+              setGig((g) => ({ ...g, engineer_info: next }));
+              await saveSection(myEngineerRole(), next);
+            }}
+          />
         )}
         {/* Pinned sheets (job 314): what the Venue / Manager pinned, live. */}
         {techPhone && gig && <div className="mt-3"><PinnedBoard gig={gig} /></div>}
@@ -1527,20 +1555,6 @@ export default function SharedGig() {
               {gig.event_type && <p className="text-white/40 text-xs">{eventTypeLabel(gig)}</p>}
             </>
           )}
-          {/* Engineers on call, in the event dropdown (job 302). */}
-          {techPhone && (
-            <OnCallStrip
-              gig={gig}
-              ownerType={permissions?.owner_account_type}
-              canEdit={canEditEngineerSection()}
-              onSetLightsToo={async (v) => {
-                const ei = gig.engineer_info || {};
-                const next = { ...ei, lighting: { ...(ei.lighting || {}), same_as_audio: v } };
-                setGig((g) => ({ ...g, engineer_info: next }));
-                await saveSection(myEngineerRole(), next);
-              }}
-            />
-          )}
         </div>
         )}
 
@@ -1578,7 +1592,7 @@ export default function SharedGig() {
 
         {isSectionIncluded("venue") && (
         <div id="section-venue">
-        <GigSection title={`Venue${(permissions?.my_roles?.includes("venue") || isMyOwnerSection("venue")) ? " (You)" : ""}`} icon={MapPin} color={SECTION_COLORS.venue} locked={isLocked("venue")} editable={canEditSection("venue")} isOwner={permissions?.is_owner} onInvite={() => openInvite("venue", "Venue")} onSave={saveVenueSection} saving={sectionSaving.venue} saved={sectionSaved.venue}>
+        <GigSection title={`${techPhone ? "Venue Info" : "Venue"}${(permissions?.my_roles?.includes("venue") || isMyOwnerSection("venue")) ? " (You)" : ""}`} icon={MapPin} color={SECTION_COLORS.venue} locked={isLocked("venue")} editable={canEditSection("venue")} isOwner={permissions?.is_owner} onInvite={() => openInvite("venue", "Venue")} onSave={saveVenueSection} saving={sectionSaving.venue} saved={sectionSaved.venue}>
           {isTechProductionAccount && !guest && canEditSection("venue") && (
             <div className="flex justify-end -mb-1">
               <LoadTemplateButton category="venue" label="Load Venue" onLoad={loadVenueTemplate} />
@@ -1626,7 +1640,7 @@ export default function SharedGig() {
 
         {isSectionIncluded("manager") && (
         <div id="section-manager">
-        <GigSection title={`Artist / MGMT${(permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Artist / MGMT")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
+        <GigSection title={`${techPhone ? "Performer" : "Artist / MGMT"}${(permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Artist / MGMT")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
           {myAccountType === "manager" && canEditSection("manager") && (
             <div className="flex justify-end -mb-1">
               <button onClick={loadOwnManagerTemplate} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors shrink-0">

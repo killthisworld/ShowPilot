@@ -29,6 +29,7 @@ import EventPaperwork, { paperworkState, paperworkSummary } from "@/components/s
 import { useEventBusiness, saveDeal, dealSummary, fileRecord } from "@/lib/eventBusiness";
 import { saveEventLink } from "@/lib/eventLink";
 import SectionPhotoButton from "@/components/showpilot/SectionPhotoButton";
+import OnCallStrip from "@/components/showpilot/OnCallStrip";
 import { actsOf, isMultiAct, actLevelTabs, actPageTabs, ActsList } from "@/components/showpilot/ActPages";
 import { sectionPhoto, ownSectionPhoto } from "@/lib/sectionPhotos";
 import { isPageMarkedDone } from "@/lib/donePages";
@@ -1603,7 +1604,17 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               </button>
             )}
           </div>
-          {blockOpen && (
+          {blockOpen && role === "engineer" && !ed && !template ? (
+            // Everyone else on the event sees the techs as their cards (or
+            // their name and number when no card is connected); the tech's
+            // own work stays on the tech's page (Jay, Dec 4, job 539).
+            <div className="px-4 pb-3">
+              <OnCallStrip gig={gig} ownerType={p.permissions?.owner_account_type} />
+              {!(gig.engineer_info?.audio?.contact_name || gig.engineer_info?.audio?.card_user_id || gig.engineer_info?.lighting?.contact_name || gig.engineer_info?.lighting?.card_user_id || p.permissions?.owner_account_type === "engineer" || p.permissions?.owner_account_type === "lighting") && (
+                <p className="text-[14px] text-white/45 py-1">No one on audio or lights yet.</p>
+              )}
+            </div>
+          ) : blockOpen && (
             <div className="px-3 pb-3 flex flex-col gap-1.5">
               {actsBackRow}
               {tabs.map((t) => {
