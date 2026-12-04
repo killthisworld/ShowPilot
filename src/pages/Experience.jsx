@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { shareBanner } from "@/lib/profileBanner";
 import StatusStrip from "@/components/showpilot/StatusStrip";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
@@ -552,6 +553,10 @@ export default function Cockpit({ embedded = false } = {}) {
         .from("user_preferences")
         .upsert({ user_id: user.id, ...rest }, { onConflict: "user_id" });
       if (error) throw error;
+      // A new background is the profile's banner everywhere (job 517).
+      if ((rest.card_bg_image_url || "") !== (preferences?.card_bg_image_url || "")) {
+        shareBanner(rest.card_bg_image_url || null, { from: "card" }).catch((e) => console.error(e));
+      }
       await reload();
       showPill("Pilot card saved ✓");
     } catch (e) {

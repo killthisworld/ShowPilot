@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { shareBanner } from "@/lib/profileBanner";
 import { Link, useNavigate } from "react-router-dom";
 import AlertsCard from "@/components/showpilot/AlertsCard";
 import { Loader2, Settings, Share2, Pencil, Plus, X, Camera, ImagePlus, Check, Eye, Music } from "lucide-react";
@@ -340,7 +341,7 @@ function KitEditor({ state, flags: flags0, onCancel, onSaved }) {
         // Each one shows as soon as it's up, so one slow photo doesn't hide the rest.
         if (what === "photo") set("photo_url", url);
         else if (what === "logo") set("kit_logo_url", url);
-        else if (what === "banner") set("kit_banner_url", url);
+        else if (what === "banner") { set("kit_banner_url", url); shareBanner(url, { from: "dj" }).catch((e) => console.error(e)); }
         else setD((x) => ({ ...x, kit_photos: [...x.kit_photos, { url }].slice(0, 5) }));
       }
     } catch (e) {
@@ -420,7 +421,7 @@ function KitEditor({ state, flags: flags0, onCancel, onSaved }) {
               <button type="button" onClick={() => bannerIn.current?.click()} className="min-h-[40px] px-3.5 rounded-full bg-black/65 border border-white/20 flex items-center gap-1.5 text-[14px] font-semibold hover:bg-black/80">
                 {uploading === "banner" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}{d.kit_banner_url ? "Change banner" : "Add a banner"}
               </button>
-              {d.kit_banner_url && <button type="button" onClick={() => set("kit_banner_url", "")} aria-label="Remove banner" className="w-10 h-10 rounded-full bg-black/65 border border-white/20 flex items-center justify-center"><X className="w-4 h-4" /></button>}
+              {d.kit_banner_url && <button type="button" onClick={() => { set("kit_banner_url", ""); shareBanner(null, { from: "dj" }).catch((e) => console.error(e)); }} aria-label="Remove banner" className="w-10 h-10 rounded-full bg-black/65 border border-white/20 flex items-center justify-center"><X className="w-4 h-4" /></button>}
             </div>
             <input ref={bannerIn} type="file" accept="image/*" className="hidden" onChange={(e) => { upload(e.target.files, "banner"); e.target.value = ""; }} />
           </div>

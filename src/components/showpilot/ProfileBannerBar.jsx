@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { shareBanner } from "@/lib/profileBanner";
 import { createPortal } from "react-dom";
 import { User, ImagePlus, Loader2 } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -24,6 +25,9 @@ export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon
     const { error } = await supabase.from("user_preferences").upsert({ user_id: user.id, card_bg_image_url: url }, { onConflict: "user_id" });
     if (error) throw error;
     setPrefs({ ...prefs, card_bg_image_url: url });
+    // The same banner on the company page and DJ kit, when the account is one
+    // entity (lib/profileBanner.js).
+    shareBanner(url, { from: "card" }).catch((e) => console.error(e));
   };
   const onCropped = async (blob) => {
     setFile(null);

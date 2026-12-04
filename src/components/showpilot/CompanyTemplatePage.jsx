@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { shareBanner } from "@/lib/profileBanner";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, GripVertical, Camera, Check, ChevronRight, Copy, ImagePlus, Mail, MessageSquare, Palette, Plus, Send, Trash2, X } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -459,7 +460,12 @@ export default function CompanyTemplatePage({ role, template, displayName, deskt
   const tplMeta = { name, setName };
   const sums = useMemo(() => summaries(role, data), [role, data]);
   const sections = useMemo(() => sectionList(role, data, sums), [role, data, sums]);
-  const setLook = (patch) => setData((d) => withPage(d, { look: { ...pageOf(d).look, ...patch } }));
+  const setLook = (patch) => {
+    setData((d) => withPage(d, { look: { ...pageOf(d).look, ...patch } }));
+    // The page's banner is the account's banner when the account is one
+    // entity; one of several venues keeps its own (job 517).
+    if ("cover_url" in patch && template?.id) shareBanner(patch.cover_url || null, { from: "company", templateId: template.id }).catch((e) => console.error(e));
+  };
   const setPage = (patch) => setData((d) => withPage(d, patch));
   const initials = (name || displayName || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const sub = role === "venue"
