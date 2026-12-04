@@ -689,14 +689,7 @@ export default function BandHome() {
         <div className="flex-1 min-h-0 mx-5 mt-3 mb-[18px] rounded-2xl border border-[#1d1d1d] overflow-hidden" style={{ backgroundColor: "#0f0f0f", backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1.3px)", backgroundSize: "22px 22px", boxShadow: "inset 0 0 60px rgba(0,0,0,0.6)" }}>
           {loading ? (
             <div className="h-full flex items-center justify-center"><div className="w-6 h-6 border-2 border-[#8CFF3D]/30 border-t-[#8CFF3D] rounded-full animate-spin" /></div>
-          ) : sortedGigs.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center">
-              <button onClick={handleCreateEvent} className="w-16 h-16 rounded-2xl bg-[#161616] hover:bg-[#1e1e1e] border border-[#222] hover:border-[#8CFF3D]/40 flex items-center justify-center mb-4 transition-all group">
-                <Plus className="w-7 h-7 text-white/20 group-hover:text-[#8CFF3D] transition-colors" />
-              </button>
-              <p className="text-white/40 text-lg">No shows yet</p>
-            </div>
-          ) : filteredGigs.length === 0 ? (
+          ) : sortedGigs.length > 0 && filteredGigs.length === 0 ? (
             <p className="h-full flex items-center justify-center text-white/30 text-lg">No shows match your search or filters</p>
           ) : (
             <div className="h-full flex p-[18px] pb-3.5">
@@ -710,7 +703,14 @@ export default function BandHome() {
                       <span className="h-[28px] flex items-center text-[20px] font-bold tracking-[0.08em] truncate" style={{ fontFamily: SCENE_FONT, color: accent }}>{bankLabel(monthKey)}</span>
                     </div>
                     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-1">
-                      {monthGigs.length === 0 && <p className="px-1 pt-1 text-[14px] text-white/30">No events</p>}
+                      {/* Job 538: the month columns show even before the first show (a
+                          newly added venue or act), with the add button in the first month. */}
+                      {monthGigs.length === 0 && (sortedGigs.length === 0 && ci === 0 ? (
+                        <button type="button" onClick={handleCreateEvent} className="mx-1 mt-1 rounded-xl border border-dashed border-[#2a2a2a] hover:border-[#8CFF3D]/50 py-6 flex flex-col items-center gap-2 text-white/40 hover:text-white transition-colors">
+                          <Plus className="w-6 h-6" style={{ color: accountStyle.color }} />
+                          <span className="text-[15px]">No shows yet · add the first one</span>
+                        </button>
+                      ) : <p className="px-1 pt-1 text-[14px] text-white/30">No events</p>)}
                       {monthGigs.map((g) => {
                         const typeColor = eventTypeColor(g.event_type);
                         const color = typeColor || (g.is_owned ? "#8CFF3D" : "#F472B6");
