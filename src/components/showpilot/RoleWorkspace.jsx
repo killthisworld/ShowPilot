@@ -4,7 +4,7 @@ import SameAsAudioCheck from "@/components/showpilot/SameAsAudioCheck";
 import TimeSelect from "@/components/showpilot/TimeSelect";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Plus, Save, Trash2, UserPlus, MapPin, Truck, Clock, Wifi, Speaker, Coffee, FileText, MessageSquare, FileSignature, UserRound, ListOrdered, ListChecks, Plane, Ticket, Shirt, SlidersHorizontal, Lightbulb, Link2, Mail, Handshake, MessagesSquare, CalendarClock, ListMusic } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Plus, Save, Trash2, UserPlus, MapPin, Truck, Clock, Wifi, Speaker, Coffee, FileText, MessageSquare, FileSignature, UserRound, ListOrdered, ListChecks, Plane, Ticket, Shirt, SlidersHorizontal, Lightbulb, Link2, Mail, Handshake, MessagesSquare, CalendarClock, ListMusic, Phone } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { guestListPdf, saveOrShare } from "@/lib/guestListPdf";
 import PdfStyleSheet from "@/components/showpilot/PdfStyleSheet";
@@ -36,6 +36,7 @@ import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
 import { isDesktopNow } from "@/lib/showRoute";
 import EventLinkBuilder from "@/components/showpilot/EventLinkBuilder";
 import TechAssign from "@/components/showpilot/TechAssign";
+import PilotCardView from "@/pages/PilotCardView";
 import { VENUE_CHECKLIST_ITEMS } from "@/components/showpilot/VenueInfoFields";
 import { keepNamed } from "@/lib/namedTemplates";
 import CateringMenu, { cateringOf, hasCatering } from "@/components/showpilot/CateringMenu";
@@ -580,6 +581,18 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       const setE = (k, v) => p.updateEngineerRole(key, k, v);
       // Lighting can be covered by the audio engineer (job 205).
       const same = key === "lighting" && !!info.same_as_audio;
+      const cardOn = !!info.card_user_id && (!!info.card_share_token || info.card_user_id === p.user?.id);
+      // Connecting your card fills this spot with you (and your card's
+      // address, so everyone on the event can open it).
+      const toggleCard = async () => {
+        if (info.card_user_id === p.user.id) { setE("card_user_id", null); setE("card_share_token", null); return; }
+        const { data: me } = await supabase.from("user_preferences").select("display_name, contact_phone, contact_email, card_share_token").eq("user_id", p.user.id).maybeSingle();
+        setE("card_user_id", p.user.id);
+        setE("card_share_token", me?.card_share_token || null);
+        if (!eiRaw[key]?.contact_name && me?.display_name) setE("contact_name", me.display_name);
+        if (!eiRaw[key]?.contact_phone && me?.contact_phone) setE("contact_phone", me.contact_phone);
+        if (!eiRaw[key]?.contact_email && me?.contact_email) setE("contact_email", me.contact_email);
+      };
       return {
         key, label,
         summary: same ? "Same as the audio engineer" : ([info.contact_name, info.contact_phone].filter(Boolean).join(" · ") || hint),
@@ -591,6 +604,10 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             )}
             {same ? (
               <p className="text-white/55 text-[14px]">The audio engineer is running lights too.</p>
+            ) : cardOn ? (
+              // Their digital card instead of the boxes (job 535, Jay): the
+              // tech connected it to this spot.
+              <TechDigitalCard token={info.card_share_token} userId={info.card_user_id} me={p.user?.id} />
             ) : (<>
             {off && canAssign ? (
               <TechAssign role={key} info={info} token={p.token} editable={false} color={color}
@@ -611,14 +628,14 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             {!off && p.user && (
               <button
                 type="button"
-                onClick={() => setE("card_user_id", info.card_user_id === p.user.id ? null : p.user.id)}
+                onClick={toggleCard}
                 className="self-start h-10 px-3.5 rounded-[9px] border text-[14px] font-semibold flex items-center gap-2"
                 style={info.card_user_id === p.user.id ? { borderColor: color + "88", background: color + "1a", color } : { borderColor: "#2a2a2a", color: "rgba(255,255,255,0.65)" }}
               >
                 {info.card_user_id === p.user.id ? <><Check className="w-4 h-4" /> Digital card connected</> : "Connect my digital card"}
               </button>
             )}
-            {info.card_user_id && <PilotCardLink userId={info.card_user_id} token={info.card_share_token} name={info.contact_name} color={color} />}
+            {info.card_user_id && !cardOn && <PilotCardLink userId={info.card_user_id} token={info.card_share_token} name={info.contact_name} color={color} />}
             {/* Audio engineer running lights too (job 207): the same setting as
                 "Same as audio engineer" on the Lighting tech tab. */}
             {key === "audio" && (!off || lightsToo) && (
@@ -2139,6 +2156,52 @@ function TemplateTools({ role, color, gig, update, userId, onLoadVenue = null })
 // "View <name>'s ShowPilot card" for the person connected to a crew spot.
 // token: the card's link when it's known (a Fellow Pilot's card, job 326);
 // otherwise it's looked up, which only works for your own card.
+// A tech's digital card on their Audio / Lighting spot (job 535): the card's
+// face as they designed it; tap it for the whole card.
+function TechDigitalCard({ token, userId, me }) {
+  const [tok, setTok] = useState(token || null);
+  const [card, setCard] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (token) { setTok(token); return; }
+    if (userId && userId === me) supabase.from("user_preferences").select("card_share_token").eq("user_id", userId).maybeSingle().then(({ data }) => setTok(data?.card_share_token || null));
+  }, [token, userId, me]);
+  useEffect(() => {
+    if (!tok) return undefined;
+    let alive = true;
+    supabase.rpc("get_pilot_card_by_token", { p_token: tok }).then(({ data }) => { if (alive) setCard(Array.isArray(data) ? data[0] || null : data || null); });
+    return () => { alive = false; };
+  }, [tok]);
+  if (!card) return <div className="w-full max-w-sm aspect-[16/10] rounded-3xl bg-[#151515] border border-[#222] animate-pulse" />;
+  const tc = card.card_text_color || "#FFFFFF";
+  const sh = { color: tc, textShadow: "0 1px 3px rgba(0,0,0,0.85), 0 0 10px rgba(0,0,0,0.45)" };
+  return (
+    <>
+      {/* A div, not a button: read-only sections sit in a disabled fieldset,
+          which would switch a button off. */}
+      <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }} aria-label={`Open ${card.display_name || "their"} digital card`}
+        className="cursor-pointer w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-[#222] aspect-[16/10] relative flex flex-col justify-end p-5 text-left"
+        style={{ backgroundColor: card.card_bg_color || "#111111", backgroundImage: card.card_bg_image_url ? `url(${card.card_bg_image_url})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+        <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10" />
+        <span className="relative flex items-center gap-3 mb-2.5">
+          <span className="w-12 h-12 rounded-full bg-white/10 border-2 flex items-center justify-center overflow-hidden shrink-0" style={{ borderColor: tc }}>
+            {card.profile_photo_url ? <img src={card.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <UserRound className="w-6 h-6" style={{ color: tc }} />}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold text-[19px] tracking-wide truncate" style={sh}>{card.display_name || "ShowPilot user"}</span>
+            {card.job_title && <span className="block text-[14px] font-medium truncate" style={sh}>{card.job_title}</span>}
+          </span>
+        </span>
+        <span className="relative flex flex-col gap-1 text-[13.5px] font-medium">
+          {card.contact_phone && <span className="flex items-center gap-2 truncate" style={sh}><Phone className="w-4 h-4 shrink-0" /> {card.contact_phone}</span>}
+          {card.contact_email && <span className="flex items-center gap-2 truncate" style={sh}><Mail className="w-4 h-4 shrink-0" /> {card.contact_email}</span>}
+        </span>
+      </div>
+      {open && createPortal(<PilotCardView token={tok} onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+
 function PilotCardLink({ userId, token = null, name = "", color }) {
   const [card, setCard] = useState(token ? { card_share_token: token, display_name: name } : null);
   useEffect(() => {
