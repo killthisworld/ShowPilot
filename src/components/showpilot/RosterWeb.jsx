@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MapPin, Music, Plus, ChevronDown, ExternalLink, Send, Inbox, ListChecks, BarChart3 } from "lucide-react";
+import { MapPin, Music, Plus, ChevronDown, ExternalLink, Send, Inbox, ListChecks, BarChart3, IdCard } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { eventTitle } from "@/lib/eventTitle";
@@ -218,6 +218,7 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
           <Quick label="Send a booking package" line={isVenue ? "To an act or agent" : "To a venue or promoter"} Icon={Send} color={color} onClick={() => { runAs(it); navigate("/book"); }} />
           <Quick label="Packages sent to you" line={offerLine} Icon={Inbox} warn={!!off?.onYou.length} color={color} onClick={() => { runAs(it); navigate("/bookings"); }} />
           <Quick label="Tasks" line={it.tasks ? `${it.tasks} open` : "All clear"} Icon={ListChecks} warn={it.tasks > 0} color={color} onClick={() => { runAs(it); navigate("/?view=needs&tasks=1"); }} />
+          <Quick label="Share card" line={isVenue ? "This venue\u2019s own card and link" : "This act\u2019s own card and link"} Icon={IdCard} color={color} onClick={() => { runAs(it); navigate("/experience?tab=pilot"); }} />
           <Quick label="Analytics" line={isVenue ? "Nights, door, settlements" : "Shows, draw, money"} Icon={BarChart3} color={color} onClick={() => { runAs(it); navigate(`/analytics?${isVenue ? "venue" : "act"}=${encodeURIComponent(it.key)}`); }} />
         </div>
         {isVenue && (

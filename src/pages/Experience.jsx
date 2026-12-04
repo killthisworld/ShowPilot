@@ -24,7 +24,8 @@ import { accountTypeOf } from "@/lib/accountTypeStyle";
 import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import { useVenues } from "@/lib/venues";
 import { useActs } from "@/lib/acts";
-import { belongsTo } from "@/lib/roster";
+import { belongsTo, norm } from "@/lib/roster";
+import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
 import { siteOrigin } from "@/lib/siteUrl";
 
 const SOUNDWAVE_TEMPLATES = {
@@ -89,6 +90,10 @@ export default function Cockpit({ embedded = false } = {}) {
   const viewing = viewType === "venue" && viewVenues.multi && viewVenues.currentVenue ? { kind: "venue", name: viewVenues.currentVenue.name }
     : (viewType === "manager" || viewType === "band") && viewActs.multi && viewActs.current ? { kind: "act", name: viewActs.current } : null;
   const viewingKey = viewing ? `${viewing.kind}:${viewing.name}` : "";
+  // The card follows the venue / act being viewed (job 530): its own card,
+  // own share link. All together, or one-venue / one-act accounts: your own.
+  const viewingEntityId = viewing?.kind === "venue" ? viewVenues.currentVenue?.id
+    : viewing?.kind === "act" ? (viewActs.acts.find((a) => norm(a.name) === norm(viewing.name))?.id || "") : "";
   // Tech profiles (audio / lighting) use the tech rail; everyone else the
   // company rail. Both get the one-screen desktop layout (job 74).
   const isBandSide = !NON_RAIL_TYPES.includes(accountTypeOf(preferences) || "engineer");
@@ -184,8 +189,15 @@ export default function Cockpit({ embedded = false } = {}) {
   }, []);
 
   useEffect(() => {
-    if (preferences) setDraft(preferences);
-  }, [preferences]);
+    if (!preferences) return undefined;
+    if (!viewingEntityId) { setDraft(preferences); return undefined; }
+    let off = false;
+    setDraft(null);
+    loadEntityCard(viewing.kind, viewingEntityId, preferences)
+      .then((c) => { if (!off) setDraft(c || preferences); })
+      .catch((e) => { console.error(e); if (!off) setDraft(preferences); });
+    return () => { off = true; };
+  }, [preferences, viewingEntityId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (activeTab === "fellow" && user) {
@@ -562,6 +574,17 @@ export default function Cockpit({ embedded = false } = {}) {
   const savePilotCard = async () => {
     if (!user || !draft) return;
     setSaving(true);
+    if (draft.entity_id) {
+      try {
+        await saveEntityCard(draft);
+        showPill("Card saved ✓");
+      } catch (e) {
+        console.error(e);
+        showPill("Error saving");
+      }
+      setSaving(false);
+      return;
+    }
     try {
       const { id, ...rest } = draft;
       if (!rest.username) rest.username = null;
@@ -675,7 +698,7 @@ export default function Cockpit({ embedded = false } = {}) {
     setShowShareMenu(false);
     if (navigator.share) {
       try {
-        await navigator.share({ title: `${draft.display_name || "My"} Pilot ID`, url });
+        await navigator.share({ title: draft.entity_id ? `${draft.display_name} card` : `${draft.display_name || "My"} Pilot ID`, url });
       } catch (e) {
         // user cancelled the native share sheet — nothing to do
       }
@@ -860,7 +883,7 @@ export default function Cockpit({ embedded = false } = {}) {
               className={`w-full transition-colors ${shareCopied ? "bg-[#8CFF3D] text-black hover:bg-[#7ae62e]" : "bg-transparent border bg-[#8CFF3D]/10 border-[#8CFF3D]/40 text-[#8CFF3D] hover:bg-[#8CFF3D]/20 hover:text-[#8CFF3D] rounded-lg font-['IBM_Plex_Mono',monospace] tracking-[0.12em] uppercase text-[12px]"}`}
             >
               {shareCopied ? <Check className="w-4 h-4 mr-2" /> : <Share2 className="w-4 h-4 mr-2" />}
-              {shareCopied ? "Link Copied!" : "Share ID"}
+              {shareCopied ? "Link Copied!" : draft.entity_id ? `Share ${draft.display_name || "this"}\u2019s card` : "Share ID"}
             </Button>
   );
 
@@ -884,13 +907,19 @@ export default function Cockpit({ embedded = false } = {}) {
               </div>
             ) : (
               <div className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-4 space-y-3">
+                {draft.entity_id && (
+                  <p className="text-[11px] leading-relaxed text-white/45 font-['IBM_Plex_Mono',monospace]">
+                    <span style={{ color: draft.entity_kind === "venue" ? "#60A5FA" : "#F87171" }}>{draft.entity_kind === "venue" ? "This venue\u2019s card." : "This act\u2019s card."}</span>{" "}
+                    Logo and banner are its own (tap the card to change them). Switch in Viewing as for another; All together shows your own card.
+                  </p>
+                )}
                 <div>
-                  <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace]">Display Name</Label>
+                  <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace]">{draft.entity_id ? "Name" : "Display Name"}</Label>
                   <Input value={draft.display_name || ""} onChange={(e) => update("display_name", e.target.value)} className="mt-1 bg-[#111] border-[#222] text-white" />
                 </div>
                 <div>
-                  <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace]">Job Title</Label>
-                  <Input value={draft.job_title || ""} onChange={(e) => update("job_title", e.target.value)} placeholder="e.g. FOH Engineer" className="mt-1 bg-[#111] border-[#222] text-white" />
+                  <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace]">{draft.entity_id ? "Line under the name" : "Job Title"}</Label>
+                  <Input value={draft.job_title || ""} onChange={(e) => update("job_title", e.target.value)} placeholder={draft.entity_id ? "e.g. Venue \u00b7 Bookings" : "e.g. FOH Engineer"} className="mt-1 bg-[#111] border-[#222] text-white" />
                 </div>
                 <div>
                   <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace]">Contact Email</Label>
@@ -910,6 +939,7 @@ export default function Cockpit({ embedded = false } = {}) {
                 <div className="flex items-center gap-2">
                   <ColorPicker value={draft.card_text_color || "#FFFFFF"} onChange={(c) => update("card_text_color", c)} label="Text Color" />
                 </div>
+                {!draft.entity_id && (
                 <div className="pt-2 border-t border-[#222]">
                   <Label className="text-white/45 text-[9px] tracking-[0.14em] uppercase font-['IBM_Plex_Mono',monospace] block mb-2">Page Background (behind your shared card)</Label>
                   <div className="flex items-center gap-2 mb-2">
@@ -945,13 +975,14 @@ export default function Cockpit({ embedded = false } = {}) {
                     }}
                   />
                 </div>
+                )}
               </div>
             )
   );
 
   const saveCardButton = (
             <Button onClick={savePilotCard} disabled={saving} className="w-full bg-[#8CFF3D] text-black font-semibold hover:bg-[#9dff5c] rounded-lg shadow-[0_0_14px_#8CFF3D44] font-['IBM_Plex_Mono',monospace] tracking-[0.12em] uppercase text-[12px]">
-              {saving ? "Saving..." : "Save Pilot Card"}
+              {saving ? "Saving..." : draft.entity_id ? "Save card" : "Save Pilot Card"}
             </Button>
   );
 

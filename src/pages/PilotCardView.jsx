@@ -249,6 +249,16 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
             </div>
             <div className="min-w-0">
               <p className="font-bold text-xl tracking-wide truncate" style={{ color: textColor, textShadow: "0 1px 3px rgba(0,0,0,0.85), 0 0 10px rgba(0,0,0,0.45)" }}>{card.display_name || "ShowPilot User"}</p>
+              {(card.entity_kind === "venue" || card.entity_kind === "artist") && (
+                <span
+                  className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] tracking-[0.12em] uppercase font-['IBM_Plex_Mono',monospace] font-semibold"
+                  style={card.entity_kind === "venue"
+                    ? { color: "#60A5FA", background: "rgba(96,165,250,0.15)", border: "1px solid rgba(96,165,250,0.45)" }
+                    : { color: "#F87171", background: "rgba(248,113,113,0.15)", border: "1px solid rgba(248,113,113,0.45)" }}
+                >
+                  {card.entity_kind === "venue" ? "Venue" : "Artist"}
+                </span>
+              )}
               {card.job_title && (
                 <p className="text-base font-medium tracking-wide truncate flex items-center gap-2" style={{ color: textColor, textShadow: "0 1px 3px rgba(0,0,0,0.85), 0 0 10px rgba(0,0,0,0.45)" }}>
                   <Briefcase className="w-4 h-4 shrink-0" /> {card.job_title}
