@@ -30,6 +30,10 @@ const CORNERS = [
   { id: "ne", sx: 1, sy: -1, cls: "right-0 top-0 cursor-nesw-resize" },
   { id: "sw", sx: -1, sy: 1, cls: "left-0 bottom-0 cursor-nesw-resize" },
   { id: "se", sx: 1, sy: 1, cls: "right-0 bottom-0 cursor-nwse-resize" },
+  { id: "n", sx: 0, sy: -1, cls: "left-4 right-4 top-0 h-2 cursor-ns-resize", edge: true },
+  { id: "s", sx: 0, sy: 1, cls: "left-4 right-4 bottom-0 h-2 cursor-ns-resize", edge: true },
+  { id: "e", sx: 1, sy: 0, cls: "right-0 top-4 bottom-4 w-2 cursor-ew-resize", edge: true },
+  { id: "w", sx: -1, sy: 0, cls: "left-0 top-4 bottom-4 w-2 cursor-ew-resize", edge: true },
 ];
 
 export default function Focus() {
@@ -89,8 +93,8 @@ export default function Focus() {
     let { x, y, w, h } = b;
     if (d.mode === "move") { x = b.x + dx; y = b.y + dy; }
     else {
-      if (d.corner.sx > 0) w = b.w + dx; else { w = b.w - dx; x = b.x + dx; }
-      if (d.corner.sy > 0) h = b.h + dy; else { h = b.h - dy; y = b.y + dy; }
+      if (d.corner.sx > 0) w = b.w + dx; else if (d.corner.sx < 0) { w = b.w - dx; x = b.x + dx; }
+      if (d.corner.sy > 0) h = b.h + dy; else if (d.corner.sy < 0) { h = b.h - dy; y = b.y + dy; }
       if (w < MIN_W) { if (d.corner.sx < 0) x -= MIN_W - w; w = MIN_W; }
       if (h < MIN_H) { if (d.corner.sy < 0) y -= MIN_H - h; h = MIN_H; }
     }
@@ -141,8 +145,8 @@ export default function Focus() {
                 <div className="mt-1 pl-2 text-[13px] leading-snug text-emerald-300/90 break-words" style={{ borderLeft: "2px solid #34d399" }}>{r.title}</div>
                 <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => hide(r.chat_key)} aria-label="Remove this row" className="absolute top-5 right-2 w-6 h-6 rounded-full flex items-center justify-center text-white/30 hover:text-white hover:bg-white/10 opacity-0 group-hover:opacity-100 focus:opacity-100"><X className="w-3.5 h-3.5" /></button>
                 {CORNERS.map((c) => (
-                  <span key={c.id} onPointerDown={(e) => start(e, r, i, "resize", c)} className={`absolute w-3.5 h-3.5 ${c.cls} opacity-0 group-hover:opacity-100`} style={{ touchAction: "none" }}>
-                    <span className="absolute inset-0 m-auto w-1.5 h-1.5 rounded-full bg-white/50" />
+                  <span key={c.id} onPointerDown={(e) => start(e, r, i, "resize", c)} className={`absolute ${c.edge ? "" : "w-3.5 h-3.5"} ${c.cls} ${c.edge ? "" : "opacity-0 group-hover:opacity-100"}`} style={{ touchAction: "none" }}>
+                    {!c.edge && <span className="absolute inset-0 m-auto w-1.5 h-1.5 rounded-full bg-white/50" />}
                   </span>
                 ))}
               </div>
