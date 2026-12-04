@@ -27,41 +27,77 @@ const ROUTED = new Set([
   "submit_gig_task",
 ]);
 
-let current = (() => {
-  try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
-})();
-
-export function setGuestKey(k) {
-  current = k ? { invite: k.invite, share: k.share, role: k.role, granted: k.granted || [] } : null;
+// Job 531: keys are kept on this device (localStorage), one per event by its
+// share token, not just for the one tab. Before, closing the tab, a restored
+// browser, a new tab or a refresh from history opened the event view-only:
+// every field disabled, so clicking only highlighted. The invite also stays
+// in the address (&invite=), so a refresh or a copied link finds it again.
+const keys = (() => {
+  const out = {};
+  try { Object.assign(out, JSON.parse(localStorage.getItem(KEY) || "{}") || {}); } catch { /* none kept */ }
   try {
-    if (current) sessionStorage.setItem(KEY, JSON.stringify(current));
-    else sessionStorage.removeItem(KEY);
+    const old = JSON.parse(sessionStorage.getItem(KEY) || "null"); // the job 528 tab-only key
+    if (old?.share && !out[old.share]) out[old.share] = old;
+  } catch { /* none */ }
+  return out;
+})();
+const held = () => Object.keys(keys).length > 0;
+const keep = () => {
+  try {
+    if (held()) localStorage.setItem(KEY, JSON.stringify(keys));
+    else localStorage.removeItem(KEY);
+    sessionStorage.removeItem(KEY);
   } catch { /* private mode: it lasts while the page is open */ }
+};
+keep();
+
+// Set one event's key, or (null) drop every key held on this device.
+export function setGuestKey(k) {
+  if (k?.share) keys[k.share] = { invite: k.invite, share: k.share, role: k.role, granted: k.granted || [] };
+  else Object.keys(keys).forEach((s) => delete keys[s]);
+  keep();
 }
 
 // The key for this event (by its share token), if one is held.
 export function guestKeyFor(share) {
-  return current && share && current.share === share ? current : null;
+  return (share && keys[share]) || null;
 }
 
 // The key for the page that's open (its ?token= or ?invite=), if any.
 export function guestKeyHere() {
-  if (!current || typeof window === "undefined") return null;
+  if (!held() || typeof window === "undefined") return null;
   const q = new URLSearchParams(window.location.search);
-  return q.get("token") === current.share || q.get("invite") === current.invite ? current : null;
+  const invite = q.get("invite");
+  return guestKeyFor(q.get("token")) || (invite && Object.values(keys).find((k) => k.invite === invite)) || null;
 }
 
 // What a guest's role is called as an account type, for layouts.
 export const guestAccountType = (role) => (role === "manager" ? "manager" : role);
 
+// Signed in on this device? (Supabase keeps its session in localStorage.)
+const hasSession = () => {
+  try { return Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token")); } catch { return false; }
+};
+
+// An event page whose address carries &invite= but this device holds no key
+// for it (another browser, cleared storage): go through the invite link
+// again, which checks the invite and hands the key back (job 531).
+if (typeof window !== "undefined" && !hasSession()) {
+  const q = new URLSearchParams(window.location.search);
+  const invite = q.get("invite");
+  if (invite && !window.location.pathname.startsWith("/gig/shared") && !Object.values(keys).some((k) => k.invite === invite)) {
+    window.location.replace(`/gig/shared?invite=${encodeURIComponent(invite)}`);
+  }
+}
+
 // Signing in drops the key: from then on the account is the key.
 supabase.auth.onAuthStateChange((_e, session) => {
-  if (session?.user && current) setGuestKey(null);
+  if (session?.user && held()) setGuestKey(null);
 });
 
 const rawRpc = supabase.rpc.bind(supabase);
 supabase.rpc = (fn, args, opts) => {
-  const k = current && args && ROUTED.has(fn) ? guestKeyFor(args.p_token) : null;
+  const k = held() && args && ROUTED.has(fn) ? guestKeyFor(args.p_token) : null;
   if (k) return rawRpc("guest_gig_call", { p_invite: k.invite, p_fn: fn, p_args: args }, opts);
   return rawRpc(fn, args, opts);
 };

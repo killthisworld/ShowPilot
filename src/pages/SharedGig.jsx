@@ -883,7 +883,8 @@ export default function SharedGig() {
   const openGuestInvite = !user && !checkingAuth && !!inviteToken && !!resolvedToken && inviteInfo?.status === "pending" && !inviteInfo.taken && !inviteInfo.is_owner;
   const enterAsGuest = () => {
     setGuestKey({ invite: inviteToken, share: resolvedToken, role: inviteInfo.invited_role, granted: inviteInfo.granted_sections || [] });
-    navigate(`/gig/web?token=${resolvedToken}`, { replace: true });
+    // Keep the invite in the address so a refresh or a reopened tab finds the key (job 531).
+    navigate(`/gig/web?token=${resolvedToken}&invite=${inviteToken}`, { replace: true });
   };
   useEffect(() => {
     if (openGuestInvite && !venueInviteView) enterAsGuest();
