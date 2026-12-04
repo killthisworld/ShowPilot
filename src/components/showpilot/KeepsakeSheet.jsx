@@ -16,6 +16,7 @@ import { useActs } from "@/lib/acts";
 import { timelineOf, pctOver } from "@/lib/keepsakeTimeline";
 import { winsAndSlips } from "@/lib/keepsakeWins";
 import { ideasFor, checkGoal, goalForNight, worthSaving, snapshotOf, EXCEED_PCT } from "@/lib/keepsakeIdeas";
+import { makeSample } from "@/lib/keepsakeSample";
 import { GoalPage, IdeasPage, KeepPage } from "@/components/showpilot/KeepsakeGoals";
 
 // The event sheet imports this file, so it is loaded lazily to avoid a loop.
@@ -194,7 +195,7 @@ const MoneyLine = ({ k, v, c, big }) => (
 
 const signed = (n, plus = true) => `${n < 0 ? "−" : plus ? "+" : ""}${usd(Math.abs(Math.round(n)))}`;
 
-export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) {
+export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettlement }) {
   const { user } = useAuth();
   const { venues } = useVenues();
   const { preferences } = usePreferences();
@@ -205,6 +206,10 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const ACC = artistSide ? RED : BLUE;
   const { multi: multiAct, current: currentAct } = useActs();
   const actName = artistSide && multiAct ? currentAct : "";
+  // A made-up night, so every page can be seen before there are real numbers. Never saved.
+  const [demo, setDemo] = useState(false);
+  const sample = useMemo(() => (demo ? makeSample(artistSide) : null), [demo, artistSide]);
+  const gig = sample ? sample.gig : realGig;
   const wide = useWide();
   const navigate = useNavigate();
   const swipe = useRef(null);
@@ -218,7 +223,8 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const [goalErr, setGoalErr] = useState("");
   const persisted = useRef("");
   useEffect(() => {
-    if (!user || !gig?.id) return;
+    if (sample) { setGoals(sample.goals); setSavedRow(null); return undefined; }
+    if (!user || !gig?.id) return undefined;
     let off = false;
     (async () => {
       const [g, sv] = await Promise.all([
@@ -231,8 +237,9 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       setSavedRow(sv.data || null);
     })();
     return () => { off = true; };
-  }, [user, gig?.id]);
+  }, [user, gig?.id, sample]);
   const addGoal = async (i) => {
+    if (demo) { setGoals((cur) => [...(cur || []), { ...i, id: `d${Date.now()}`, idea_key: i.key || i.idea_key, source_show: gig.id, source_date: gig.date, status: "open" }]); return; }
     setBusy(true); setGoalErr("");
     const { data, error } = await supabase.from("keepsake_goals").insert({ idea_key: i.key || i.idea_key, title: i.title, metric: i.metric, target: i.target, comparator: i.comparator, source_show: gig.id, source_date: gig.date }).select().single();
     setBusy(false);
@@ -240,6 +247,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
     setGoals((cur) => [...(cur || []), data]);
   };
   const openNight = async (r) => {
+    if (demo) return;
     if (r.venue_info !== undefined) { setOpenGig(r); return; } // a whole event already
     const { data, error } = await supabase.from("shows").select("*").eq("id", r.id).maybeSingle();
     if (error) console.error(error);
@@ -247,6 +255,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   };
 
   useEffect(() => {
+    if (sample) { setLoad(sample.load); return undefined; }
     if (!user || !gig?.id) return undefined;
     let off = false;
     if (artistSide) {
@@ -312,7 +321,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       });
     })();
     return () => { off = true; };
-  }, [user, gig?.id, gig?.venue, gig?.date, artistSide, actName]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user, gig?.id, gig?.venue, gig?.date, artistSide, actName, sample]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -335,7 +344,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       const ticketVals = [...prior.map((n) => n.tickets), now.tickets].filter((v) => v != null);
       return { capacity, now, usual, metric, series, range: rangeOf([...prior.map((n) => n[metric]), now[metric]]), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: null, houseRange: null, payRange: rangeOf(payVals), merchRange: rangeOf(merchVals), ticketRange: rangeOf(ticketVals) };
     }
-    const venueRow = venues.find((v) => norm(v.name) === norm(gig.venue)) || (venues.length === 1 ? venues[0] : null);
+    const venueRow = sample ? null : venues.find((v) => norm(v.name) === norm(gig.venue)) || (venues.length === 1 ? venues[0] : null);
     const capacity = capacityOf(venueRow?.data?.capacity) || capacityOf(gig.venue_info?.capacity);
     const now = nightNumbers(load.thisFig, capacity);
     const prior = load.pool.map((p) => nightNumbers(p.fig, capacity)).filter((n) => n.people || n.gross);
@@ -370,6 +379,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       body: !hasNumbers ? (
         <>
           <p className="m-0 text-[16px] leading-snug text-white/80">There are no numbers for this night yet. {artistSide ? "Once the venue adds the head count in Settlement, this page fills in." : "Add the head count and the door money in Settlement and this page fills in."}</p>
+          <button type="button" onClick={() => { setIdx(0); setDemo(true); }} className="h-12 rounded-full text-[15px] font-bold border border-[#F5B84B]/60" style={{ color: AMBER }}>See a sample night</button>
           {onOpenSettlement && <button type="button" onClick={onOpenSettlement} className="h-12 rounded-full text-[15px] font-bold" style={{ background: BLUE, color: "#0d0d0d" }}>Open Settlement</button>}
         </>
       ) : (
@@ -557,7 +567,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   }
 
   useEffect(() => {
-    if (!toPersist || persisted.current === toPersist.id) return;
+    if (demo || !toPersist || persisted.current === toPersist.id) return;
     persisted.current = toPersist.id;
     supabase.from("keepsake_goals").update({ status: toPersist.status, result: toPersist.value, checked_show: gig.id, checked_at: new Date().toISOString() }).eq("id", toPersist.id).then(({ error }) => {
       if (error) { console.error(error); persisted.current = ""; return; }
@@ -573,6 +583,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
     const gres = gs ? { status: gs.status } : null;
     const suggested = worthSaving({ pctNow: pctK, goalStatus: gres?.status });
     const keep = async () => {
+      if (demo) { setSavedRow({ sample: true }); return; }
       setBusy(true); setGoalErr("");
       const ws = winsAndSlips({ now: m.now, usual: m.usual, role: artistSide ? "artist" : "venue", tasks: gig.tasks });
       const { data, error } = await supabase.from("saved_nights").upsert({ show_id: gig.id, title: title, event_date: gig.date, snapshot: snapshotOf({ gig, now: m.now, usual: m.usual, wins: ws.wins, goal: gs }) }, { onConflict: "owner_id,show_id" }).select().single();
@@ -599,6 +610,13 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         <div className="px-6 pt-1 pb-4 flex flex-col gap-1">
           <h1 className="m-0 text-[36px] leading-none tracking-[0.04em] font-bold text-white" style={{ fontFamily: SCENE_FONT }}>HOW IT WENT</h1>
           <p className="m-0 text-[15px] text-white/60">{[dateText, title, actName].filter(Boolean).join(" · ")}</p>
+          {demo && (
+            <div className="mt-2 flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: "#261a05", border: "1px solid #F5B84B66" }}>
+              <span className="text-[11px] font-extrabold tracking-[0.1em] rounded-full px-2 py-1" style={{ background: AMBER, color: "#0b0b0c" }}>SAMPLE DATA</span>
+              <span className="flex-1 text-[13px] text-white/70">Made-up numbers. Nothing here is saved.</span>
+              <button type="button" onClick={() => { setIdx(0); setLoad(null); setDemo(false); }} className="text-[13px] font-bold" style={{ color: AMBER }}>Back to my night</button>
+            </div>
+          )}
         </div>
 
         {!model ? (
