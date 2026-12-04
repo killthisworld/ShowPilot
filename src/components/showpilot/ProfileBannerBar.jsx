@@ -49,9 +49,9 @@ export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon
   const pick = () => { setMenu(false); fileRef.current?.click(); };
 
   return (
-    <div className="mb-4">
+    <div className="mb-4 relative">
       <div
-        className="relative isolate overflow-hidden rounded-xl border p-3 flex items-center gap-3"
+        className="relative isolate overflow-hidden rounded-xl border p-3 pr-24 flex items-center gap-3"
         style={{ minHeight: banner ? 112 : undefined, borderColor: color + "55", background: banner ? "#111" : `linear-gradient(90deg, ${color}26, #111 75%)` }}
       >
         {banner && (
@@ -74,27 +74,28 @@ export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon
             <AccIcon className="w-3 h-3" /> {label}
           </span>
         </div>
-        <div className="absolute top-2 right-2">
-          <button
-            type="button"
-            onClick={() => (banner ? setMenu((m) => !m) : pick())}
-            aria-expanded={banner ? menu : undefined}
-            aria-label={banner ? "Banner: change or remove" : "Add a banner"}
-            disabled={busy}
-            className="h-7 px-2 rounded-md inline-flex items-center gap-1 text-[9px] tracking-[0.12em] bg-[#0d0d0d]/80 border border-[#2a2a2a] text-white/75 hover:text-white disabled:opacity-60"
-            style={{ fontFamily: SCENE_MONO }}
-          >
-            {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <ImagePlus className="w-3 h-3" />}
-            {banner ? "BANNER" : "+ BANNER"}
-          </button>
-          {menu && (
-            <div className="absolute right-0 mt-1 z-10 w-36 rounded-lg border border-[#2a2a2a] bg-[#141414] shadow-xl overflow-hidden text-[13px]">
-              <button type="button" onClick={pick} className="w-full h-10 px-3 text-left text-white hover:bg-white/5">Change banner</button>
-              <button type="button" onClick={remove} className="w-full h-10 px-3 text-left text-red-300 hover:bg-white/5 border-t border-[#222]">Remove</button>
-            </div>
-          )}
-        </div>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ""; }} />
+      </div>
+      {/* Outside the bar, so the bar's rounded clip never cuts off the menu. */}
+      <div className="absolute top-2 right-2 z-20">
+        <button
+          type="button"
+          onClick={() => (banner ? setMenu((m) => !m) : pick())}
+          aria-expanded={banner ? menu : undefined}
+          aria-label={banner ? "Banner: change or remove" : "Add a banner"}
+          disabled={busy}
+          className="h-7 px-2 rounded-md inline-flex items-center gap-1 text-[9px] tracking-[0.12em] bg-[#0d0d0d]/80 border border-[#2a2a2a] text-white/75 hover:text-white disabled:opacity-60"
+          style={{ fontFamily: SCENE_MONO }}
+        >
+          {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <ImagePlus className="w-3 h-3" />}
+          {banner ? "BANNER" : "+ BANNER"}
+        </button>
+        {menu && (
+          <div className="absolute right-0 mt-1 z-30 w-36 rounded-lg border border-[#2a2a2a] bg-[#141414] shadow-xl overflow-hidden text-[13px]">
+            <button type="button" onClick={pick} className="w-full h-10 px-3 text-left text-white hover:bg-white/5">Change banner</button>
+            <button type="button" onClick={remove} className="w-full h-10 px-3 text-left text-red-300 hover:bg-white/5 border-t border-[#222]">Remove</button>
+          </div>
+        )}
       </div>
       <p className="m-0 mt-1.5 text-[11px] text-white/45 leading-snug" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
         {err || (banner ? "Your banner also shows behind your digital card. Swap in a flyer any time." : "Add a banner behind your picture, like a flyer or tour poster. It shows on your digital card too.")}
