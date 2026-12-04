@@ -45,6 +45,7 @@ import Roster from '@/pages/Roster';
 import RigStage from '@/pages/RigStage';
 import OpenEvent from '@/pages/OpenEvent';
 import VenueRecords from '@/pages/VenueRecords';
+import AchievementsPage from '@/pages/AchievementsPage';
 import NewEventForNonTech from '@/pages/NewEventForNonTech';
 import Logbook from '@/pages/Logbook';
 import PublicLogbook from '@/pages/PublicLogbook';
@@ -167,6 +168,7 @@ const AuthenticatedApp = () => {
         {/* The LD's 3D stages (job 383). */}
         <Route path="/rig" element={<RigStage />} />
         <Route path="/records" element={<VenueRecords />} />
+        <Route path="/achievements" element={<AchievementsPage />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/event/new" element={<NewEventForNonTech />} />
         <Route path="/logbook" element={<Logbook />} />

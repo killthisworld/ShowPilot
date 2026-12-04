@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Menu, User, LogOut, Star, Archive, FileArchive, Disc3, MapPin, LayoutGrid } from "lucide-react";
+import { Menu, User, LogOut, Star, Archive, FileArchive, Disc3, MapPin, LayoutGrid, Trophy } from "lucide-react";
 import { useActs } from "@/lib/acts";
 import { isDjMode, setDjMode } from "@/lib/djMode";
 import { DJ_COLOR } from "@/lib/djTools";
@@ -163,6 +163,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
           { icon: LayoutGrid, label: "Roster", sub: "Every act you manage, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
         ] : []),
         ...(prefs?.account_type === "venue" ? [{ icon: FileArchive, label: "Records", sub: "Agreements, riders, advance and insurance from your events", color: "#F472B6", onClick: () => { setOpen(false); navigate("/records"); } }] : []),
+        ...((prefs?.account_type === "manager" || prefs?.account_type === "band") ? [{ icon: Trophy, label: "Achievements", sub: "Goals you set and nights you kept from How it went", color: "#F87171", onClick: () => { setOpen(false); navigate("/achievements"); } }] : []),
         // DJ Tools isn't listed here: it lives on the Manager / Artist
         // profile web (its DJ Tools feature corner -> Performers).
         ...(prefs?.account_type === "band" ? [{
