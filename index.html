@@ -3,7 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShowPilot</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -18,11 +17,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ShowPilot" />
     <!-- Link preview card for the main site (Instagram, iMessage, etc.).
-         Event links swap these for their own card in api/preview.js. -->
+         Event links swap these for their own card in api/preview.js.
+         No page title or og:title on purpose (job 526): the card picture says
+         ShowPilot, so the strip under it shows only showpilot.space. The
+         app sets the tab title in src/main.jsx. -->
     <meta name="description" content="Every show, one link. The whole team on it." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ShowPilot" />
-    <meta property="og:title" content="ShowPilot" />
     <meta property="og:description" content="Every show, one link. The whole team on it." />
     <meta property="og:url" content="https://showpilot.space/" />
     <meta property="og:image" content="https://showpilot.space/og-card.jpg" />
@@ -32,7 +33,6 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="ShowPilot" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ShowPilot" />
     <meta name="twitter:image" content="https://showpilot.space/og-card.jpg" />
   </head>
   <body>

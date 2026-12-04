@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
 
+// index.html has no <title> so link previews show no title (job 526).
+if (!document.title) document.title = 'ShowPilot';
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <App />
 )
