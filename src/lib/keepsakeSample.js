@@ -1,7 +1,7 @@
 // A made-up night so someone can see every page of "How it went" before they
 // have real numbers (job 496). Nothing here is saved or read from the database.
 import { localISO, addDaysISO } from "@/lib/needsMe";
-import { artistNumbers } from "@/lib/keepsakeMath";
+import { artistNumbers, nightNumbers } from "@/lib/keepsakeMath";
 
 const lineupFig = (door, online, costs, guarantee, people, late) => ({
   money_in: { door, online, other: 0 }, door_costs: costs, payouts: [], people, ...(late != null ? { late_min: late } : {}),
@@ -41,3 +41,26 @@ export function makeSample(artistSide) {
   };
 }
 export const sampleDateLabel = () => localISO();
+
+// Made-up nights across the last two years, for the Month and Year views.
+// Same shape the real loader makes: [{ date, n }] where n is a night's numbers.
+export function makePeriodSample(artistSide) {
+  const out = [];
+  const today = new Date();
+  for (let m = 0; m < 26; m += 1) {
+    const base = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    [6, 13, 20, 27].slice(0, m % 3 === 0 ? 3 : 4).forEach((day, i) => {
+      const d = new Date(base.getFullYear(), base.getMonth(), day);
+      if (d > today) return;
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const people = Math.round(150 + (25 - m) * 2.2 + ((m * 7 + i * 13) % 40));
+      const gross = people * 17;
+      if (artistSide) {
+        out.push({ date, n: artistNumbers({ gross_door: gross, people }, Math.round(people * 5.6), 250, "", i % 2 ? { units: 8 + (m % 9), revenue: (8 + (m % 9)) * 30, best: { name: "Tour tee", units: 4 } } : null) });
+      } else {
+        out.push({ date, n: nightNumbers(lineupFig(gross - 900, 900, 650, 1500, people, 0), 250) });
+      }
+    });
+  }
+  return out;
+}

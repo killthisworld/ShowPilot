@@ -18,6 +18,7 @@ import { winsAndSlips } from "@/lib/keepsakeWins";
 import { ideasFor, checkGoal, goalForNight, worthSaving, snapshotOf, EXCEED_PCT } from "@/lib/keepsakeIdeas";
 import { makeSample } from "@/lib/keepsakeSample";
 import { GoalPage, IdeasPage, KeepPage } from "@/components/showpilot/KeepsakeGoals";
+import { usePeriodNights, periodPages } from "@/components/showpilot/KeepsakePeriod";
 
 // The event sheet imports this file, so it is loaded lazily to avoid a loop.
 const EventOverviewSheet = lazy(() => import("@/components/showpilot/EventOverviewSheet"));
@@ -215,6 +216,7 @@ export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettl
   const swipe = useRef(null);
   const [load, setLoad] = useState(null); // { thisFig, pool: [{ row, fig }], upcoming: [rows] }
   const [idx, setIdx] = useState(0);
+  const [view, setView] = useState("night"); // night | month | year
   const touch = useRef(null);
   const [openGig, setOpenGig] = useState(null);
   const [goals, setGoals] = useState(null); // this account's goals (null while loading)
@@ -357,6 +359,7 @@ export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettl
     return { capacity, now, usual, metric, series, range: rangeOf(rangeVals), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: rangeOf(grossVals), houseRange: rangeOf(houseVals) };
   }, [load, venues, gig]);
 
+  const period = usePeriodNights({ enabled: view !== "night" && !!model, mode: view === "year" ? "year" : "month", user, gig, gigs, artistSide, actName, capacity: model?.capacity, sample });
   const title = eventTitle(gig);
   const dateText = gig.date ? new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "";
 
@@ -597,9 +600,10 @@ export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettl
     </>) });
   }
 
-  const last = pages.length - 1;
+  const shown = view === "night" ? pages : (period.loading ? [] : periodPages({ mode: view, range: period.range, now: period.now, before: period.before, artistSide, accent: ACC }));
+  const last = shown.length - 1;
   const goto = (i) => setIdx(Math.max(0, Math.min(last, i)));
-  const page = pages[Math.min(idx, Math.max(0, last))];
+  const page = shown[Math.min(idx, Math.max(0, last))];
 
   return createPortal(
     <div className="fixed inset-0 z-[65] bg-[#0d0d0d] overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-label="How it went" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
@@ -619,15 +623,25 @@ export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettl
           )}
         </div>
 
-        {!model ? (
+        {model && (
+          <div className="px-6 pb-4">
+            <div className="inline-flex rounded-full border border-[#333] p-1 gap-1" role="tablist" aria-label="Night, month or year">
+              {[["night", "Night"], ["month", "Month"], ["year", "Year"]].map(([k, t]) => (
+                <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => { setView(k); setIdx(0); }} className="px-4 h-9 rounded-full text-[14px] font-bold" style={view === k ? { background: ACC, color: "#0d0d0d" } : { color: "rgba(255,255,255,0.6)" }}>{t}</button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!model || (view !== "night" && period.loading) ? (
           <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: BLUE + "40", borderTopColor: BLUE }} /></div>
         ) : wide ? (
           // Board 18: the whole keepsake on one screen, three cards across, in rows.
           <div className="px-10 flex flex-col gap-5">
-            {Array.from({ length: Math.ceil(pages.length / 3) }, (_, r) => pages.slice(r * 3, r * 3 + 3)).map((row) => {
+            {Array.from({ length: Math.ceil(shown.length / 3) }, (_, r) => shown.slice(r * 3, r * 3 + 3)).map((row) => {
               return (
                 <div key={row[0].id} className="grid gap-5 items-start" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-                  {row.map((p) => <Card key={p.id} accent={ACC} kicker={`${pages.indexOf(p) + 1} · ${p.kicker}`}>{p.body}</Card>)}
+                  {row.map((p) => <Card key={p.id} accent={ACC} kicker={`${shown.indexOf(p) + 1} · ${p.kicker}`}>{p.body}</Card>)}
                 </div>
               );
             })}
@@ -635,12 +649,12 @@ export default function KeepsakeSheet({ gig: realGig, gigs, onClose, onOpenSettl
         ) : (
           <div className="px-4" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => { if (touch.current == null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) goto(idx + (dx < 0 ? 1 : -1)); }}>
-            {page && <Card accent={ACC} kicker={`${idx + 1} OF ${pages.length} · ${page.kicker}`}>{page.body}</Card>}
-            {pages.length > 1 && (
+            {page && <Card accent={ACC} kicker={`${idx + 1} OF ${shown.length} · ${page.kicker}`}>{page.body}</Card>}
+            {shown.length > 1 && (
               <div className="flex items-center gap-3 pt-4">
                 <button type="button" onClick={() => goto(idx - 1)} disabled={idx === 0} aria-label="Previous page" className="w-12 h-12 rounded-full border border-[#333] text-white flex items-center justify-center disabled:opacity-30"><ChevronLeft className="w-5 h-5" /></button>
                 <div className="flex-1 flex items-center justify-center gap-1.5">
-                  {pages.map((p, i) => <span key={p.id} className="h-1.5 rounded-full" style={{ width: i === idx ? 18 : 6, background: i === idx ? ACC : "#3f3f46" }} />)}
+                  {shown.map((p, i) => <span key={p.id} className="h-1.5 rounded-full" style={{ width: i === idx ? 18 : 6, background: i === idx ? ACC : "#3f3f46" }} />)}
                 </div>
                 <button type="button" onClick={() => goto(idx + 1)} disabled={idx === last} aria-label="Next page" className="h-12 px-5 rounded-full text-[15px] font-bold flex items-center gap-1 disabled:opacity-30" style={{ background: ACC, color: "#0d0d0d" }}>Next<ChevronRight className="w-4 h-4" /></button>
               </div>
