@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { eventTitle } from "@/lib/eventTitle";
 import { createPortal } from "react-dom";
-import { ArrowLeft, MapPin, Phone, Mail, Check, Ticket, Globe, ExternalLink, Pencil, LogOut, Trash2, Users, ClipboardList, ChevronRight, DollarSign, Shirt, ListChecks, Disc3 } from "lucide-react";
+import { ArrowLeft, MapPin, Phone, Mail, Check, Ticket, Globe, ExternalLink, Pencil, LogOut, Trash2, Users, ClipboardList, ChevronRight, DollarSign, Shirt, ListChecks, Disc3, BarChart3 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { normalizeLink, isTruncatedLink } from "@/lib/links";
 import { supabase } from "@/api/supabaseClient";
@@ -11,6 +11,7 @@ import FanPageButton from "@/components/showpilot/FanPageButton";
 import GuestList from "@/components/showpilot/GuestList";
 import DaySheet from "@/components/showpilot/DaySheet";
 import SettlementSheet from "@/components/showpilot/SettlementSheet";
+import KeepsakeSheet from "@/components/showpilot/KeepsakeSheet";
 import MerchSheet from "@/components/showpilot/MerchSheet";
 import LineupEditor from "@/components/showpilot/LineupEditor";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
@@ -21,6 +22,7 @@ import { eventTypeColor, eventTypeLabel } from "@/lib/eventTypes";
 import { HOLDERS, WEB_ROLES, WEB_LABELS } from "@/lib/eventRoles";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
+import { localISO } from "@/lib/needsMe";
 
 const G = "#8CFF3D";
 const AMBER = "#FF6A00";
@@ -91,6 +93,8 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
   const [merch, setMerch] = useState(false);
   const sellsMerch = ["band", "manager"].includes(accountTypeOf(preferences));
   const [moneyOk, setMoneyOk] = useState(false);
+  // How it went (job 496): the keepsake page for a finished night, venue side.
+  const [keepsake, setKeepsake] = useState(false);
   useEffect(() => {
     if (!user || !base?.id) return undefined;
     let off = false;
@@ -197,6 +201,7 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
               // Create PDF and Documents (job 73, Jay 2026-11-12).
               ["Tasks & documents", ListChecks, () => navigate(`/gig/tasks?token=${gig.share_token}`), openTasks ? `${openTasks} open` : ""],
               ["Day sheet", ClipboardList, () => setDaySheet(true)], ["Guest list", Users, () => setGuests(true)],
+              ...(moneyOk && gig.id && accountTypeOf(preferences) === "venue" && gig.date && gig.date < localISO() ? [["How it went", BarChart3, () => setKeepsake(true)]] : []),
               ...(moneyOk ? [["Settlement", DollarSign, () => setSettle(true)]] : []),
               ...(sellsMerch && gig.id ? [["Merch", Shirt, () => setMerch(true)]] : []),
               // DJ Tools on a phone (job 73): set links for this event, as on
@@ -215,6 +220,7 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
         {guests && <GuestList gig={gig} accent={color} onClose={() => setGuests(false)} />}
         {daySheet && <DaySheet gig={gig} accent={color} onClose={() => setDaySheet(false)} />}
         {settle && <SettlementSheet gig={gig} accent={color} onClose={() => setSettle(false)} />}
+        {keepsake && <KeepsakeSheet gig={gig} onClose={() => setKeepsake(false)} onOpenSettlement={() => { setKeepsake(false); setSettle(true); }} />}
         {merch && <MerchSheet gig={gig} accent={color} onClose={() => setMerch(false)} />}
         {lineup && <LineupEditor gig={gig} accent={color} onClose={() => setLineup(false)} onSaved={(patch) => setGig((g) => ({ ...g, ...patch }))} />}
 
