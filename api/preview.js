@@ -12,7 +12,9 @@ import { lookup, colorFor, typeLabel, prettyDate } from "./_preview.js";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export default async function handler(req, res) {
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "showpilot.space";
+  // Never hand out a vercel.app address (job 523).
+  const rawHost = req.headers["x-forwarded-host"] || req.headers.host || "showpilot.space";
+  const host = /\.vercel\.app$/i.test(rawHost) ? "showpilot.space" : rawHost;
   const origin = `https://${host}`;
   const { kind, key } = req.query || {};
 

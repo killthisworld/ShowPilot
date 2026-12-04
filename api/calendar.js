@@ -158,7 +158,9 @@ export default async function handler(req, res) {
     res.statusCode = 404;
     return res.end("Not found");
   }
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "showpilot.space";
+  // Never hand out a vercel.app address (job 523).
+  const rawHost = req.headers["x-forwarded-host"] || req.headers.host || "showpilot.space";
+  const host = /\.vercel\.app$/i.test(rawHost) ? "showpilot.space" : rawHost;
   res.statusCode = 200;
   res.setHeader("Content-Type", "text/calendar; charset=utf-8");
   res.setHeader("Content-Disposition", 'inline; filename="showpilot.ics"');

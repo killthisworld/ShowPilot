@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Mail, MessageSquare, X } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // The venue asks a tech if they're free for a booked event (job 246, step 4).
 // Pick Audio or Lighting, then someone you've worked with or someone new.
@@ -59,7 +60,7 @@ export default function AskTechSheet({ showId, title, date, onClose, onAsked }) 
     setBusy(false);
   };
 
-  const url = made ? `${window.location.origin}/t/${made.code}` : "";
+  const url = made ? `${siteOrigin()}/t/${made.code}` : "";
   const msg = made ? `Are you free for ${title || "a show"}${date ? ` on ${new Date(`${date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}? Here's the rundown: ${url}` : "";
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* ignore */ }

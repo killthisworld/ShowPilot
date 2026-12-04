@@ -165,7 +165,7 @@ export function buildEmail(ev: FanEvent, pageUrl: string | null, footer: string,
 // live site if that secret is missing or blank, so a mistyped secret never
 // strips the links out. (Deliberately not taken from the request: a caller
 // could fake it and get Show Pilot to email someone links to another site.)
-export const DEFAULT_SITE = "https://show-pilot.vercel.app";
+export const DEFAULT_SITE = "https://showpilot.space";
 export function siteUrl(): string {
   const fromEnv = (Deno.env.get("APP_URL") || "").trim().replace(/\/+$/, "");
   if (/^https?:\/\/[^\s/]+$/i.test(fromEnv)) return fromEnv;

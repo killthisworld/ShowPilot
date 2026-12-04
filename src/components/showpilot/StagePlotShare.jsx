@@ -4,6 +4,7 @@ import { Lightbulb, X, ChevronLeft, ChevronRight, Wallet, Music, Briefcase, Buil
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 import { toast } from "@/components/ui/use-toast";
+import { siteOrigin } from "@/lib/siteUrl";
 
 const AMBER = "#FFB400";
 const G = "#8CFF3D";
@@ -96,7 +97,7 @@ export function SharePlotWithLd({ acts, show = null, event = null, onClose }) {
     const { data, error } = await supabase.rpc("create_stage_plot_link", { p_acts: placed, ...where });
     setLinkBusy(false);
     if (error || !data) { toast({ title: "Couldn't make the link", description: error?.message, variant: "destructive" }); return ""; }
-    const url = `${window.location.origin}/plot/${data}`;
+    const url = `${siteOrigin()}/plot/${data}`;
     setLink(url);
     return url;
   };

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { dealSummary } from "@/lib/eventBusiness";
+import { siteOrigin } from "@/lib/siteUrl";
 
 export const EVENT_LINK_BUCKET = "stage-plots"; // anonymous uploads are allowed here (storage_anon_upload_migration.sql)
 
@@ -189,7 +190,7 @@ export async function fetchEventLinkSends(showId) {
 }
 export const looksLikeEmail = (v) => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(String(v || "").trim());
 
-export const eventLinkUrl = (code) => `${window.location.origin}/v/${code}`;
+export const eventLinkUrl = (code) => `${siteOrigin()}/v/${code}`;
 
 // A key per act (job 190): each opens the same form, named for that act.
 export async function createEventLinkKey(showId, actName) {

@@ -1,11 +1,10 @@
+import { siteOrigin } from "@/lib/siteUrl";
 // Public fan page links. An event with a custom link is just <site>/<name>
 // (for example showpilot.space/friday-night-live). One without is
 // <site>/rsvp/<token>. Older /e/<token> and /rsvp/<name> links keep working.
 //
-// Set VITE_PUBLIC_URL (for example https://showpilot.space) in the hosting
-// environment once that domain points at the app; until then links use
-// whichever address the app is open on.
-const base = () => String(import.meta.env.VITE_PUBLIC_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
+// Always showpilot.space (job 523; VITE_PUBLIC_URL can still override).
+const base = () => String(import.meta.env.VITE_PUBLIC_URL || siteOrigin()).replace(/\/+$/, "");
 
 export const fanPath = (slug, token) => (slug ? `/${slug}` : `/rsvp/${token}`);
 export const fanUrl = (slug, token) => (slug || token ? `${base()}${fanPath(slug, token)}` : "");

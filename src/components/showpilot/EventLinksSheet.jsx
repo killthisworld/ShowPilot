@@ -11,6 +11,7 @@ import useAccountType from "@/hooks/useAccountType";
 import { BacklineOfferButton } from "@/components/showpilot/BacklinePicker";
 import { normalizeOffer, sameOffer } from "@/lib/backline";
 import { rigHasItems } from "@/lib/lightingRig";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // This event's intake links (job 74, Oct 26): the Links feature on the Audio /
 // Lighting web on desktop. Everything Manage Links shows, for this event only:
@@ -21,10 +22,10 @@ import { rigHasItems } from "@/lib/lightingRig";
 // owner), or open every link in Manage Links.
 export const mainUrl = (r, userId) =>
   r.short_code
-    ? `${window.location.origin}/intake/${r.short_code}`
-    : `${window.location.origin}/tm-intake?token=${r.invite_token}&engineer=${userId}&name=${encodeURIComponent(r.engineer_name || "your engineer")}`;
+    ? `${siteOrigin()}/intake/${r.short_code}`
+    : `${siteOrigin()}/tm-intake?token=${r.invite_token}&engineer=${userId}&name=${encodeURIComponent(r.engineer_name || "your engineer")}`;
 export const openerUrl = (o) =>
-  o.short_code ? `${window.location.origin}/intake/${o.short_code}` : `${window.location.origin}/opener-intake?token=${o.invite_token}`;
+  o.short_code ? `${siteOrigin()}/intake/${o.short_code}` : `${siteOrigin()}/opener-intake?token=${o.invite_token}`;
 
 function Status({ submitted, small = false }) {
   return (

@@ -13,6 +13,7 @@ import { clearNewShowDraft } from "@/hooks/usePersistedState";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import TechRail from "@/components/showpilot/TechRail";
 import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Audio tech desktop (1024px+): the mixing console. Each upcoming show is a
 // channel strip, grouped by month like console banks, read top to bottom
@@ -151,7 +152,7 @@ export default function TechConsoleDesk({
   };
 
   const share = async (s) => {
-    const url = `${window.location.origin}/gig/shared?token=${s.share_token}`;
+    const url = `${siteOrigin()}/gig/shared?token=${s.share_token}`;
     const r = await shareLink({ url, title: sceneTitle(s), text: `${sceneTitle(s)} on ShowPilot` });
     if (r === "copied") flash("Crew link copied");
     else if (r === "failed") flash("Couldn't share the link");

@@ -14,7 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const DEFAULT_SITE = "https://show-pilot.vercel.app";
+const DEFAULT_SITE = "https://showpilot.space";
 function siteUrl(): string {
   const fromEnv = (Deno.env.get("APP_URL") || "").trim().replace(/\/+$/, "");
   return /^https?:\/\/[^\s/]+$/i.test(fromEnv) ? fromEnv : DEFAULT_SITE;

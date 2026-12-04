@@ -1,4 +1,5 @@
 import { supabase } from "@/api/supabaseClient";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // DJ Tools' own accent (lemon): no role, event type, Linked or status color uses it.
 export const DJ_COLOR = "#FDE047";
@@ -36,7 +37,7 @@ export const setUploadCall = (token, action, params = {}) =>
 // slot; a bare token gives the long link.
 export const slotLink = (slot) => {
   const s = typeof slot === "string" ? { token: slot } : slot || {};
-  return s.short_code ? `${window.location.origin}/s/${s.short_code}` : `${window.location.origin}/dj/set/${s.token}`;
+  return s.short_code ? `${siteOrigin()}/s/${s.short_code}` : `${siteOrigin()}/dj/set/${s.token}`;
 };
 
 // Uploads one file straight to a Google Drive resumable session. Resumes from

@@ -28,6 +28,7 @@ import { applyTemplate, MANAGER_PART_FIELDS, VENUE_PART_FIELDS, VENUE_PARTS, gig
 import { artistFromTemplate } from "@/lib/showTemplates";
 import { modeOf } from "@/lib/templatePage";
 import { fileRecord } from "@/lib/eventBusiness";
+import { siteOrigin } from "@/lib/siteUrl";
 
 export const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
@@ -204,7 +205,7 @@ export async function uploadStagePlot(userId, file) {
   return { url: supabase.storage.from("stage-plots").getPublicUrl(path).data.publicUrl, name: file.name, type: file.type || "" };
 }
 
-const inviteUrl = (token) => `${window.location.origin}/gig/shared?invite=${token}`;
+const inviteUrl = (token) => `${siteOrigin()}/gig/shared?invite=${token}`;
 
 // Make the event. Returns { show, invites: [{ id, label, role, url, phone, email }], warnings }.
 // The event row is made first; acts, the template, invites and paperwork

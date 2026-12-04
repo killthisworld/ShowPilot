@@ -25,6 +25,7 @@ import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import { useVenues } from "@/lib/venues";
 import { useActs } from "@/lib/acts";
 import { belongsTo } from "@/lib/roster";
+import { siteOrigin } from "@/lib/siteUrl";
 
 const SOUNDWAVE_TEMPLATES = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -661,7 +662,7 @@ export default function Cockpit({ embedded = false } = {}) {
 
   const copyShareLink = () => {
     if (!draft?.card_share_token) return;
-    const url = `${window.location.origin}/pilot/${draft.card_share_token}`;
+    const url = `${siteOrigin()}/pilot/${draft.card_share_token}`;
     navigator.clipboard.writeText(url).catch(() => {});
     setShareCopied(true);
     setShowShareMenu(false);
@@ -670,7 +671,7 @@ export default function Cockpit({ embedded = false } = {}) {
 
   const shareViaSheet = async () => {
     if (!draft?.card_share_token) return;
-    const url = `${window.location.origin}/pilot/${draft.card_share_token}`;
+    const url = `${siteOrigin()}/pilot/${draft.card_share_token}`;
     setShowShareMenu(false);
     if (navigator.share) {
       try {
@@ -1261,7 +1262,7 @@ export default function Cockpit({ embedded = false } = {}) {
             <Input
               value={addIdLink}
               onChange={(e) => setAddIdLink(e.target.value)}
-              placeholder="https://show-pilot.vercel.app/pilot/..."
+              placeholder="https://showpilot.space/pilot/..."
               className="bg-[#111] border-[#222] text-white"
             />
             {addIdError && <p className="text-red-400 text-xs mt-2">{addIdError}</p>}

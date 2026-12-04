@@ -1,4 +1,5 @@
 import { supabase } from "@/api/supabaseClient";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Booking packages (job 246): an artist / manager sends their act's info and
 // the dates they want to a venue. See supabase/booking_package_migration.sql.
@@ -58,7 +59,7 @@ export function wantsLine(wants = {}) {
   return [when, nights].filter(Boolean).join(" · ");
 }
 
-export const packageUrl = (code) => `${window.location.origin}/p/${String(code || "").toUpperCase()}`;
+export const packageUrl = (code) => `${siteOrigin()}/p/${String(code || "").toUpperCase()}`;
 
 export async function savePackage({ id, act, data, wants, to }) {
   const { data: row, error } = await supabase.rpc("save_booking_package", {

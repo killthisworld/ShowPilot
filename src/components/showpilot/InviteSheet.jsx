@@ -8,6 +8,7 @@ import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { shareLink } from "@/lib/share";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import { isProfileOpen } from "@/lib/hiddenProfiles";
+import { siteOrigin } from "@/lib/siteUrl";
 
 const G = "#8CFF3D";
 
@@ -29,7 +30,7 @@ const ROLE_HOME_SECTION = {
   manager: "manager", band: "manager", engineer: "engineer", lighting: "engineer",
 };
 
-const inviteUrl = (token) => `${window.location.origin}/gig/shared?invite=${token}`;
+const inviteUrl = (token) => `${siteOrigin()}/gig/shared?invite=${token}`;
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
 function Label({ children, className = "" }) {

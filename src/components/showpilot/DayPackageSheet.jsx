@@ -4,6 +4,7 @@ import { CalendarClock, Check, Copy, KeyRound, ListMusic, ListOrdered, Lock, Sha
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { PIN_LABEL } from "@/lib/eventPdfs";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Make and manage Day-of package links (job 320): pick the sheets, name the
 // link ("Door", "Crew"), add a passcode if you like, then copy or share it.
@@ -23,7 +24,7 @@ const NAMES = ["Day of show", "Crew", "Door", "Security"];
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
-const linkFor = (code) => `${window.location.origin}/dp/${code}`;
+const linkFor = (code) => `${siteOrigin()}/dp/${code}`;
 const when = (t) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function DayPackageSheet({ gig, color = G, onClose }) {

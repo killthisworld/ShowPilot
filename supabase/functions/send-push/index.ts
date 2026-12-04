@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
 
   const pub = Deno.env.get("VAPID_PUBLIC_KEY") || "";
   const priv = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-  const subject = Deno.env.get("VAPID_SUBJECT") || "https://show-pilot.vercel.app";
+  const subject = Deno.env.get("VAPID_SUBJECT") || "https://showpilot.space";
   if (!pub || !priv) return json({ error: "VAPID keys not set" }, 500);
   webpush.setVapidDetails(subject, pub, priv);
 

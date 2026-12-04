@@ -9,6 +9,7 @@ import RsvpCard from "@/components/showpilot/RsvpCard";
 import { normalizeLink } from "@/lib/links";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import useFanToken from "@/lib/useFanToken";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Public, no-login page for one event. Everything on it comes from
 // get_fan_event, which only returns what the owner chose to show - crew
@@ -101,7 +102,7 @@ export default function FanEvent() {
   // Share this page (RSVP "Invite friends"): phone share sheet, or copy the link.
   const sharePage = async () => {
     const r = await shareLink({
-      url: `${window.location.origin}${location.pathname.replace(/\/+$/, "")}`,
+      url: `${siteOrigin()}${location.pathname.replace(/\/+$/, "")}`,
       title: eventTitle,
       text: [eventTitle, ev.date && new Date(ev.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })].filter(Boolean).join(" · "),
     });

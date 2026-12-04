@@ -50,6 +50,7 @@ import { MultitrackChip, ServiceChips } from "@/components/showpilot/MultitrackQ
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
 import ActLightingChip from "@/components/showpilot/ActLightingChip";
+import { siteOrigin } from "@/lib/siteUrl";
 
 
 
@@ -624,7 +625,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
 
   const handleShareGig = async () => {
     if (!show.share_token) return;
-    const url = `${window.location.origin}/gig/web?token=${show.share_token}`;
+    const url = `${siteOrigin()}/gig/web?token=${show.share_token}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: show.event_name || show.band_name || "Gig details", url });
@@ -828,7 +829,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
       if (error) throw error;
 
       const name = encodeURIComponent(engineerName || "your engineer");
-      const url = `${window.location.origin}/tm-intake?token=${request.invite_token}&engineer=${user.id}&name=${name}`;
+      const url = `${siteOrigin()}/tm-intake?token=${request.invite_token}&engineer=${user.id}&name=${name}`;
       navigator.clipboard.writeText(url);
       setTmCopied(true);
       setTimeout(() => setTmCopied(false), 1000);
@@ -853,7 +854,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
       token = data.share_token;
       update("share_token", token);
     }
-    const url = `${window.location.origin}/shared/${id}?token=${token}`;
+    const url = `${siteOrigin()}/shared/${id}?token=${token}`;
     navigator.clipboard.writeText(url);
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 1000);

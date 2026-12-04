@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CalendarPlus } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Calendars for every profile (job 411): two buttons. Connect Google Calendar
 // opens Google (sign in if needed) and adds the person's private Show Pilot
@@ -25,7 +26,7 @@ export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" })
     return () => { alive = false; };
   }, []);
 
-  const host = typeof window !== "undefined" ? window.location.host : "showpilot.space";
+  const host = siteOrigin().replace(/^https?:\/\//, ""); // showpilot.space (job 523)
   const feed = token ? `${host}/cal/${token}.ics` : "";
   const google = token ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://${feed}`)}` : undefined;
   const other = !token ? undefined : isApple()

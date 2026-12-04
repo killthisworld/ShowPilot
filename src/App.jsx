@@ -3,7 +3,9 @@ import ReminderAlarm from "@/components/showpilot/ReminderAlarm"
 import OfflineBanner from "@/components/showpilot/OfflineBanner"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { SITE } from '@/lib/siteUrl';
+import { useEffect } from 'react';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -190,11 +192,23 @@ const AuthenticatedApp = () => {
   );
 };
 
+// The address search engines should list for this page: always
+// showpilot.space, never a vercel.app address (job 523).
+function CanonicalLink() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const el = document.querySelector('link[rel="canonical"]');
+    if (el) el.setAttribute("href", SITE + pathname);
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
+          <CanonicalLink />
           <ScrollToTop />
           <NavTracker />
           <AuthenticatedApp />

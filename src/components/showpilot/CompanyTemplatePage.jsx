@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { uploadIconImage } from "@/lib/eventIcons";
 import { cropImage } from "@/lib/cropImage";
 import { usePreferences } from "@/hooks/usePreferences";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // The banner and the circle go through the photo editor first (job 73,
 // 2026-11-11). For an artist / manager the circle is their profile picture
@@ -353,7 +354,7 @@ function SendSheet({ ring, name, onClose }) {
       setCode(data || "");
     });
   }, []);
-  const url = code ? `${window.location.origin}/vp/${code}` : "";
+  const url = code ? `${siteOrigin()}/vp/${code}` : "";
   const msg = `Here's everything about ${name || "our venue"}: load-in, schedule, gear, hospitality. ${url}`;
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* ignore */ } };
   const opt = "min-h-[56px] rounded-[12px] border border-[#333] flex flex-col items-center justify-center gap-1 text-[13px] font-semibold";

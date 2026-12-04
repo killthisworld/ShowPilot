@@ -11,6 +11,7 @@ import { TracksChip } from "@/components/showpilot/IntakeTracks";
 import { BacklineOfferEditor } from "@/components/showpilot/BacklinePicker";
 import { mainUrl, openerUrl } from "@/components/showpilot/EventLinksSheet";
 import { normalizeOffer, sameOffer } from "@/lib/backline";
+import { siteOrigin } from "@/lib/siteUrl";
 
 export default function ManagerLinksPage() {
   const navigate = useNavigate(); const goBack = useGoBack();
@@ -118,8 +119,8 @@ export default function ManagerLinksPage() {
 
       // Short link (showpilot.space/intake/7KQ2XM); the long one if the code is missing.
       const url = data.short_code
-        ? `${window.location.origin}/intake/${data.short_code}`
-        : `${window.location.origin}/opener-intake?token=${data.invite_token}`;
+        ? `${siteOrigin()}/intake/${data.short_code}`
+        : `${siteOrigin()}/opener-intake?token=${data.invite_token}`;
       setShareMenuLink({ url, label: `Opener ${nextOrder} Link` });
     } catch (e) {
       console.error(e);

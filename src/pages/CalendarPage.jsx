@@ -24,6 +24,7 @@ import MonthDropdown from "@/components/showpilot/MonthDropdown";
 import { isDesktopNow } from "@/lib/showRoute";
 import { BacklineOfferEditor } from "@/components/showpilot/BacklinePicker";
 import { normalizeOffer } from "@/lib/backline";
+import { siteOrigin } from "@/lib/siteUrl";
 
 function getShowAccentColor(show) {
   const typeColor = eventTypeColor(show.event_type);
@@ -104,8 +105,8 @@ export default function CalendarPage() {
       const name = encodeURIComponent(engineerName || "your engineer");
       // Short link (showpilot.space/intake/7KQ2XM); the long one if the code is missing.
       const url = request.short_code
-        ? `${window.location.origin}/intake/${request.short_code}`
-        : `${window.location.origin}/tm-intake?token=${request.invite_token}&engineer=${user.id}&name=${name}`;
+        ? `${siteOrigin()}/intake/${request.short_code}`
+        : `${siteOrigin()}/tm-intake?token=${request.invite_token}&engineer=${user.id}&name=${name}`;
       setTmLink(url);
       setShowLinkForm(false);
       setLinkEventName("");

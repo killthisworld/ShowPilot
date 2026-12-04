@@ -39,6 +39,7 @@ import { ACCOUNT_TYPE_STYLES, accountTypeOf } from "@/lib/accountTypeStyle";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import EventInviteView from "@/pages/EventInviteView";
 import { setGuestKey, guestKeyFor } from "@/lib/guestKey";
+import { siteOrigin } from "@/lib/siteUrl";
 
 export const ROLE_COLORS = {
   Headliner: { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-400/40" },
@@ -93,7 +94,7 @@ export function useGigInvite({ gigId, user }) {
         .select()
         .single();
       if (error) throw error;
-      setInviteUrl(`${window.location.origin}/gig/shared?invite=${data.invite_token}`);
+      setInviteUrl(`${siteOrigin()}/gig/shared?invite=${data.invite_token}`);
     } catch (e) {
       console.error(e);
     }

@@ -13,6 +13,7 @@ import React from "react";
 import { supabase } from "@/api/supabaseClient";
 import { emptyArtistTemplate, normalizeArtistTemplate } from "@/lib/showTemplates";
 import { shrinkImage, uploadDirect } from "@/lib/directUpload";
+import { siteOrigin } from "@/lib/siteUrl";
 
 // Platforms a DJ links to, in the order they're offered.
 export const KIT_PLATFORMS = ["Instagram", "SoundCloud", "Mixcloud", "Resident Advisor", "Spotify", "Bandcamp", "YouTube", "TikTok", "Beatport", "Website"];
@@ -41,7 +42,7 @@ export function href(url) {
 
 const LINK_COLS = "*";
 
-export const kitUrl = (token) => `${window.location.origin}/kit/${token}`;
+export const kitUrl = (token) => `${siteOrigin()}/kit/${token}`;
 
 // The DJ's kit: their template (made if they have none) and the share link
 // row, if they've made one.
