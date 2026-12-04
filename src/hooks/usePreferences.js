@@ -5,6 +5,7 @@ import { readPendingDj, clearPendingDj, rememberDj, isDjMode } from "@/lib/djMod
 import { setMyEventTypeColors, setMyEventTypeSettings, EVENT_COLORS_EVENT, EVENT_TYPES_EVENT } from "@/lib/eventTypes";
 import { rememberProfile } from "@/lib/accounts";
 import { rememberAccountType } from "@/lib/accountTypeStyle";
+import { guestKeyHere, guestAccountType } from "@/lib/guestKey";
 
 // Several components load preferences at once; only one of them needs to
 // copy a Google sign-up's role onto the account.
@@ -32,9 +33,18 @@ export function usePreferences() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         setMyEventTypeColors({});
-        rememberAccountType(null);
         rememberDj(false);
-        setPreferences(null);
+        // On an invite's guest key (job 528) the page is laid out for the
+        // invited role, the same as an account holding it would see.
+        const guest = guestKeyHere();
+        if (guest) {
+          const type = guestAccountType(guest.role);
+          rememberAccountType(type);
+          setPreferences({ account_type: type, guest: true, mix_bus_presets: DEFAULT_MIX_BUS_PRESETS });
+        } else {
+          rememberAccountType(null);
+          setPreferences(null);
+        }
         setLoading(false);
         return;
       }

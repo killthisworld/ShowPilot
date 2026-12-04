@@ -38,6 +38,7 @@ import { buildEventTypeOptions, eventTypeLabel } from "@/lib/eventTypes";
 import { ACCOUNT_TYPE_STYLES, accountTypeOf } from "@/lib/accountTypeStyle";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import EventInviteView from "@/pages/EventInviteView";
+import { setGuestKey, guestKeyFor } from "@/lib/guestKey";
 
 export const ROLE_COLORS = {
   Headliner: { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-400/40" },
@@ -873,9 +874,19 @@ export default function SharedGig() {
   // A venue's invite that's still open shows as a web first (job 322): they
   // join when they press Accept the show there, not just by opening it.
   // Signed out, a venue can skip the invite web and fill in as a guest (job 528).
-  const guestKeyName = `sp_guest_${inviteToken}`;
-  const [guestChosen, setGuestChosen] = useState(() => { try { return !!inviteToken && sessionStorage.getItem(`sp_guest_${inviteToken}`) === "1"; } catch { return false; } });
-  const venueInviteView = !!inviteToken && inviteInfo?.invited_role === "venue" && !inviteInfo.is_owner && !inviteInfo.yours && !inviteInfo.taken && inviteInfo.status === "pending" && !(guestChosen && !user);
+  const venueInviteView = !!inviteToken && inviteInfo?.invited_role === "venue" && !inviteInfo.is_owner && !inviteInfo.yours && !inviteInfo.taken && inviteInfo.status === "pending";
+  // The guest key (job 528): an open invite opened signed out holds its key
+  // and opens the event the way an account holding that role sees it (the
+  // event web). A venue's invite does it from "Fill in your part without an
+  // account" on its invite web.
+  const openGuestInvite = !user && !checkingAuth && !!inviteToken && !!resolvedToken && inviteInfo?.status === "pending" && !inviteInfo.taken && !inviteInfo.is_owner;
+  const enterAsGuest = () => {
+    setGuestKey({ invite: inviteToken, share: resolvedToken, role: inviteInfo.invited_role, granted: inviteInfo.granted_sections || [] });
+    navigate(`/gig/web?token=${resolvedToken}`, { replace: true });
+  };
+  useEffect(() => {
+    if (openGuestInvite && !venueInviteView) enterAsGuest();
+  }, [openGuestInvite, venueInviteView]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!inviteToken || !user?.id || !resolvedToken || !gig?.id || venueInviteView) return;
     const key = `${inviteToken}:${user.id}`;
@@ -1027,16 +1038,18 @@ export default function SharedGig() {
   // an account yet, the link itself lets them fill in that role's section
   // (and any sections the owner handed over) - nothing else in Show Pilot.
   // Once someone joins with an account, the invite is theirs and the key closes.
-  const guest = !user && !!inviteToken && !!inviteInfo && inviteInfo.status === "pending" && !inviteInfo.taken && !inviteInfo.is_owner;
+  // Here on a held key: a tech phone's event page (the event web sends audio
+  // and lighting phones here, the same as for an account).
+  const heldKey = !user ? guestKeyFor(resolvedToken) : null;
+  const guest = !!heldKey;
   const permissions = guest
-    ? { ...(serverPermissions || {}), is_owner: false, my_roles: [inviteInfo.invited_role], granted_sections: inviteInfo.granted_sections || [], guest: true }
+    ? { ...(serverPermissions || {}), is_owner: false, my_roles: [heldKey.role], granted_sections: heldKey.granted || [], guest: true }
     : serverPermissions;
-  // Writes: a guest's go through guest_gig_call, which checks the key and
-  // passes the call to the same function (and the same permission checks).
-  const rpc = (fn, args) => (guest ? supabase.rpc("guest_gig_call", { p_invite: inviteToken, p_fn: fn, p_args: args }) : supabase.rpc(fn, args));
+  // On a held key, lib/guestKey sends these calls through guest_gig_call.
+  const rpc = (fn, args) => supabase.rpc(fn, args);
   const canEdit = !!user || guest;
   // A guest sees the event the way their invited role would.
-  const isTechProductionAccount = ["engineer", "lighting"].includes((guest ? inviteInfo.invited_role : accountTypeOf(preferences)) || "engineer");
+  const isTechProductionAccount = ["engineer", "lighting"].includes((guest ? heldKey.role : accountTypeOf(preferences)) || "engineer");
   // Tech profiles only see what matters to the tech side of the show (job 120):
   // no requirements checklists, no guest list.
   const techView = isTechProductionAccount;
@@ -1260,7 +1273,7 @@ export default function SharedGig() {
 
   if (venueInviteView) {
     return <EventInviteView invite={inviteInfo} gig={gig} shareToken={resolvedToken} inviteToken={inviteToken} user={user}
-      onGuest={() => { try { sessionStorage.setItem(guestKeyName, "1"); } catch {} setGuestChosen(true); }} />;
+      onGuest={enterAsGuest} />;
   }
 
   const title = eventTitle(gig);
@@ -1383,13 +1396,13 @@ export default function SharedGig() {
         {guest && (
           <div className="rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
             <p className="text-[13px] text-white/85 min-w-0">
-              <span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> for {inviteRoleLabel}. Fill in your part below. Make an account to keep this show.
+              <span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> for {ACCOUNT_TYPE_STYLES[heldKey.role]?.label || heldKey.role}. Make an account to keep this show.
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={() => {
-                  try { sessionStorage.setItem("post_auth_redirect", currentPath); } catch {}
-                  window.location.href = "/login?redirect=" + encodeURIComponent(currentPath);
+                  try { sessionStorage.setItem("post_auth_redirect", `/gig/shared?invite=${heldKey.invite}`); } catch {}
+                  window.location.href = "/login?redirect=" + encodeURIComponent(`/gig/shared?invite=${heldKey.invite}`);
                 }}
                 className="text-xs font-semibold text-white/70 hover:text-white px-2 py-1.5"
               >
@@ -1397,8 +1410,8 @@ export default function SharedGig() {
               </button>
               <button
                 onClick={() => {
-                  try { sessionStorage.setItem("post_auth_redirect", currentPath); } catch {}
-                  window.location.href = "/register?redirect=" + encodeURIComponent(currentPath);
+                  try { sessionStorage.setItem("post_auth_redirect", `/gig/shared?invite=${heldKey.invite}`); } catch {}
+                  window.location.href = "/register?redirect=" + encodeURIComponent(`/gig/shared?invite=${heldKey.invite}`);
                 }}
                 className="flex items-center gap-1.5 text-xs font-semibold text-black bg-[#8CFF3D] px-3 py-1.5 rounded-lg hover:bg-[#7ae62e]"
               >

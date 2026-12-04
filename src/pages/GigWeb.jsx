@@ -18,6 +18,7 @@ import { useRoleProfile, RoleProfileBody } from "@/pages/RoleFullProfile";
 import { useGigInvite, InviteModal, Field } from "@/pages/SharedGig";
 import RoomChatPanel from "@/components/showpilot/RoomChatPanel";
 import { usePreferences } from "@/hooks/usePreferences";
+import { guestKeyFor } from "@/lib/guestKey";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
 import StatusStrip from "@/components/showpilot/StatusStrip";
@@ -163,6 +164,8 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const isTechProductionAccount = TECHNICAL_PRODUCTION_TYPES.includes(accountTypeOf(preferences) || "engineer");
 
   const [user, setUser] = useState(null);
+  // An invite's guest key (job 528): edits its role's parts like an account would.
+  const guest = !user && !!guestKeyFor(token);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [gig, setGig] = useState(null);
   const [permissions, setPermissions] = useState(null);
@@ -646,7 +649,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           userId={user?.id}
           signedIn={!!user}
           isOwner={!!permissions?.is_owner}
-          canWork={!!user && roleEditable(openTask.section, permissions)}
+          canWork={(!!user || guest) && roleEditable(openTask.section, permissions)}
           onClose={() => setOpenTaskId(null)}
           onClaim={async () => { await claimTask(openTask.id, true); goToCurrentTasks(openTask.section); }}
           onRelease={() => claimTask(openTask.id, false)}
@@ -968,7 +971,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           <div className="mb-4 flex flex-col gap-3">
             {!selectedRole && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
-                <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
+                <OverviewBoard canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
               </div>
             )}
             <EventSections
@@ -1024,7 +1027,9 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
   }
 
   const goSignIn = (toRegister) => {
-    const currentPath = window.location.pathname + window.location.search;
+    // On a guest key, come back to the invite so joining makes it yours (job 528).
+    const held = guestKeyFor(token);
+    const currentPath = held ? `/gig/shared?invite=${held.invite}` : window.location.pathname + window.location.search;
     try { sessionStorage.setItem("post_auth_redirect", currentPath); } catch {}
     window.location.href = `${toRegister ? "/register" : "/login"}?redirect=${encodeURIComponent(currentPath)}`;
   };
@@ -1040,7 +1045,14 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
 
   return (
     <div className="flex flex-col gap-2.5">
-      {!user && (
+      {pv.guest && (
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/70 rounded-xl px-3 py-2.5" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
+          <span className="mr-auto"><span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> on this event. Make an account to keep it with your shows.</span>
+          <button type="button" onClick={() => goSignIn(false)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-white/25 text-white/75 hover:text-white">Sign in</button>
+          <button type="button" onClick={() => goSignIn(true)} className="text-[11px] font-bold px-3 py-1.5 rounded-full text-[#0d0d0d] bg-[#8CFF3D]">Make an account</button>
+        </div>
+      )}
+      {!user && !pv.guest && (
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/60 bg-[#111] border border-[#1f1f1f] rounded-xl px-3 py-2.5">
           <span className="mr-auto">Sign in to edit your part of this event.</span>
           <button type="button" onClick={() => goSignIn(false)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-white/25 text-white/75 hover:text-white">Sign in</button>
@@ -1069,7 +1081,7 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
           onOpenFanPage={onOpenFanPage}
           onOpenDj={onOpenDj}
           onActMembers={(i, list) => { pm.setActMembers(i, list); pe.setActMembers(i, list); }}
-          onInvite={showInvite && byRole[role].editable ? () => invite.openInvite(inviteKeyOf(role), SECTION_LABELS[role]) : null}
+          onInvite={showInvite && !pv.guest && byRole[role].editable ? () => invite.openInvite(inviteKeyOf(role), SECTION_LABELS[role]) : null}
         />
       ))}
       <InviteModal
@@ -2132,13 +2144,13 @@ function DesktopGigWeb({
             <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-5 border-t border-dashed border-[#2a2a2a] pt-3">
               <div className="flex flex-col gap-4">
                 {!selectedRole && (
-                  <OverviewBoard canEditSection={(sec) => !!user && roleEditable(sec, permissions)} hideInvite hideStrips foldDetails nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !isOwner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
+                  <OverviewBoard canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideInvite hideStrips foldDetails nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !isOwner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
                 )}
                 {/* Run of show + one To do list; every row opens the page where it gets done (job 120). */}
                 {!selectedRole && (
                   <BoardOverview
                     gig={gig} nodes={nodes} isOwner={isOwner} userId={user?.id}
-                    canWork={(section) => !!user && roleEditable(section, permissions)}
+                    canWork={(section) => (!!user || !!permissions?.guest) && roleEditable(section, permissions)}
                     onGo={(role, key) => selectRole(role, key || null)}
                     onOpenTask={(id) => onOpenTask?.(id)}
                     onClaim={(id) => claimTask(id, true)}

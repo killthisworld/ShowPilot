@@ -4,6 +4,7 @@ import { eventTitle } from "@/lib/eventTitle";
 import { useNavigate } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
+import { guestKeyFor } from "@/lib/guestKey";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -109,7 +110,9 @@ export function useRoleProfile({ role, token, onChanged }) {
     return next;
   });
 
-  const canEdit = !!user;
+  // An invite's guest key (job 528) edits like the account holding that role.
+  const guest = !user && !!guestKeyFor(token);
+  const canEdit = !!user || guest;
   const busPresets = preferences?.mix_bus_presets || [];
   const iemMonitorColors = {
     IEM: busPresets.find((p) => p.bus_type === "IEM")?.color || "#EAB308",
@@ -297,7 +300,7 @@ export function useRoleProfile({ role, token, onChanged }) {
 
   return {
     savePhoto, markPage, saveField,
-    user, checkingAuth, gig, permissions, loading, notFound, saving, saved,
+    user, guest, checkingAuth, gig, permissions, loading, notFound, saving, saved,
     expandedBands, toggleExpanded, canEdit, editable, canEditSection,
     update, updateSection, updateEngineerRole, updateBand, addBand, removeBand, setActMembers,
     handleSave, addRequirement, updateRequirementStatus, deleteRequirement, setTaskDone,
@@ -325,7 +328,7 @@ export function RoleProfileBody({
 
   return (
     <div className="space-y-4">
-      {!user && (
+      {!canEdit && (
         <div className="bg-[#111] border border-[#222] rounded-2xl p-4 flex items-center justify-between gap-3">
           <p className="text-white/50 text-xs">Sign in to edit this section</p>
           <div className="flex items-center gap-2 shrink-0">

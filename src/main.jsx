@@ -2,6 +2,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+// The guest key (job 528): an invite link works as a key to one event.
+import '@/lib/guestKey'
 
 // index.html has no <title> so link previews show no title (job 526).
 if (!document.title) document.title = 'ShowPilot';

@@ -1616,7 +1616,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
           {web}
           {taskSheet}{tplPicker}{linksSheet}{fxSheet}{stageSheet}{pdfSheet}
           <div className="flex flex-col gap-5 text-white" style={{ fontFamily: SCENE_FONT }}>
-            {!p.user && (
+            {!p.canEdit && (
               <p className="text-[15px] text-white/55 bg-[#111] border border-[#1f1f1f] rounded-[10px] px-4 py-3">Sign in to see what's needed from you and to open your own section.</p>
             )}
             <section className="flex flex-col gap-1.5">
@@ -1771,7 +1771,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
           </div>
           <div className="min-h-0 overflow-y-auto px-8 py-6">
             <div className="max-w-[760px] flex flex-col gap-6">
-              {!p.user && (
+              {!p.canEdit && (
                 <p className="text-[15px] text-white/55 bg-[#111] border border-[#1f1f1f] rounded-[10px] px-4 py-3">Sign in to see what's needed from you and to open your own section.</p>
               )}
               <section>
