@@ -3,6 +3,8 @@ import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { eventTitle } from "@/lib/eventTitle";
 import { useVenues, forgetVenues } from "@/lib/venues";
+import AfterTheShowSheet from "@/components/showpilot/AfterTheShowSheet";
+import KeepsakeSheet from "@/components/showpilot/KeepsakeSheet";
 import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount, lateOf, stepLate, lateSkipped, skipLate } from "@/lib/keyFields";
 
 // The morning-after card on a venue's Needs me (job 495): one number the coach
@@ -24,6 +26,8 @@ export default function DoorCountCard({ gigs, userId, accent }) {
   const [lateStep, setLateStep] = useState(false); // last step: did the night run on time
   const [behind, setBehind] = useState(false); // chose "ran behind", picking the minutes
   const [late, setLate] = useState(0);
+  const [done, setDone] = useState(false); // all answered: link on to the night's results
+  const [sheet, setSheet] = useState(null); // "after" | "keepsake"
 
   const pick = React.useMemo(() => {
     const today = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -35,7 +39,7 @@ export default function DoorCountCard({ gigs, userId, accent }) {
 
   useEffect(() => {
     let off = false;
-    setGig(null); setSettlement(null); setLateStep(false); setBehind(false); setLate(0);
+    setGig(null); setSettlement(null); setLateStep(false); setBehind(false); setLate(0); setDone(false); setSheet(null);
     if (!pick) return undefined;
     (async () => {
       const { data, error } = await supabase.rpc("get_event_settlement", { p_show: pick.id });
@@ -91,11 +95,31 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     const { error } = await supabase.rpc("save_event_settlement", { p_show: gig.id, p_figures: figures, p_owed: settlement?.owed ?? null });
     setBusy(false);
     if (error) { console.error(error); setErr("Couldn't save. Check your signal."); return; }
-    setGig(null);
+    setLateStep(false); setDone(true);
   };
-  const skipLateStep = () => { skipLate(gig.id); setGig(null); };
+  const skipLateStep = () => { skipLate(gig.id); setLateStep(false); setDone(true); };
   const skip = () => { skipDoorCount(gig.id); setGig(null); };
   const when = new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" });
+
+  if (done) {
+    return (
+      <>
+        <div className="mx-5 mb-4 rounded-[14px] p-4 flex flex-col gap-3" style={{ border: `1px solid ${accent}`, background: "#101010" }}>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[16px] font-bold text-white">Thanks. {when}'s night is ready.</span>
+            <span className="text-[13px] text-white/50">{eventTitle(gig)} · see how it went, or add the ticket sales and costs.</span>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setSheet("keepsake")} className="flex-1 h-11 rounded-full text-[14px] font-bold" style={{ background: accent, color: "#0d0d0d" }}>See how it went</button>
+            <button type="button" onClick={() => setSheet("after")} className="flex-1 h-11 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white">After the show</button>
+            <button type="button" onClick={() => setGig(null)} className="h-11 px-3 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white/70">Not now</button>
+          </div>
+        </div>
+        {sheet === "keepsake" && <KeepsakeSheet gig={gig} onClose={() => { setSheet(null); setGig(null); }} />}
+        {sheet === "after" && <AfterTheShowSheet gig={gig} onClose={() => { setSheet(null); setGig(null); }} />}
+      </>
+    );
+  }
 
   if (lateStep) {
     return (
