@@ -59,3 +59,33 @@ end $$;
 
 revoke all on function public.focus_move(text, integer) from public, anon;
 grant execute on function public.focus_move(text, integer) to authenticated;
+
+-- 2026-12-04: names match ignoring case, spaces and symbols; reorder in one call.
+create or replace function public.focus_norm(t text) returns text
+language sql immutable as $$ select lower(regexp_replace(coalesce(t,''), '[^[:alnum:]]', '', 'g')) $$;
+
+create or replace function public.chat_focus_merge() returns trigger
+language plpgsql as $$
+declare ex text;
+begin
+  select chat_key into ex from public.chat_focus
+   where chat_key <> new.chat_key and focus_norm(chat_name) = focus_norm(new.chat_name) and focus_norm(new.chat_name) <> ''
+   limit 1;
+  if ex is null then return new; end if;
+  update public.chat_focus set chat_name = new.chat_name, job = new.job, title = new.title,
+         status = new.status, hidden = false, updated_at = now() where chat_key = ex;
+  return null;
+end $$;
+drop trigger if exists chat_focus_merge on public.chat_focus;
+create trigger chat_focus_merge before insert on public.chat_focus
+  for each row execute function public.chat_focus_merge();
+
+create or replace function public.focus_set_order(p_keys text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_site_admin() then raise exception 'not allowed'; end if;
+  update public.chat_focus c set sort_order = (u.ord * 10)::int
+    from unnest(p_keys) with ordinality as u(k, ord) where c.chat_key = u.k;
+end $$;
+revoke all on function public.focus_set_order(text[]) from public, anon;
+grant execute on function public.focus_set_order(text[]) to authenticated;
