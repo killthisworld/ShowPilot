@@ -1,5 +1,16 @@
 # Show Pilot — working rules
 
+## Task title in the chat
+
+Jay runs many Show Pilot chats at once. So the chat always shows what it is working on:
+
+- **Starting a new task** (a new feature, fix or change, not a follow-up on the same one): the first line of your reply is a title, as its own line, before anything else:
+  `## 🎯 Job <number> · <what it is, in a few words>`
+  e.g. `## 🎯 Job 529 · Only showpilot.space when shared or searched`. Use the job's number from the work board (claim or add the job first). No job yet (a question, a lookup): `## 🎯 <what it is>`.
+- **Coming back to a task** after working on another one in the same chat: the same title line again, so the switch is clear.
+- **Finishing a task:** end the report with `✅ Job <number> · <title>: <shipped / waiting for push / done>`.
+- Follow-up messages on the same task don't repeat the title.
+
 ## Push / deploy requires explicit approval
 
 Never ship Show Pilot code without Jay's go-ahead. "Shipping" means any of:
