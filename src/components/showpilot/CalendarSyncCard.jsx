@@ -12,7 +12,7 @@ import { siteOrigin } from "@/lib/siteUrl";
 // The feed: api/calendar.js; the token: supabase/calendar_feed_migration.sql.
 const isApple = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent || "");
 
-export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" }) {
+export default function CalendarSyncCard({ accent = "#8CFF3D", className = "", small = false }) {
   const [token, setToken] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -35,14 +35,14 @@ export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" })
   const off = token ? "" : "pointer-events-none opacity-50";
 
   return (
-    <section aria-label="Connect your calendar" className={`rounded-xl border p-3 flex flex-col gap-2 ${className}`} style={{ background: "#111", borderColor: accent + "44", fontFamily: "Inter, system-ui, sans-serif" }}>
+    <section aria-label="Connect your calendar" className={`rounded-xl border flex flex-col ${small ? "p-2 gap-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.6)]" : "p-3 gap-2"} ${className}`} style={{ background: "#111", borderColor: accent + "44", fontFamily: "Inter, system-ui, sans-serif" }}>
       <a href={google} target="_blank" rel="noopener noreferrer" aria-disabled={!token}
-        className={`h-11 rounded-lg flex items-center justify-center gap-2 text-[15px] font-bold text-[#0d0d0d] ${off}`} style={{ background: accent }}>
-        <CalendarPlus className="w-4 h-4" /> Connect Google Calendar
+        className={`${small ? "h-9 text-[12.5px] gap-1.5" : "h-11 text-[15px] gap-2"} rounded-lg flex items-center justify-center font-bold text-[#0d0d0d] ${off}`} style={{ background: accent }}>
+        <CalendarPlus className={small ? "w-3.5 h-3.5" : "w-4 h-4"} /> Connect Google Calendar
       </a>
       <a href={other} target={isApple() ? undefined : "_blank"} rel="noopener noreferrer" aria-disabled={!token}
-        className={`h-11 rounded-lg flex items-center justify-center gap-2 text-[15px] font-bold text-white border border-[#2a2a2a] bg-[#181818] ${off}`}>
-        <CalendarPlus className="w-4 h-4" style={{ color: accent }} /> Connect Apple / Outlook
+        className={`${small ? "h-9 text-[12.5px] gap-1.5" : "h-11 text-[15px] gap-2"} rounded-lg flex items-center justify-center font-bold text-white border border-[#2a2a2a] bg-[#181818] ${off}`}>
+        <CalendarPlus className={small ? "w-3.5 h-3.5" : "w-4 h-4"} style={{ color: accent }} /> Connect Apple / Outlook
       </a>
       {failed && <p className="m-0 text-[12px] text-red-300/90 text-center">Couldn't reach your calendar. Close Settings and try again.</p>}
     </section>
@@ -79,8 +79,8 @@ export function CalendarConnect({ placement = "header", accent = "#8CFF3D" }) {
         <Plug className="w-[18px] h-[18px]" />
       </button>
       {open && (
-        <div className={`absolute z-[60] w-[230px] ${rail ? "left-full bottom-0 ml-3" : "right-0 top-full mt-2"}`}>
-          <CalendarSyncCard accent={accent} />
+        <div className={`absolute z-[60] w-[232px] ${rail ? "left-full bottom-0 ml-3" : "right-0 top-full mt-2"}`}>
+          <CalendarSyncCard accent={accent} small />
         </div>
       )}
     </div>
