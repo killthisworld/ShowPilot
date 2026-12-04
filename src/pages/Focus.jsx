@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { X } from "lucide-react";
+import { X, ChevronUp, ChevronDown } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 
@@ -62,30 +62,45 @@ export default function Focus() {
     if (error) { console.error(error); load(); }
   };
 
+  const move = async (key, dir) => {
+    const { error } = await supabase.rpc("focus_move", { p_key: key, p_dir: dir });
+    if (error) console.error(error);
+    load();
+  };
+
+  // A narrow vertical list, sized to sit beside the chat list in the Claude
+  // app: the chat's own name first, then what it is working on.
   return (
-    <div className="min-h-screen bg-[#0b0b0c] text-white px-6 py-6" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div className="flex items-baseline gap-3 mb-5">
-        <h1 className="m-0 text-[28px] tracking-[0.06em] font-bold" style={{ fontFamily: SCENE_FONT }}>FOCUS</h1>
-        <span className="text-[14px] text-white/45">What each open chat is working on</span>
+    <div className="min-h-screen bg-[#0b0b0c] text-white px-3 py-4" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div className="flex items-baseline gap-2 px-1 mb-3">
+        <h1 className="m-0 text-[20px] tracking-[0.06em] font-bold" style={{ fontFamily: SCENE_FONT }}>FOCUS</h1>
+        <span className="text-[12px] text-white/40">what each chat is working on</span>
       </div>
       {rows.length === 0 ? (
-        <p className="text-[16px] text-white/50">No chats yet. Each chat adds its tile when it starts a task.</p>
+        <p className="px-1 text-[14px] text-white/50">No chats yet. Each chat adds its row when it starts a task.</p>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
-          {rows.map((r) => {
+        <div className="flex flex-col gap-1.5">
+          {rows.map((r, i) => {
             const c = tone(r.status);
             return (
-              <div key={r.chat_key} className="relative rounded-[20px] p-5 flex flex-col gap-3" style={{ background: "#121214", border: `1.5px solid ${c}66` }}>
-                <button type="button" onClick={() => hide(r.chat_key)} aria-label="Remove this tile" className="absolute top-3 right-3 w-7 h-7 rounded-full flex items-center justify-center text-white/35 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
-                <div className="flex items-center gap-2 pr-8">
-                  {r.job ? <span className="text-[13px] font-extrabold tracking-[0.1em] text-white/60">JOB {r.job}</span> : null}
-                  <span className="text-[11px] font-extrabold tracking-[0.1em] rounded-full px-2.5 py-1" style={{ background: c + "22", color: c }}>{String(r.status || "").toUpperCase()}</span>
+              <div key={r.chat_key} className="group relative flex items-center gap-3 rounded-[12px] pl-3 pr-2 py-2.5" style={{ background: "#121214", border: `1px solid ${c}55` }}>
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c, boxShadow: `0 0 8px ${c}88` }} />
+                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="flex-1 min-w-0 truncate text-[15px] font-bold text-white">{r.chat_name || "Chat"}</span>
+                    <span className="text-[11px] text-white/35 whitespace-nowrap">{ago(r.updated_at)}</span>
+                  </div>
+                  <div className="text-[14px] leading-snug text-white/85 break-words">{r.title}</div>
+                  <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.08em]" style={{ color: c }}>
+                    {r.job ? <span className="text-white/45">JOB {r.job}</span> : null}
+                    <span>{String(r.status || "").toUpperCase()}</span>
+                  </div>
                 </div>
-                <div className="text-[26px] leading-[1.15] font-extrabold text-white" style={{ fontFamily: SCENE_FONT, letterSpacing: "0.01em" }}>{r.title}</div>
-                <div className="flex items-center gap-2 text-[13px] text-white/45 mt-auto">
-                  <span className="truncate">{r.chat_name || "Chat"}</span>
-                  <span className="ml-auto whitespace-nowrap">{ago(r.updated_at)}</span>
+                <div className="flex flex-col shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <button type="button" disabled={i === 0} onClick={() => move(r.chat_key, -1)} aria-label="Move up" className="w-6 h-5 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronUp className="w-4 h-4" /></button>
+                  <button type="button" disabled={i === rows.length - 1} onClick={() => move(r.chat_key, 1)} aria-label="Move down" className="w-6 h-5 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronDown className="w-4 h-4" /></button>
                 </div>
+                <button type="button" onClick={() => hide(r.chat_key)} aria-label="Remove this row" className="w-6 h-6 rounded-full flex items-center justify-center text-white/30 hover:text-white hover:bg-white/10 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"><X className="w-3.5 h-3.5" /></button>
               </div>
             );
           })}

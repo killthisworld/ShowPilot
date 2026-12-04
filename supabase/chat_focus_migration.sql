@@ -31,3 +31,31 @@ revoke all on function public.focus_list() from public, anon;
 revoke all on function public.focus_hide(text) from public, anon;
 grant execute on function public.focus_list() to authenticated;
 grant execute on function public.focus_hide(text) to authenticated;
+
+-- Order (2026-12-04): Jay arranges the rows with up and down arrows, so they can
+-- match the chat list in the Claude app.
+alter table public.chat_focus add column if not exists sort_order integer not null default 1000;
+
+create or replace function public.focus_list()
+returns setof public.chat_focus language sql stable security definer set search_path = public as $$
+  select * from public.chat_focus where public.is_site_admin() and not hidden order by sort_order, chat_key;
+$$;
+
+create or replace function public.focus_move(p_key text, p_dir integer)
+returns void language plpgsql security definer set search_path = public as $$
+declare keys text[]; i integer; j integer; tmp text;
+begin
+  if not public.is_site_admin() then raise exception 'not authorized' using errcode = '42501'; end if;
+  select array_agg(chat_key order by sort_order, chat_key) into keys from public.chat_focus where not hidden;
+  i := array_position(keys, p_key);
+  if i is null then return; end if;
+  j := i + case when p_dir < 0 then -1 else 1 end;
+  if j < 1 or j > array_length(keys, 1) then return; end if;
+  tmp := keys[i]; keys[i] := keys[j]; keys[j] := tmp;
+  for i in 1..array_length(keys, 1) loop
+    update public.chat_focus set sort_order = i * 10 where chat_key = keys[i];
+  end loop;
+end $$;
+
+revoke all on function public.focus_move(text, integer) from public, anon;
+grant execute on function public.focus_move(text, integer) to authenticated;
