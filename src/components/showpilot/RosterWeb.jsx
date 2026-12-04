@@ -9,10 +9,13 @@ import { useVenues, pickVenue, VENUE_TYPES, venueTypeLabel, extraVenuePrice, EXT
 import { pickAct, forgetActs, useActs } from "@/lib/acts";
 import { loadRosterEvents, eventsFor, offersFor, norm } from "@/lib/roster";
 
-// Roster (jobs 514, 518): every venue a venue account runs, or every act a
-// manager runs, as cards with each one's own picture and banner. Pick one for
-// its quick tasks, its picture / banner and (venues) details, or Open full
-// profile to run the whole app as it. Managers with one act see none of this.
+// Roster (jobs 514, 518, 523): every venue a venue account runs, or every act
+// a manager runs, as a web (Jay, 2026-12-03): the main one (the plan's own) is
+// the big circle in the middle, the others around it, each circle its profile
+// picture. Tap one and its card opens under the web (beside it on a computer):
+// banner, open tasks, next show, then Open full profile (run the whole app as
+// it) and the quick tasks. A dashed + circle adds another. Managers with one
+// act see none of this on Me (their "Add another act" is in My Templates).
 const SANS = { fontFamily: "Inter, system-ui, sans-serif" };
 const MONO = { fontFamily: SCENE_MONO };
 const G = "#8CFF3D"; const O = "#F97316";
@@ -34,35 +37,63 @@ function TypeSelect({ value, other, onChange, id }) {
   );
 }
 
-// One card per venue / act (job 518): its banner, its picture in the circle,
-// open tasks and the next show. The one you pick is highlighted and gets a
-// panel: Open full profile (the whole app runs as it), quick tasks, and for a
-// venue its details. Its picture and banner are changed from Settings' first
-// card while viewing it (Jay, 2026-12-03).
-function Card({ it, on, color, viewing, onPick }) {
+// The web: main one in the middle, the rest on a ring joined to it, + last.
+function Web({ items, selKey, viewingKey, adding, onPick, onAdd, color, isVenue }) {
+  const [main, ...rest] = items;
+  const ring = onAdd ? [...rest, { key: "__add", add: true }] : rest;
+  const n = ring.length;
+  const size = n <= 6 ? 22 : n <= 9 ? 18 : 15; // % of the web's width
+  const R = 36;
+  const pos = (i) => {
+    const a = ((n === 1 ? 90 : -90 + (360 / n) * i) * Math.PI) / 180;
+    return { x: 50 + R * Math.cos(a), y: 50 + R * Math.sin(a) };
+  };
+  const Pic = ({ it, big }) => (
+    <span className="absolute inset-0 rounded-full overflow-hidden flex items-center justify-center" style={{ background: "#151515", color }}>
+      {it.logo ? <img src={it.logo} alt="" className="w-full h-full object-cover" /> : isVenue ? <MapPin className={big ? "w-9 h-9" : "w-5 h-5"} /> : <Music className={big ? "w-9 h-9" : "w-5 h-5"} />}
+      <span aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0) 38%, rgba(0,0,0,0.82))" }} />
+    </span>
+  );
+  const node = (it, x, y, w, big) => {
+    const on = !adding && it.key === selKey;
+    return (
+      <button key={it.key} type="button" onClick={() => onPick(it.key)} aria-pressed={on}
+        aria-label={`${it.name}${big ? " (main)" : ""}${it.tasks ? `, ${it.tasks} open tasks` : ""}`}
+        className="absolute -translate-x-1/2 -translate-y-1/2 aspect-square rounded-full flex flex-col items-center justify-end transition-transform active:scale-95"
+        style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, paddingBottom: big ? "13%" : "11%" }}>
+        <span className="absolute -inset-[3px] rounded-full" style={{ border: `${big ? 3 : 2}px solid ${on ? color : big ? color + "99" : "#3a3a3a"}`, boxShadow: on ? `0 0 0 4px ${color}33, 0 0 22px ${color}55` : big ? `0 0 26px ${color}33` : "none" }} />
+        <Pic it={it} big={big} />
+        <span className={`relative px-1.5 text-center leading-[1.05] font-bold text-white line-clamp-2 break-words ${big ? "text-[14px]" : "text-[10.5px]"}`} style={{ textShadow: "0 1px 4px #000" }}>{it.name}</span>
+        {it.tasks > 0 && <span aria-hidden="true" className="absolute top-0 right-0 min-w-[20px] h-[20px] px-1 rounded-full text-[10.5px] font-extrabold text-black flex items-center justify-center border-2 border-[#0d0d0d]" style={{ background: O }}>{it.tasks}</span>}
+        {it.key === viewingKey && items.length > 1 && <span aria-hidden="true" className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-[16px] px-1.5 rounded-[4px] inline-flex items-center text-[8.5px] tracking-[0.12em] text-[#0d0d0d]" style={{ ...MONO, background: color }}>VIEWING</span>}
+      </button>
+    );
+  };
   return (
-    <button type="button" onClick={onPick} aria-pressed={on} aria-label={`${it.name}${it.tasks ? `, ${it.tasks} open tasks` : ""}`}
-      className="block w-full p-0 rounded-[14px] overflow-hidden text-left bg-[#141414] transition-shadow"
-      style={{ border: on ? `2px solid ${color}` : "1px solid #262626", boxShadow: on ? `0 0 0 4px ${color}26` : "none" }}>
-      <span className="relative block h-[84px] lg:h-[96px] overflow-hidden" style={{ background: `linear-gradient(120deg, ${color}40, #151515 70%)` }}>
-        {it.banner && <img src={it.banner} alt="" className="w-full h-full object-cover block" />}
-        <span aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(13,13,13,0) 35%, rgba(13,13,13,0.85))" }} />
-        {viewing && <span className="absolute top-2 left-2 h-5 px-1.5 rounded-[5px] inline-flex items-center text-[9.5px] tracking-[0.12em] text-[#0d0d0d]" style={{ ...MONO, background: color }}>VIEWING</span>}
-      </span>
-      <span className="relative flex items-end gap-2.5 px-3 -mt-[26px]">
-        <span className="w-[52px] h-[52px] shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-[#151515]" style={{ border: `2px solid ${color}`, color }}>
-          {it.logo ? <img src={it.logo} alt="" className="w-full h-full object-cover" /> : it.kind === "venue" ? <MapPin className="w-5 h-5" /> : <Music className="w-5 h-5" />}
-        </span>
-        <span className="min-w-0 pb-0.5">
-          <span className="block text-[16px] font-bold text-white truncate">{it.name}</span>
-          <span className="block text-[12px] text-white/60 truncate">{it.sub || " "}</span>
-        </span>
-      </span>
-      <span className="flex flex-wrap gap-1.5 px-3 pt-2.5 pb-3">
-        <span className="h-[22px] px-2 rounded-md inline-flex items-center text-[11.5px] font-semibold" style={{ color: it.tasks ? O : G, background: (it.tasks ? O : G) + "1f" }}>{it.tasks ? `${it.tasks} open task${it.tasks === 1 ? "" : "s"}` : "All clear"}</span>
-        <span className="h-[22px] px-2 rounded-md inline-flex items-center text-[11.5px] text-white/70 bg-[#1a1a1a] truncate max-w-full">{it.next ? `Next: ${fmtDay(it.next.date)}` : "No shows coming up"}</span>
-      </span>
-    </button>
+    <div className="relative w-full max-w-[380px] mx-auto aspect-square select-none">
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+        <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.35" strokeDasharray="1.2 1.6" />
+        {ring.map((it, i) => {
+          const p = pos(i);
+          const on = !it.add ? !adding && it.key === selKey : adding;
+          return <line key={`l-${it.key}`} x1="50" y1="50" x2={p.x} y2={p.y} stroke={color} strokeWidth={on ? 0.7 : 0.4} strokeOpacity={on ? 0.85 : 0.28} strokeDasharray={it.add ? "1.4 1.4" : undefined} />;
+        })}
+      </svg>
+      {ring.map((it, i) => {
+        const p = pos(i);
+        if (it.add) {
+          return (
+            <button key="__add" type="button" onClick={onAdd} aria-label={isVenue ? "Add a venue" : "Add an act"}
+              className="absolute -translate-x-1/2 -translate-y-1/2 aspect-square rounded-full border-2 border-dashed flex flex-col items-center justify-center gap-0.5 bg-[#0d0d0d]"
+              style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${size}%`, borderColor: adding ? color : color + "77", color }}>
+              <Plus className="w-5 h-5" /><span className="text-[9.5px] font-semibold">{isVenue ? "Venue" : "Act"}</span>
+            </button>
+          );
+        }
+        return node(it, p.x, p.y, size, false);
+      })}
+      {main && node(main, 50, 50, 34, true)}
+    </div>
   );
 }
 
@@ -128,6 +159,7 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
   // many), just a way to add another (job 521). Adding the second one is
   // what brings the Roster in.
   if (!isVenue && items.length < 2) {
+    if (!full) return null; // Me: "Add another act" lives in My Templates (job 523)
     return (
       <button type="button" onClick={() => navigate("/my-templates?act=new")}
         className={`${full ? "w-full" : "mx-5 lg:mx-0 mt-4 w-[calc(100%-2.5rem)] lg:w-full"} min-h-[52px] px-4 rounded-[14px] border-[1.5px] border-dashed flex items-center justify-center gap-2 text-[14.5px] font-semibold`}
@@ -150,25 +182,37 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
   // Needs me, now the whole app (its bar and Cockpit too).
   const runAs = (it) => { if (isVenue) pickVenue(it.key); else { forgetActs(); pickAct(it.name); } };
 
+  // Its card (job 523): the banner with its picture, name, open tasks and next
+  // show, then what you'd do with it.
   const panel = (it) => {
     const off = offersFor(bookings, { kind, actName: it.name });
     const offerLine = !off ? "…" : off.onYou.length ? `${off.onYou.length} waiting on you` : off.out.length ? `${off.out.length} out, waiting` : "None waiting";
     return (
-      <div className="rounded-[16px] border bg-[#131313] p-4 flex flex-col gap-3" style={{ borderColor: color + "55", ...SANS }}>
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="w-11 h-11 shrink-0 rounded-full overflow-hidden flex items-center justify-center" style={{ border: `2px solid ${color}`, color, background: "#151515" }}>
-            {it.logo ? <img src={it.logo} alt="" className="w-full h-full object-cover" /> : isVenue ? <MapPin className="w-5 h-5" /> : <Music className="w-5 h-5" />}
+      <div className="rounded-[16px] border bg-[#131313] overflow-hidden flex flex-col" style={{ borderColor: color + "55", ...SANS }}>
+        <div className="relative h-[92px] lg:h-[110px] overflow-hidden" style={{ background: `linear-gradient(120deg, ${color}40, #151515 70%)` }}>
+          {it.banner && <img src={it.banner} alt="" className="w-full h-full object-cover block" />}
+          <span aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(19,19,19,0) 30%, rgba(19,19,19,0.95))" }} />
+          {many && it.key === viewingKey && <span className="absolute top-2.5 left-2.5 h-5 px-1.5 rounded-[5px] inline-flex items-center text-[9.5px] tracking-[0.12em] text-[#0d0d0d]" style={{ ...MONO, background: color }}>VIEWING</span>}
+        </div>
+        <div className="p-4 pt-0 flex flex-col gap-3">
+        <div className="flex items-end gap-3 -mt-[30px] relative">
+          <span className="w-[60px] h-[60px] shrink-0 rounded-full overflow-hidden flex items-center justify-center" style={{ border: `2px solid ${color}`, color, background: "#151515" }}>
+            {it.logo ? <img src={it.logo} alt="" className="w-full h-full object-cover" /> : isVenue ? <MapPin className="w-6 h-6" /> : <Music className="w-6 h-6" />}
           </span>
-          <span className="flex-1 min-w-[160px]">
+          <span className="flex-1 min-w-0 pb-0.5">
             {isVenue ? <VenueName it={it} /> : <span className="block text-[19px] font-bold text-white truncate">{it.name}</span>}
             <span className="block text-[12.5px] text-white/55 truncate">{[it.sub, priceOf(it)].filter(Boolean).join(" · ")}</span>
           </span>
-          {many && (
-            <button type="button" onClick={() => { runAs(it); navigate("/"); }} className="h-11 px-4 rounded-[11px] inline-flex items-center gap-2 font-bold text-[15px]" style={{ background: color, color: "#0d0d0d" }}>
-              <ExternalLink className="w-4 h-4" />{it.key === viewingKey ? "Back to its profile" : "Open full profile"}
-            </button>
-          )}
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          <span className="h-[24px] px-2 rounded-md inline-flex items-center text-[12px] font-semibold" style={{ color: it.tasks ? O : G, background: (it.tasks ? O : G) + "1f" }}>{it.tasks ? `${it.tasks} open task${it.tasks === 1 ? "" : "s"}` : "All clear"}</span>
+          <span className="h-[24px] px-2 rounded-md inline-flex items-center text-[12px] text-white/75 bg-[#1c1c1c] truncate max-w-full">{it.next ? `Next: ${fmtDay(it.next.date)}${it.next.event_name || it.next.venue ? ` · ${eventTitle(it.next) || it.next.venue}` : ""}` : "No shows coming up"}</span>
+        </div>
+        {many && (
+          <button type="button" onClick={() => { runAs(it); navigate("/"); }} className="h-12 w-full rounded-[12px] inline-flex items-center justify-center gap-2 font-bold text-[15px]" style={{ background: color, color: "#0d0d0d" }}>
+            <ExternalLink className="w-4 h-4" />{it.key === viewingKey ? "Back to its profile" : "Open full profile"}
+          </button>
+        )}
         <p className="m-0 text-[10.5px] tracking-[0.14em] text-white/55" style={MONO}>QUICK TASKS</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <Quick label="Send a booking package" line={isVenue ? "To an act or agent" : "To a venue or promoter"} Icon={Send} color={color} onClick={() => { runAs(it); navigate("/book"); }} />
@@ -185,6 +229,7 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
           </div>
         )}
         <p className="m-0 pt-2 border-t border-[#1f1f1f] text-[12px] text-white/45">{priceFoot}</p>
+        </div>
       </div>
     );
   };
@@ -195,27 +240,15 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
     <section className={full ? "" : "mx-5 lg:mx-0 mt-4"} aria-label="Roster" style={SANS}>
       <div className="flex items-baseline gap-3 mb-3">
         <h2 className="m-0 text-[28px] leading-none font-bold tracking-[0.03em] text-white" style={{ fontFamily: SCENE_FONT }}>ROSTER</h2>
-        <span className="text-[10.5px] tracking-[0.12em] text-white/55" style={MONO}>{items.length} {isVenue ? (items.length === 1 ? "VENUE" : "VENUES") : "ACTS"}{many ? " · TAP ONE" : ""}</span>
+        <span className="text-[10.5px] tracking-[0.12em] text-white/55" style={MONO}>{items.length} {isVenue ? (items.length === 1 ? "VENUE" : "VENUES") : "ACTS"}{many ? " · TAP A CIRCLE" : ""}</span>
       </div>
-      {/* The picked one's panel sits right after its card (under it on a
-          phone, under its row on a computer: the grid packs the cards after
-          it back into that row). */}
-      <div className={`grid grid-flow-row-dense grid-cols-1 sm:grid-cols-2 ${full ? "lg:grid-cols-3" : "xl:grid-cols-3"} gap-3`}>
-        {items.map((it) => (
-          <React.Fragment key={it.key}>
-            <Card it={it} color={color} on={!adding && current?.key === it.key} viewing={many && it.key === viewingKey} onPick={() => { setAdding(false); setSel(it.key); setDetails(false); }} />
-            {!adding && current?.key === it.key && <div className="col-span-full">{panel(it)}</div>}
-          </React.Fragment>
-        ))}
-        {!adding && (
-          <button type="button" onClick={() => (isVenue ? setAdding(true) : navigate("/my-templates"))}
-            className="min-h-[64px] sm:min-h-[180px] rounded-[14px] border-[1.5px] border-dashed flex sm:flex-col items-center justify-center gap-1.5 text-[14px] font-semibold" style={{ borderColor: color + "77", color }}>
-            <Plus className="w-5 h-5" />{isVenue ? (items.length ? "Add a venue" : "Add your venue") : "Add an act"}
-            {items.length > 0 && <span className="text-[12px] font-normal text-white/50">{isVenue ? "+$10–20/mo" : `+$${EXTRA_ACT_PRICE}/mo`}</span>}
-          </button>
-        )}
+      {/* Phone: the web, its card under it. Computer: side by side. */}
+      <div className={`grid gap-4 ${full ? "lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"} lg:items-start`}>
+        <Web items={items} selKey={current?.key} viewingKey={viewingKey} adding={adding} color={color} isVenue={isVenue}
+          onPick={(k) => { setAdding(false); setSel(k); setDetails(false); }}
+          onAdd={() => (isVenue ? setAdding(true) : navigate("/my-templates?act=new"))} />
+        <div>{adding || !items.length ? addPanel : current ? panel(current) : null}</div>
       </div>
-      {adding && <div className="mt-3">{addPanel}</div>}
     </section>
   );
 }

@@ -218,16 +218,22 @@ export default function SettingsPanel({
   navItems, onSave, saving,
   canRate, daysSinceRating, rating, setRating, ratingComment, setRatingComment, ratingSubmitting, onSubmitRating,
   onSignOut, onColorsSaved,
+  // More tabs after Account | Customize (job 523: Party for artist / manager
+  // accounts): [{ id, label, content }]. initialTab picks the one to open on.
+  extraTabs = [], initialTab = "account", onTab,
 }) {
   const color = accountStyle.color;
   const AccIcon = accountStyle.icon;
-  const [tab, setTab] = useState("account");
+  const tabs = [["account", "Account"], ["customize", "Customize"], ...extraTabs.map((t) => [t.id, t.label])];
+  const [tab, setTabState] = useState(tabs.some(([id]) => id === initialTab) ? initialTab : "account");
+  const setTab = (id) => { setTabState(id); onTab?.(id); };
+  const extra = extraTabs.find((t) => t.id === tab);
   return (
     <div className="p-5" style={{ fontFamily: SCENE_FONT }}>
       <h2 className="text-[10px] tracking-[0.2em] text-white/40 mb-3" style={{ fontFamily: SCENE_MONO }}>SETTINGS</h2>
 
-      <div role="tablist" aria-label="Settings sections" className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-[#161616] border border-[#262626]" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-        {[["account", "Account"], ["customize", "Customize"]].map(([id, text]) => (
+      <div role="tablist" aria-label="Settings sections" className={`grid ${tabs.length > 2 ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 mb-4 rounded-xl bg-[#161616] border border-[#262626]`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+        {tabs.map(([id, text]) => (
           <button
             key={id}
             type="button"
@@ -242,7 +248,9 @@ export default function SettingsPanel({
         ))}
       </div>
 
-      {tab === "customize" ? (
+      {extra ? (
+        <div className="-mx-5 -mt-4">{extra.content}</div>
+      ) : tab === "customize" ? (
         <div className="space-y-3.5">
           <EventTypeColors preferences={prefs} onSaved={onColorsSaved} />
           <GenreColors preferences={prefs} onSaved={onColorsSaved} />

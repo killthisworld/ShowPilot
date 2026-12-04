@@ -780,7 +780,7 @@ export default function MyTemplates() {
           <>
             {swipeDelete(acts[0], actRow(acts[0].name || "Your act", summaryLine(acts[0]) || "Members, stage plot, notes", "THE ACT", () => setActOpen(acts[0].key)))}
             <button type="button" onClick={newAct} className="mt-1.5 min-h-[40px] px-1 text-[13px] font-semibold flex items-center gap-1.5" style={{ color: actColor }}>
-              <Plus className="w-3.5 h-3.5" />Manage another act <span className="text-white/45 font-normal">+${EXTRA_ACT_PRICE}/mo</span>
+              <Plus className="w-3.5 h-3.5" />Add another act <span className="text-white/45 font-normal">+${EXTRA_ACT_PRICE}/mo</span>
             </button>
           </>
         )

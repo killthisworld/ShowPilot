@@ -21,7 +21,7 @@ import SettingsPanel from "@/components/showpilot/SettingsPanel";
 // company phone's bottom bar (photo + label), with `accent` as its ring.
 // `page`: no drawer at all, the panel renders in place (the company phone's
 // full-screen Me page, /me).
-export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, avatar = false, tab = false, page = false, accent = "#8CFF3D" }) {
+export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, avatar = false, tab = false, page = false, accent = "#8CFF3D", extraTabs, initialTab, onTab }) {
   // A manager with two or more acts gets the Roster (job 510).
   const { acts: myActs } = useActs();
   const [open, setOpen] = useState(false);
@@ -175,6 +175,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
       ratingComment={ratingComment} setRatingComment={setRatingComment} ratingSubmitting={ratingSubmitting} onSubmitRating={submitRating}
       onColorsSaved={() => onPreferencesUpdate?.()}
       onSignOut={handleSignOut}
+      extraTabs={extraTabs} initialTab={initialTab} onTab={onTab}
     />
   );
 
