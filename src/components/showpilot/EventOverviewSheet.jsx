@@ -201,7 +201,7 @@ export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved
               // Create PDF and Documents (job 73, Jay 2026-11-12).
               ["Tasks & documents", ListChecks, () => navigate(`/gig/tasks?token=${gig.share_token}`), openTasks ? `${openTasks} open` : ""],
               ["Day sheet", ClipboardList, () => setDaySheet(true)], ["Guest list", Users, () => setGuests(true)],
-              ...(moneyOk && gig.id && ["venue", "band", "manager"].includes(accountTypeOf(preferences)) && gig.date && gig.date < localISO() ? [["How it went", BarChart3, () => setKeepsake(true)]] : []),
+              ...((moneyOk || sellsMerch) && gig.id && ["venue", "band", "manager"].includes(accountTypeOf(preferences)) && gig.date && gig.date < localISO() ? [["How it went", BarChart3, () => setKeepsake(true)]] : []),
               ...(moneyOk ? [["Settlement", DollarSign, () => setSettle(true)]] : []),
               ...(sellsMerch && gig.id ? [["Merch", Shirt, () => setMerch(true)]] : []),
               // DJ Tools on a phone (job 73): set links for this event, as on
