@@ -608,7 +608,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
           <div className="px-10 flex flex-col gap-5">
             {Array.from({ length: Math.ceil(pages.length / 3) }, (_, r) => pages.slice(r * 3, r * 3 + 3)).map((row) => {
               return (
-                <div key={row[0].id} className="grid gap-5 items-stretch" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                <div key={row[0].id} className="grid gap-5 items-start" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
                   {row.map((p) => <Card key={p.id} accent={ACC} kicker={`${pages.indexOf(p) + 1} · ${p.kicker}`}>{p.body}</Card>)}
                 </div>
               );
