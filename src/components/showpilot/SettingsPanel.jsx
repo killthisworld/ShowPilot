@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { User, LogOut, Star, ChevronDown } from "lucide-react";
+import { User, LogOut, Star, ChevronDown, LifeBuoy } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { Textarea } from "@/components/ui/textarea";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
@@ -10,6 +10,7 @@ import StagePlotColors from "@/components/showpilot/StagePlotColors";
 import ExtraServicesSettings from "@/components/showpilot/ExtraServicesSettings";
 import CalendarSyncCard from "@/components/showpilot/CalendarSyncCard";
 import ProfileBannerBar from "@/components/showpilot/ProfileBannerBar";
+import ReportProblemSheet from "@/components/showpilot/ReportProblemSheet";
 
 // The body of the Settings drawer, in the same console language as the
 // homes: a profile readout card, mono field labels, bank-style navigation
@@ -228,6 +229,7 @@ export default function SettingsPanel({
   const [tab, setTabState] = useState(tabs.some(([id]) => id === initialTab) ? initialTab : "account");
   const setTab = (id) => { setTabState(id); onTab?.(id); };
   const extra = extraTabs.find((t) => t.id === tab);
+  const [reporting, setReporting] = useState(false);
   return (
     <div className="p-5" style={{ fontFamily: SCENE_FONT }}>
       <h2 className="text-[10px] tracking-[0.2em] text-white/40 mb-3" style={{ fontFamily: SCENE_MONO }}>SETTINGS</h2>
@@ -316,6 +318,16 @@ export default function SettingsPanel({
       >
         {saving ? "SAVING..." : "SAVE SETTINGS"}
       </button>
+
+      <button
+        type="button"
+        onClick={() => setReporting(true)}
+        className="mt-4 w-full flex items-center justify-center gap-2 rounded-lg py-2.5 text-[11px] tracking-[0.14em] text-white/80 bg-white/5 hover:bg-white/10 border border-white/15 transition-colors"
+        style={{ fontFamily: SCENE_MONO }}
+      >
+        <LifeBuoy className="w-4 h-4" /> REPORT A PROBLEM
+      </button>
+      {reporting && <ReportProblemSheet user={user} accountType={prefs?.account_type} onClose={() => setReporting(false)} />}
 
       {/* Rating */}
       <div className="border-t border-[#1f1f1f] mt-5 pt-4">

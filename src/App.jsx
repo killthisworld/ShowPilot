@@ -67,6 +67,7 @@ import Privacy from '@/pages/Privacy';
 import MePage from "@/pages/MePage";
 import Admin from '@/pages/Admin';
 import Focus from '@/pages/Focus';
+import Reports from '@/pages/Reports';
 import DjTools from '@/pages/DjTools';
 import DjGigs from '@/pages/DjGigs';
 import DjProfile from '@/pages/DjProfile';
@@ -179,6 +180,7 @@ const AuthenticatedApp = () => {
         <Route path="/me" element={<MePage />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/focus" element={<Focus />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/dj" element={<DjTools />} />
         <Route path="/dj/gigs" element={<DjGigs />} />
         <Route path="/dj/profile" element={<DjProfile />} />
