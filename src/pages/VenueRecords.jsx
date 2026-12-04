@@ -34,7 +34,7 @@ export default function VenueRecords() {
   const [kind, setKind] = useState("all");
   const [q, setQ] = useState("");
   const [view, setView] = useState(null);
-  const [tab, setTab] = useState("records");
+  const [tab, setTab] = useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "ach" ? "ach" : "records"));
 
   useEffect(() => {
     listVenueRecords().then(setRecords).catch((e) => { console.error(e); setErr("Couldn't load your records."); setRecords([]); });

@@ -18,8 +18,7 @@ import { useRoleProfile, RoleProfileBody } from "@/pages/RoleFullProfile";
 import { useGigInvite, InviteModal, Field } from "@/pages/SharedGig";
 import RoomChatPanel from "@/components/showpilot/RoomChatPanel";
 import { usePreferences } from "@/hooks/usePreferences";
-import KeepsakeSheet from "@/components/showpilot/KeepsakeSheet";
-import { localISO } from "@/lib/needsMe";
+import AfterTheShowSheet from "@/components/showpilot/AfterTheShowSheet";
 import { guestKeyFor } from "@/lib/guestKey";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
@@ -208,9 +207,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const [quitting, setQuitting] = useState(false);
   const [leaveError, setLeaveError] = useState("");
   const [showFanSheet, setShowFanSheet] = useState(false);
-  // How it went (job 496): the keepsake for a finished night.
-  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
-  const canKeepsake = !!gig?.id && !!gig?.date && gig.date < localISO() && ["venue", "band", "manager"].includes(accountTypeOf(preferences));
+  // After the show (job 496): settlement, pay, merch, How it went, Achievements in one box.
+  const [afterOpen, setAfterOpen] = useState(false);
+  const canAfter = !!gig?.id && ["venue", "band", "manager"].includes(accountTypeOf(preferences));
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
   // Webs within webs: a company profile opens as its own web (ProfileWeb via
   // RoleWorkspace layout="web"), portalled into the hub's spot (`webSlot`).
@@ -581,10 +580,10 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     const myTaskCount = myOpenTasks(gig.tasks, permissions, accountTypeOf(preferences), user?.id).length;
     return (
       <div className="flex items-center gap-1 shrink-0 ml-auto">
-        {canKeepsake && (
-          <button type="button" onClick={() => setKeepsakeOpen(true)} aria-label="How it went" className={`${act} text-[#60A5FA]/80 hover:text-[#60A5FA]`}>
+        {canAfter && (
+          <button type="button" onClick={() => setAfterOpen(true)} aria-label="After the show" className={`${act} text-[#60A5FA]/80 hover:text-[#60A5FA]`}>
             <BarChart3 className="w-4 h-4" />
-            <span className={cap} style={{ fontFamily: SCENE_MONO }}>HOW IT WENT</span>
+            <span className={cap} style={{ fontFamily: SCENE_MONO }}>AFTER THE SHOW</span>
           </button>
         )}
         {token && (
@@ -649,7 +648,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const openTask = openTaskId ? (gig.tasks || []).find((t) => t.id === openTaskId) : null;
   const overlays = (
     <>
-      {keepsakeOpen && canKeepsake && <KeepsakeSheet gig={gig} onClose={() => setKeepsakeOpen(false)} />}
+      {afterOpen && canAfter && <AfterTheShowSheet gig={gig} onClose={() => setAfterOpen(false)} />}
       {djOpen && gig?.id && (
         <DjTools embedded showId={gig.id} returnTo={`/gig/web?token=${token}&role=band&dj=1`} onClose={() => setDjOpen(false)} />
       )}
