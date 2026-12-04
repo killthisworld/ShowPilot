@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Check, ChevronDown, MapPin, Music, Users } from "lucide-react";
 import { useActs, pickAct } from "@/lib/acts";
@@ -19,11 +20,32 @@ export default function ActSwitcher({ className = "", compact = false }) {
   const v = useVenues();
   const [open, setOpen] = useState(false);
   const box = useRef(null);
+  const btn = useRef(null);
+  const menuEl = useRef(null);
+  const [at, setAt] = useState(null);
+  // The menu opens on top of the whole page (job 524): it used to sit inside
+  // the bar and slid behind the calendar under it.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const r = btn.current?.getBoundingClientRect();
+      if (r) setAt({ top: r.bottom + 8, right: Math.max(12, window.innerWidth - r.right) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
-    const off = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const off = (e) => {
+      if (box.current?.contains(e.target) || menuEl.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", off);
-    return () => document.removeEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc); };
   }, [open]);
   const { preferences } = usePreferences();
   // Only the profiles that run several venues or acts (job 522): techs save
@@ -48,8 +70,9 @@ export default function ActSwitcher({ className = "", compact = false }) {
     </span>
   );
 
-  const menu = open && (
-    <div className="absolute right-0 top-full mt-2 z-[60] w-[290px] max-w-[calc(100vw-24px)] rounded-[14px] border border-[#2a2a2a] bg-[#141414] shadow-2xl p-1.5" role="menu" aria-label="Roster">
+  const menu = open && at && createPortal(
+    <div ref={menuEl} className="fixed z-[90] w-[290px] max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto rounded-[14px] border border-[#2a2a2a] bg-[#141414] shadow-2xl p-1.5" role="menu" aria-label="Roster"
+      style={{ top: at.top, right: at.right, fontFamily: "Inter, system-ui, sans-serif" }}>
       {list.map((it) => {
         const on = it.key === selKey;
         return (
@@ -65,11 +88,12 @@ export default function ActSwitcher({ className = "", compact = false }) {
       <button type="button" role="menuitemradio" aria-checked={!sel} onClick={() => pick("")} className="w-full h-11 rounded-[10px] px-3 flex items-center justify-between text-[14px] font-semibold text-white" style={{ background: !sel ? color + "1a" : "transparent" }}>
         {allLabel}{!sel && <Check className="w-4 h-4" style={{ color: "#8CFF3D" }} />}
       </button>
-      <button type="button" role="menuitem" onClick={() => { setOpen(false); navigate("/me"); }} className="w-full h-11 rounded-[10px] px-3 text-left text-[14px] font-semibold text-white/70">Manage roster in Me</button>
-    </div>
+      <button type="button" role="menuitem" onClick={() => { setOpen(false); navigate("/roster"); }} className="w-full h-11 rounded-[10px] px-3 text-left text-[14px] font-semibold text-white/70">Manage roster</button>
+    </div>,
+    document.body,
   );
   const rosterBtn = (cls = "") => (
-    <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
+    <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
       className={`h-11 pl-1.5 pr-3 rounded-[11px] inline-flex items-center gap-2 font-bold text-[14px] text-white ${cls}`} style={{ background: "rgba(13,13,13,0.8)", border: `1.5px solid ${color}` }}>
       {avatar(sel, 30)}
       <span className="max-w-[160px] truncate">{compact ? (sel ? sel.name : isVenue ? "All venues" : "All acts") : "Roster"}</span>
