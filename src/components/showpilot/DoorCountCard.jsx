@@ -3,12 +3,14 @@ import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { eventTitle } from "@/lib/eventTitle";
 import { useVenues, forgetVenues } from "@/lib/venues";
-import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount } from "@/lib/keyFields";
+import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount, lateOf, stepLate, lateSkipped, skipLate } from "@/lib/keyFields";
 
 // The morning-after card on a venue's Needs me (job 495): one number the coach
 // needs, asked once. It looks at the venue's most recent night from the last
 // week and shows only while that night has no head count. Answering saves it
-// into the night's settlement figures; Skip hides it for good.
+// into the night's settlement figures; Skip hides it for good. After the count
+// (and the capacity, once) it asks whether the night ran on time, kept in the
+// same figures as `late_min` (0 = on time).
 export default function DoorCountCard({ gigs, userId, accent }) {
   const { venues } = useVenues();
   const [gig, setGig] = useState(null);
@@ -19,6 +21,9 @@ export default function DoorCountCard({ gigs, userId, accent }) {
   const [err, setErr] = useState("");
   const [capAsk, setCapAsk] = useState(false); // second step: the room's capacity, once
   const [cap, setCap] = useState("");
+  const [lateStep, setLateStep] = useState(false); // last step: did the night run on time
+  const [behind, setBehind] = useState(false); // chose "ran behind", picking the minutes
+  const [late, setLate] = useState(0);
 
   const pick = React.useMemo(() => {
     const today = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -30,7 +35,7 @@ export default function DoorCountCard({ gigs, userId, accent }) {
 
   useEffect(() => {
     let off = false;
-    setGig(null); setSettlement(null);
+    setGig(null); setSettlement(null); setLateStep(false); setBehind(false); setLate(0);
     if (!pick) return undefined;
     (async () => {
       const { data, error } = await supabase.rpc("get_event_settlement", { p_show: pick.id });
@@ -38,6 +43,7 @@ export default function DoorCountCard({ gigs, userId, accent }) {
       if (off || !data?.can_view) return;
       setSettlement(data.settlement || null);
       if (!peopleOf(data.settlement?.figures)) setGig(pick);
+      else if (lateOf(data.settlement?.figures) == null && !lateSkipped(pick.id)) { setGig(pick); setLateStep(true); }
     })();
     return () => { off = true; };
   }, [pick]);
@@ -55,12 +61,14 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     if (!n) { setErr("Type a number."); return; }
     setBusy(true); setErr("");
     const figures = { ...(settlement?.figures || {}), people: n };
+    const savedFigures = figures;
     const { error } = await supabase.rpc("save_event_settlement", { p_show: gig.id, p_figures: figures, p_owed: settlement?.owed ?? null });
     setBusy(false);
     if (error) { console.error(error); setErr("Couldn't save. Check your signal."); return; }
+    setSettlement({ ...(settlement || {}), figures: savedFigures });
     // The count alone can't say how full the room was: ask for the capacity once.
     if (!haveCap) { setCapAsk(true); setEditing(false); return; }
-    setGig(null);
+    setLateStep(true);
   };
   // Saves the capacity on the venue's profile (every night reads it) and on this night.
   const saveCap = async () => {
@@ -73,10 +81,47 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     setBusy(false);
     if (results.some((r) => r.error)) { console.error(results.find((r) => r.error).error); setErr("Couldn't save. Check your signal."); return; }
     forgetVenues();
+    setCapAsk(false);
+    setLateStep(true);
+  };
+  // Did the night run on time: 0 = yes, otherwise the minutes it finished behind.
+  const saveLate = async (n) => {
+    setBusy(true); setErr("");
+    const figures = { ...(settlement?.figures || {}), late_min: n };
+    const { error } = await supabase.rpc("save_event_settlement", { p_show: gig.id, p_figures: figures, p_owed: settlement?.owed ?? null });
+    setBusy(false);
+    if (error) { console.error(error); setErr("Couldn't save. Check your signal."); return; }
     setGig(null);
   };
+  const skipLateStep = () => { skipLate(gig.id); setGig(null); };
   const skip = () => { skipDoorCount(gig.id); setGig(null); };
   const when = new Date(gig.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" });
+
+  if (lateStep) {
+    return (
+      <div className="mx-5 mb-4 rounded-[14px] p-4 flex flex-col gap-3" style={{ border: `1px solid ${accent}`, background: "#101010" }}>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[16px] font-bold text-white">Did {when}'s show run on time?</span>
+          <span className="text-[13px] text-white/50">{eventTitle(gig)} · asked once, so your coach can show where time was lost.</span>
+        </div>
+        {behind ? (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setLate(stepLate(late, -1))} aria-label="Fewer minutes" className="w-11 h-11 rounded-full border border-[#3f3f46] text-white text-[20px]">−</button>
+            <span className="flex-1 text-center text-[20px] font-extrabold text-white" style={{ fontFamily: SCENE_FONT }}>{late} min behind</span>
+            <button type="button" onClick={() => setLate(stepLate(late, 1))} aria-label="More minutes" className="w-11 h-11 rounded-full border border-[#3f3f46] text-white text-[20px]">+</button>
+            <button type="button" onClick={() => saveLate(late || 5)} disabled={busy} className="h-11 px-5 rounded-full text-[14px] font-bold disabled:opacity-50" style={{ background: accent, color: "#0d0d0d" }}>{busy ? "Saving…" : "Save"}</button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => saveLate(0)} disabled={busy} className="flex-1 h-11 rounded-full text-[14px] font-bold disabled:opacity-50" style={{ background: accent, color: "#0d0d0d" }}>Yes, on time</button>
+            <button type="button" onClick={() => { setBehind(true); setLate(15); }} className="flex-1 h-11 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white">Ran behind</button>
+            <button type="button" onClick={skipLateStep} className="h-11 px-3 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white/70">Skip</button>
+          </div>
+        )}
+        {err && <span className="text-[13px] text-red-400">{err}</span>}
+      </div>
+    );
+  }
 
   if (capAsk) {
     return (
@@ -89,7 +134,7 @@ export default function DoorCountCard({ gigs, userId, accent }) {
           <input autoFocus value={cap} onChange={(e) => setCap(cleanCount(e.target.value))} inputMode="numeric" placeholder="250" aria-label="Room capacity"
             className="flex-1 min-w-0 h-11 px-3 rounded-[10px] bg-[#151515] border border-[#2a2a2a] text-white text-[18px] outline-none focus:border-white/30" style={{ fontFamily: SCENE_FONT }} />
           <button type="button" onClick={saveCap} disabled={busy} className="h-11 px-5 rounded-full text-[14px] font-bold disabled:opacity-50" style={{ background: accent, color: "#0d0d0d" }}>{busy ? "Saving…" : "Save"}</button>
-          <button type="button" onClick={() => setGig(null)} className="h-11 px-3 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white/70">Skip</button>
+          <button type="button" onClick={() => { setCapAsk(false); setLateStep(true); }} className="h-11 px-3 rounded-full border border-[#3f3f46] text-[14px] font-semibold text-white/70">Skip</button>
         </div>
         {err && <span className="text-[13px] text-red-400">{err}</span>}
       </div>

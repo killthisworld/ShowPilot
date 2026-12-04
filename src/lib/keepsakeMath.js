@@ -1,7 +1,7 @@
 // The numbers behind a night's keepsake page (job 496). Pure functions: the
 // page loads the settlement figures and passes them in.
 import { num, isLineup, nightMath, usd } from "@/lib/settlement";
-import { peopleOf } from "@/lib/keyFields";
+import { peopleOf, lateOf } from "@/lib/keyFields";
 
 export const capacityOf = (v) => {
   const n = parseInt(String(v ?? "").replace(/[^0-9]/g, ""), 10);
@@ -18,6 +18,7 @@ export function nightNumbers(figures, capacity) {
   const cap = capacityOf(capacity);
   return {
     people,
+    late: lateOf(f),
     gross: gross > 0 ? gross : null,
     house: lineup && gross > 0 ? m.house : null,
     perPerson: people && gross > 0 ? Math.round((gross / people) * 100) / 100 : null,
@@ -29,13 +30,13 @@ export function nightNumbers(figures, capacity) {
   };
 }
 
-const KEYS = ["people", "gross", "house", "perPerson", "fill", "pay"];
+const KEYS = ["people", "gross", "house", "perPerson", "fill", "pay", "merch"];
 
 // An artist's or manager's side of a night: the turnout (what the venue entered
 // and they can already see) and their own pay. Never the house's figures.
 // A lineup settlement already arrives with only the viewer's own act lines;
 // actName narrows it to one act for a manager who runs several.
-export function artistNumbers(figures, owed, capacity, actName = "") {
+export function artistNumbers(figures, owed, capacity, actName = "", merch = null) {
   const f = figures || {};
   const people = peopleOf(f);
   const cap = capacityOf(capacity);
@@ -48,7 +49,7 @@ export function artistNumbers(figures, owed, capacity, actName = "") {
   } else if (owed != null && Number(owed) > 0) {
     pay = Number(owed);
   }
-  return { people, pay, capacity: cap, fill: people && cap ? Math.round((people / cap) * 100) : null, gross: null, house: null, perPerson: null, costs: null, actsEarned: null, lineup: false };
+  return { people, late: lateOf(f), merch: merch?.revenue ?? null, merchUnits: merch?.units ?? null, merchBest: merch?.best ?? null, pay, capacity: cap, fill: people && cap ? Math.round((people / cap) * 100) : null, gross: null, house: null, perPerson: null, costs: null, actsEarned: null, lineup: false };
 }
 
 // Your usual: the average of the earlier nights that have the number. Needs
@@ -101,4 +102,27 @@ export function storyOf(n, u) {
     if (pct >= 1) s += ` That is ${pct}% ${key === "fill" ? (up ? "fuller" : "emptier") : (up ? "more people" : "fewer people")} than your usual.`;
   }
   return s;
+}
+
+// What the merch table sold on one night, from the account's own counts
+// (merch_counts: what went out and what came back) and item prices.
+// counts: [{ item_id, count_in, count_out }]; items: [{ id, name, price }].
+// null when nothing was counted. Revenue only counts items that have a price.
+export function merchNumbers(counts, items) {
+  const byId = new Map((items || []).map((i) => [i.id, i]));
+  const sold = new Map();
+  (counts || []).forEach((c) => {
+    const n = Math.max(0, (parseInt(c.count_in, 10) || 0) - (parseInt(c.count_out, 10) || 0));
+    if (n > 0) sold.set(c.item_id, (sold.get(c.item_id) || 0) + n);
+  });
+  if (!sold.size) return null;
+  let units = 0, revenue = 0, priced = false, best = null;
+  sold.forEach((n, id) => {
+    const it = byId.get(id) || {};
+    units += n;
+    const price = Number(it.price);
+    if (it.price != null && Number.isFinite(price)) { revenue += n * price; priced = true; }
+    if (!best || n > best.units) best = { name: it.name || "an item", units: n };
+  });
+  return { units, revenue: priced ? Math.round(revenue * 100) / 100 : null, best };
 }

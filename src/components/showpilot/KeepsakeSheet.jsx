@@ -8,7 +8,7 @@ import { SCENE_FONT } from "@/lib/sceneStyle";
 import { useVenues } from "@/lib/venues";
 import { localISO } from "@/lib/needsMe";
 import { usd } from "@/lib/settlement";
-import { nightNumbers, artistNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
+import { nightNumbers, artistNumbers, merchNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
 import { usePreferences } from "@/hooks/usePreferences";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import { useActs } from "@/lib/acts";
@@ -240,10 +240,16 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         const sameRoom = past.filter((g) => norm(g.venue) === norm(gig.venue));
         const pool = (sameRoom.length >= 2 ? sameRoom : past).slice(-6);
         const upcoming = mine.filter((g) => g.date >= today && g.date > gig.date).slice(0, 3);
-        const got = await Promise.all([gig, ...pool].map((g) => supabase.rpc("get_event_settlement", { p_show: g.id })));
+        const ids = [gig, ...pool].map((g) => g.id);
+        const [got, mi, mc] = await Promise.all([
+          Promise.all([gig, ...pool].map((g) => supabase.rpc("get_event_settlement", { p_show: g.id }))),
+          supabase.from("merch_items").select("id, name, price"),
+          supabase.from("merch_counts").select("show_id, item_id, count_in, count_out").in("show_id", ids),
+        ]);
         if (off) return;
-        const numsOf = (g, r) => artistNumbers(r.data?.settlement?.figures, r.data?.settlement?.owed, g.venue_info?.capacity, actName);
-        setLoad({ artist: true, now: numsOf(gig, got[0]), prior: pool.map((g, i) => numsOf(g, got[i + 1])).filter((n) => n.people || n.pay), upcoming });
+        const merchOf = (g) => merchNumbers((mc.data || []).filter((c) => c.show_id === g.id), mi.data || []);
+        const numsOf = (g, r) => artistNumbers(r.data?.settlement?.figures, r.data?.settlement?.owed, g.venue_info?.capacity, actName, merchOf(g));
+        setLoad({ artist: true, now: numsOf(gig, got[0]), prior: pool.map((g, i) => numsOf(g, got[i + 1])).filter((n) => n.people || n.pay || n.merch), upcoming });
       })();
       return () => { off = true; };
     }
@@ -285,7 +291,8 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       const metric = capacity && now.fill != null && prior.filter((n) => n.fill != null).length >= 2 ? "fill" : "people";
       const series = [...prior.map((n) => n[metric]).filter((v) => v != null), ...(now[metric] != null ? [now[metric]] : [])];
       const payVals = [...prior.map((n) => n.pay), now.pay].filter((v) => v != null);
-      return { capacity, now, usual, metric, series, range: rangeOf([...prior.map((n) => n[metric]), now[metric]]), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: null, houseRange: null, payRange: rangeOf(payVals) };
+      const merchVals = [...prior.map((n) => n.merch), now.merch].filter((v) => v != null);
+      return { capacity, now, usual, metric, series, range: rangeOf([...prior.map((n) => n[metric]), now[metric]]), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: null, houseRange: null, payRange: rangeOf(payVals), merchRange: rangeOf(merchVals) };
     }
     const venueRow = venues.find((v) => norm(v.name) === norm(gig.venue)) || (venues.length === 1 ? venues[0] : null);
     const capacity = capacityOf(venueRow?.data?.capacity) || capacityOf(gig.venue_info?.capacity);
@@ -306,9 +313,9 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const pages = [];
   if (model) {
     const { now, usual, capacity, metric, series, range, acts } = model;
-    const hasNumbers = !!(now.people || now.gross || now.pay);
+    const hasNumbers = !!(now.people || now.gross || now.pay || now.merch);
     const fmt = metric === "fill" ? (v) => `${Math.round(v)}%` : (v) => `${Math.round(v)}`;
-    const { timeline, grossRange, houseRange, payRange } = model;
+    const { timeline, grossRange, houseRange, payRange, merchRange } = model;
     const money$ = (n) => usd(Math.round(n));
     const kShort = (v) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(1).replace(/\.0$/, "")}k` : `$${Math.round(v)}`);
     // 1. Recap
@@ -341,6 +348,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
           <div className="flex flex-col gap-2">
             {now.people != null && <CompareRow label={artistSide ? "People who came" : "People through the door"} now={now.people} usual={usual.people} show={(v) => `${Math.round(v)}`} color={BLUE} />}
             {artistSide && now.pay != null && <CompareRow label="Your pay" now={now.pay} usual={usual.pay} show={money$} color={GREEN} />}
+            {artistSide && now.merch != null && <CompareRow label="Merch sold" now={now.merch} usual={usual.merch} show={money$} color={GREEN} />}
             {now.gross != null && <CompareRow label="Door money" now={now.gross} usual={usual.gross} show={money$} color={GREEN} />}
             {now.house != null && <CompareRow label="Left for the house" now={now.house} usual={usual.house} show={money$} color={now.house >= 0 ? GREEN : RED} />}
           </div>
@@ -351,17 +359,26 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
     });
     // 2. The night
     const lineRows = timeline.length ? timeline : acts.map((a) => ({ time: "", label: a.name, kind: "stop" }));
-    const showMoney = artistSide ? now.pay != null : now.gross != null;
-    if (lineRows.length || showMoney) {
+    const showMoney = artistSide ? (now.pay != null || now.merch != null) : now.gross != null;
+    if (lineRows.length || showMoney || now.late != null) {
       pages.push({
         id: "night", kicker: "THE NIGHT",
         body: (
           <>
             {lineRows.length > 0 && <Timeline rows={lineRows} />}
+            {now.late != null && (
+              <div className="rounded-[12px] px-3 py-2 text-[13.5px] font-bold" style={now.late === 0 ? { background: "#142108", color: GREEN } : { background: "#261a05", color: AMBER }}>
+                {now.late === 0 ? "The night ran on time." : `The night finished ${now.late} minutes behind the plan.`}
+              </div>
+            )}
             {showMoney && (
               <div className="border-t border-[#26262a]">
                 {artistSide ? (
-                  <MoneyLine k="Your pay" v={signed(now.pay)} c={GREEN} big />
+                  <>
+                    {now.pay != null && <MoneyLine k="Your pay" v={signed(now.pay)} c={GREEN} big={now.merch == null} />}
+                    {now.merch != null && <MoneyLine k={`Merch sold${now.merchUnits ? ` · ${now.merchUnits} item${now.merchUnits === 1 ? "" : "s"}` : ""}`} v={signed(now.merch)} c={GREEN} big={now.pay == null} />}
+                    {now.merchBest && now.merchUnits > 1 && <p className="m-0 pt-2 text-[12.5px] text-white/50">Best seller: {now.merchBest.name}, {now.merchBest.units} sold.</p>}
+                  </>
                 ) : now.lineup ? (
                   <>
                     <MoneyLine k="Costs" v={signed(-(now.costs || 0))} c={RED} />
@@ -389,6 +406,7 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
     if (series.length >= 3) {
       const moneyRows = artistSide ? [
         payRange && { k: "Your pay", s: "What nights like this have paid you", v: `+${kShort(payRange.lo)} to ${kShort(payRange.hi)}`, c: GREEN },
+        merchRange && { k: "Merch", s: "What the table has sold on nights like this", v: `+${kShort(merchRange.lo)} to ${kShort(merchRange.hi)}`, c: GREEN },
       ].filter(Boolean) : [
         grossRange && { k: "Door brings in", s: "Money coming in", v: `+${kShort(grossRange.lo)} to ${kShort(grossRange.hi)}`, c: GREEN },
         now.lineup && now.costs != null && { k: "Costs and acts", s: "Money going out, about what it was this night", v: signed(-((now.costs || 0) + (now.actsEarned || 0))), c: RED },

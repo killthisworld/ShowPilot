@@ -19,3 +19,23 @@ export function stepMinutes(value, dir) {
   const next = Math.min(600, Math.max(SET_STEP, n + dir * SET_STEP));
   return String(next);
 }
+
+// Did the night run on time (asked once, the morning after). Kept in the
+// settlement figures as `late_min`: 0 = on time, 5 or more = how many minutes
+// behind the plan the night finished. null = never answered.
+export const lateOf = (figures) => {
+  const v = figures?.late_min;
+  if (v === null || v === undefined || v === "") return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+export const LATE_STEP = 5;
+export const LATE_START = 15;
+export function stepLate(value, dir) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n) || n <= 0) return dir > 0 ? LATE_START : 0;
+  return Math.min(240, Math.max(LATE_STEP, n + dir * LATE_STEP));
+}
+const LATE_SKIP_KEY = (id) => `sp_ran_on_time_skip_${id}`;
+export const lateSkipped = (id) => { try { return !!localStorage.getItem(LATE_SKIP_KEY(id)); } catch { return false; } };
+export const skipLate = (id) => { try { localStorage.setItem(LATE_SKIP_KEY(id), "1"); } catch { /* no storage */ } };

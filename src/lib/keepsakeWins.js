@@ -29,6 +29,15 @@ export function winsAndSlips({ now, usual, tasks, role }) {
     if (dPay != null && dPay >= MIN_PCT) wins.push({ t: "Paid more than your usual", d: `${money(n.pay)} against ${money(u.pay)}`, big: `+${money(n.pay - u.pay)}`, w: 3 });
     if (dPay != null && dPay <= -MIN_PCT) slips.push({ t: "Paid less than your usual", d: `${money(n.pay)} against ${money(u.pay)}`, big: `−${money(u.pay - n.pay)}`, money: true, w: 4 });
   }
+  // Merch (artist and manager): what the table sold against your usual.
+  if (role === "artist") {
+    const dM = n.merch != null && u.merch != null ? pct(n.merch, u.merch) : null;
+    if (dM != null && dM >= MIN_PCT) wins.push({ t: "Merch beat your usual", d: `${money(n.merch)} against ${money(u.merch)}${n.merchBest ? `, ${n.merchBest.name} led` : ""}`, big: `+${money(n.merch - u.merch)}`, w: 3 });
+    if (dM != null && dM <= -MIN_PCT) slips.push({ t: "Merch under your usual", d: `${money(n.merch)} against ${money(u.merch)}`, big: `−${money(u.merch - n.merch)}`, money: true, w: 3 });
+  }
+  // Schedule: asked once the morning after.
+  if (n.late === 0) wins.push({ t: "Ran on schedule", d: "The night finished on the plan", big: "On time", w: 3 });
+  else if (n.late > 0) slips.push({ t: "Ran behind schedule", d: "The night finished behind the plan", big: `−${n.late} min`, w: 4 });
   // Money
   if (role !== "artist" && n.house != null) {
     if (n.house > 0) wins.push({ t: "Money left for the house", d: u.house != null ? `Your usual is ${money(u.house)}` : "After costs and the acts were paid", big: `+${money(n.house)}`, w: 3 });
