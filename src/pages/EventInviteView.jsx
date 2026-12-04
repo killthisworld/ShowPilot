@@ -53,7 +53,7 @@ async function saveFile(url, name) {
   }
 }
 
-export default function EventInviteView({ invite, gig, shareToken, inviteToken, user }) {
+export default function EventInviteView({ invite, gig, shareToken, inviteToken, user, onGuest = null }) {
   const navigate = useNavigate();
   const [sender, setSender] = useState(null); // their card
   const [senderToken, setSenderToken] = useState("");
@@ -323,12 +323,18 @@ export default function EventInviteView({ invite, gig, shareToken, inviteToken, 
         sending={accepting}
         sendLabel={user ? "Accept the show" : "Accept the show (sign in)"}
         error={error}
-        belowSend={(phone || email) ? (
-          <div className="grid grid-cols-2 gap-2">
+        belowSend={(phone || email || (!user && onGuest)) ? (<>
+          {/* The guest key (job 528): fill in the venue's part now, no account. */}
+          {!user && onGuest && (
+            <button type="button" onClick={onGuest} className="w-full min-h-[46px] rounded-[12px] border border-[#333] bg-transparent text-[14px] font-semibold text-white/80 hover:text-white">
+              Fill in your part without an account
+            </button>
+          )}
+          {(phone || email) && <div className="grid grid-cols-2 gap-2">
             {phone && <a href={`sms:${phone}?&body=${encodeURIComponent(message)}`} className="min-h-[46px] rounded-[12px] border border-[#333] text-[14px] font-semibold flex items-center justify-center gap-1.5 text-white no-underline" style={!email ? { gridColumn: "span 2" } : undefined}><MessageSquare className="w-4 h-4" />Text {firstName}</a>}
             {email && <a href={`mailto:${email}?subject=${encodeURIComponent(gig.event_name || "The show")}&body=${encodeURIComponent(message)}`} className="min-h-[46px] rounded-[12px] border border-[#333] text-[14px] font-semibold flex items-center justify-center gap-1.5 text-white no-underline" style={!phone ? { gridColumn: "span 2" } : undefined}><Mail className="w-4 h-4" />Email {firstName}</a>}
-          </div>
-        ) : null}
+          </div>}
+        </>) : null}
       />
       {plotAt !== null && <StagePlotView acts={bands} start={plotAt} onClose={() => setPlotAt(null)} />}
     </>

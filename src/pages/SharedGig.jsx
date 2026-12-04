@@ -398,7 +398,7 @@ function getMemberNote(fxNotes, name) {
 // `wide` (the desktop event web's Performers page, job 278): the stage with
 // every member's line on one side, the stage plot files and notes on the
 // other, editable or look-only.
-export function BandDetails({ band, editable, onUpdate, iemMonitorColors, wide = false, onBusSettings = null }) {
+export function BandDetails({ band, editable, onUpdate, iemMonitorColors, wide = false, onBusSettings = null, canUpload = true }) {
   const [noteModal, setNoteModal] = useState(null); // { label, value, onChange }
   const [collapsedMembers, setCollapsedMembers] = useState({}); // memberIndex -> bool
 
@@ -549,7 +549,7 @@ export function BandDetails({ band, editable, onUpdate, iemMonitorColors, wide =
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <p className={label + " !mb-0"}><ImageIcon className="w-3 h-3" /> Stage Plot</p>
-              {editable && (
+              {editable && canUpload && (
                 <label className="text-[#8CFF3D] text-xs font-medium hover:bg-[#8CFF3D]/10 px-3 py-2 rounded-lg cursor-pointer">
                   + Upload
                   <input type="file" accept="image/*,.pdf" multiple className="hidden" onChange={handleUpload} />
@@ -570,7 +570,7 @@ export function BandDetails({ band, editable, onUpdate, iemMonitorColors, wide =
                   );
                 })}
               </div>
-            ) : <p className="text-white/35 text-sm">{editable ? "Have your own stage plot? Upload it." : "No files."}</p>}
+            ) : <p className="text-white/35 text-sm">{editable && canUpload ? "Have your own stage plot? Upload it." : "No files."}</p>}
           </div>
           <SubmittedBy name={band.submitter_name} phone={band.submitter_phone} email={band.submitter_email} cardToken={band.submitter_card_share_token} cardName={band.submitter_card_display_name} />
           {(editable || band.general_notes) && (
@@ -750,7 +750,7 @@ export default function SharedGig() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [gig, setGig] = useState(null);
-  const [permissions, setPermissions] = useState(null);
+  const [serverPermissions, setPermissions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -872,7 +872,10 @@ export default function SharedGig() {
   const acceptedFor = useRef(null);
   // A venue's invite that's still open shows as a web first (job 322): they
   // join when they press Accept the show there, not just by opening it.
-  const venueInviteView = !!inviteToken && inviteInfo?.invited_role === "venue" && !inviteInfo.is_owner && !inviteInfo.yours && !inviteInfo.taken && inviteInfo.status === "pending";
+  // Signed out, a venue can skip the invite web and fill in as a guest (job 528).
+  const guestKeyName = `sp_guest_${inviteToken}`;
+  const [guestChosen, setGuestChosen] = useState(() => { try { return !!inviteToken && sessionStorage.getItem(`sp_guest_${inviteToken}`) === "1"; } catch { return false; } });
+  const venueInviteView = !!inviteToken && inviteInfo?.invited_role === "venue" && !inviteInfo.is_owner && !inviteInfo.yours && !inviteInfo.taken && inviteInfo.status === "pending" && !(guestChosen && !user);
   useEffect(() => {
     if (!inviteToken || !user?.id || !resolvedToken || !gig?.id || venueInviteView) return;
     const key = `${inviteToken}:${user.id}`;
@@ -1020,8 +1023,20 @@ export default function SharedGig() {
     }]);
   };
 
-  const canEdit = !!user;
-  const isTechProductionAccount = ["engineer", "lighting"].includes(accountTypeOf(preferences) || "engineer");
+  // The guest key (job 528): signed out on an invite nobody has joined with
+  // an account yet, the link itself lets them fill in that role's section
+  // (and any sections the owner handed over) - nothing else in Show Pilot.
+  // Once someone joins with an account, the invite is theirs and the key closes.
+  const guest = !user && !!inviteToken && !!inviteInfo && inviteInfo.status === "pending" && !inviteInfo.taken && !inviteInfo.is_owner;
+  const permissions = guest
+    ? { ...(serverPermissions || {}), is_owner: false, my_roles: [inviteInfo.invited_role], granted_sections: inviteInfo.granted_sections || [], guest: true }
+    : serverPermissions;
+  // Writes: a guest's go through guest_gig_call, which checks the key and
+  // passes the call to the same function (and the same permission checks).
+  const rpc = (fn, args) => (guest ? supabase.rpc("guest_gig_call", { p_invite: inviteToken, p_fn: fn, p_args: args }) : supabase.rpc(fn, args));
+  const canEdit = !!user || guest;
+  // A guest sees the event the way their invited role would.
+  const isTechProductionAccount = ["engineer", "lighting"].includes((guest ? inviteInfo.invited_role : accountTypeOf(preferences)) || "engineer");
   // Tech profiles only see what matters to the tech side of the show (job 120):
   // no requirements checklists, no guest list.
   const techView = isTechProductionAccount;
@@ -1036,7 +1051,8 @@ export default function SharedGig() {
     fetchMyIcons().then((m) => { if (!off) setMyIcon(m?.[gigId] || null); }).catch(() => {});
     return () => { off = true; };
   }, [techPhone, gigId]);
-  const myAccountType = accountTypeOf(preferences);
+  // No account, no templates to load from (job 528).
+  const myAccountType = guest ? null : accountTypeOf(preferences);
   const busPresets = preferences?.mix_bus_presets || [];
   const iemMonitorColors = {
     IEM: busPresets.find((p) => p.bus_type === "IEM")?.color || "#EAB308",
@@ -1046,6 +1062,8 @@ export default function SharedGig() {
     if (!canEdit) return false;
     if (permissions?.is_owner) return true;
     if (permissions?.my_roles?.includes(section)) return true;
+    // An Artist invite holds the Manager / Artist section (job 528).
+    if (section === "manager" && permissions?.my_roles?.includes("band")) return true;
     // A section the owner explicitly delegated to this person (set when
     // they were invited to their own role) works like holding that role
     // outright - it's a deliberate grant, so it isn't blocked by someone
@@ -1086,6 +1104,7 @@ export default function SharedGig() {
     // event appear twice on their own Home page (once as owned, once as
     // linked).
     if (permissions?.is_owner) return;
+    if (guest) return; // a guest has no account to link it to
     // Read the signed-in account at click time: someone who signed in from
     // the shared link can still have a stale `user` from before sign-in.
     const { data: { user: authUser } } = await supabase.auth.getUser();
@@ -1106,16 +1125,21 @@ export default function SharedGig() {
     setIsLinkedAlready(true);
   };
 
+  // A save that didn't go through says so (job 528: before, the button just
+  // stopped spinning and nothing was saved).
+  const saveFailedToast = (e) => toast({ title: "Couldn't save", description: e?.message || "Check your connection and try again.", variant: "destructive" });
+
   const saveSection = async (sectionKey, data) => {
     setSectionSaving((s) => ({ ...s, [sectionKey]: true }));
     try {
-      const { error } = await supabase.rpc("update_gig_section", { p_token: resolvedToken, p_section: sectionKey, p_updates: data });
+      const { error } = await rpc("update_gig_section", { p_token: resolvedToken, p_section: sectionKey, p_updates: data });
       if (error) throw error;
       await markLinkedAndAccepted();
       setSectionSaved((s) => ({ ...s, [sectionKey]: true }));
       setTimeout(() => setSectionSaved((s) => ({ ...s, [sectionKey]: false })), 2000);
     } catch (e) {
       console.error(e);
+      saveFailedToast(e);
     }
     setSectionSaving((s) => ({ ...s, [sectionKey]: false }));
   };
@@ -1133,8 +1157,8 @@ export default function SharedGig() {
     setSectionSaving((s) => ({ ...s, manager: true }));
     try {
       const [sectionRes, bandsRes] = await Promise.all([
-        supabase.rpc("update_gig_section", { p_token: resolvedToken, p_section: "manager", p_updates: gig.manager_info || {} }),
-        supabase.rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands: gig.bands || [] } }),
+        rpc("update_gig_section", { p_token: resolvedToken, p_section: "manager", p_updates: gig.manager_info || {} }),
+        rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands: gig.bands || [] } }),
       ]);
       if (sectionRes.error) throw sectionRes.error;
       if (bandsRes.error) throw bandsRes.error;
@@ -1143,6 +1167,7 @@ export default function SharedGig() {
       setTimeout(() => setSectionSaved((s) => ({ ...s, manager: false })), 2000);
     } catch (e) {
       console.error(e);
+      saveFailedToast(e);
     }
     setSectionSaving((s) => ({ ...s, manager: false }));
   };
@@ -1152,7 +1177,7 @@ export default function SharedGig() {
   // there's no batched "Update" step, since a checklist item is its own
   // decision rather than a form field to fill in over time.
   const addRequirement = async (section, name, value) => {
-    const { data, error } = await supabase.rpc("add_show_requirement", { p_token: resolvedToken, p_section: section, p_name: name, p_value: value || null });
+    const { data, error } = await rpc("add_show_requirement", { p_token: resolvedToken, p_section: section, p_name: name, p_value: value || null });
     if (error) {
       console.error(error);
       throw error;
@@ -1161,16 +1186,17 @@ export default function SharedGig() {
   };
   const updateRequirementStatus = async (id, status) => {
     try {
-      const { data, error } = await supabase.rpc("update_show_requirement", { p_token: resolvedToken, p_requirement_id: id, p_status: status });
+      const { data, error } = await rpc("update_show_requirement", { p_token: resolvedToken, p_requirement_id: id, p_status: status });
       if (error) throw error;
       setGig((g) => ({ ...g, requirements: (g.requirements || []).map((r) => (r.id === id ? data : r)) }));
     } catch (e) {
       console.error(e);
+      saveFailedToast(e);
     }
   };
   const deleteRequirement = async (id) => {
     try {
-      const { error } = await supabase.rpc("delete_show_requirement", { p_token: resolvedToken, p_requirement_id: id });
+      const { error } = await rpc("delete_show_requirement", { p_token: resolvedToken, p_requirement_id: id });
       if (error) throw error;
       setGig((g) => ({ ...g, requirements: (g.requirements || []).filter((r) => r.id !== id) }));
     } catch (e) {
@@ -1233,7 +1259,8 @@ export default function SharedGig() {
   }
 
   if (venueInviteView) {
-    return <EventInviteView invite={inviteInfo} gig={gig} shareToken={resolvedToken} inviteToken={inviteToken} user={user} />;
+    return <EventInviteView invite={inviteInfo} gig={gig} shareToken={resolvedToken} inviteToken={inviteToken} user={user}
+      onGuest={() => { try { sessionStorage.setItem(guestKeyName, "1"); } catch {} setGuestChosen(true); }} />;
   }
 
   const title = eventTitle(gig);
@@ -1253,7 +1280,7 @@ export default function SharedGig() {
     const b = (gig?.bands || [])[cuesAt];
     if (!b) return;
     setCuesSaving(true);
-    const { error } = await supabase.rpc("set_act_lighting_cues", { p_token: resolvedToken, p_sort_order: b.sort_order ?? cuesAt, p_band_name: b.band_name || null, p_cues: b.lighting_cues || null });
+    const { error } = await rpc("set_act_lighting_cues", { p_token: resolvedToken, p_sort_order: b.sort_order ?? cuesAt, p_band_name: b.band_name || null, p_cues: b.lighting_cues || null });
     setCuesSaving(false);
     if (error) { console.error(error); toast({ title: "Couldn't save the cues", description: error.message, variant: "destructive" }); return; }
     // The LD keeps it with their template for the band too (job 435).
@@ -1273,7 +1300,7 @@ export default function SharedGig() {
   };
   const editStage = canEditLineup ? async (i, list) => {
     const bands = (gig?.bands || []).map((b, k) => (k === i ? { ...b, band_members: list } : b));
-    const { error } = await supabase.rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands } });
+    const { error } = await rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands } });
     if (error) { console.error(error); return "Couldn't save the stage. Try again."; }
     setGig((g) => ({ ...g, bands }));
     return null;
@@ -1298,7 +1325,7 @@ export default function SharedGig() {
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {techPhone ? (
+            {guest ? null : techPhone ? (
               // No chat icon: chats live on the Chats tab (job 134).
               <TasksButton token={resolvedToken} />
             ) : (<>
@@ -1312,7 +1339,7 @@ export default function SharedGig() {
                 Gig Web
               </button>
             </>)}
-          {canEdit && (
+          {canEdit && !guest && (
             <>
               {!techPhone && (<>
               {DIRECT_MESSAGES_OPEN && <button
@@ -1352,6 +1379,33 @@ export default function SharedGig() {
         )}
         {(inviteState === "taken" || inviteState === "error") && (
           <div className="rounded-2xl p-3.5 text-[13px] text-red-300 bg-red-500/10 border border-red-400/30">{inviteMsg}</div>
+        )}
+        {guest && (
+          <div className="rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
+            <p className="text-[13px] text-white/85 min-w-0">
+              <span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> for {inviteRoleLabel}. Fill in your part below. Make an account to keep this show.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  try { sessionStorage.setItem("post_auth_redirect", currentPath); } catch {}
+                  window.location.href = "/login?redirect=" + encodeURIComponent(currentPath);
+                }}
+                className="text-xs font-semibold text-white/70 hover:text-white px-2 py-1.5"
+              >
+                Sign in
+              </button>
+              <button
+                onClick={() => {
+                  try { sessionStorage.setItem("post_auth_redirect", currentPath); } catch {}
+                  window.location.href = "/register?redirect=" + encodeURIComponent(currentPath);
+                }}
+                className="flex items-center gap-1.5 text-xs font-semibold text-black bg-[#8CFF3D] px-3 py-1.5 rounded-lg hover:bg-[#7ae62e]"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Make an account
+              </button>
+            </div>
+          </div>
         )}
         {!canEdit && (
           <div className="bg-[#111] border border-[#222] rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -1487,7 +1541,7 @@ export default function SharedGig() {
         {isSectionIncluded("venue") && (
         <div id="section-venue">
         <GigSection title={`Venue${(permissions?.my_roles?.includes("venue") || isMyOwnerSection("venue")) ? " (You)" : ""}`} icon={MapPin} color={SECTION_COLORS.venue} locked={isLocked("venue")} editable={canEditSection("venue")} isOwner={permissions?.is_owner} onInvite={() => openInvite("venue", "Venue")} onSave={saveVenueSection} saving={sectionSaving.venue} saved={sectionSaved.venue}>
-          {isTechProductionAccount && canEditSection("venue") && (
+          {isTechProductionAccount && !guest && canEditSection("venue") && (
             <div className="flex justify-end -mb-1">
               <LoadTemplateButton category="venue" label="Load Venue" onLoad={loadVenueTemplate} />
             </div>
@@ -1518,7 +1572,7 @@ export default function SharedGig() {
               <p className="mt-1 text-white/70 text-sm">{gig.power_notes || <span className="text-white/25">Not filled in yet</span>}</p>
             )}
           </div>}
-          <DocumentsUploader documents={gig.venue_documents} onChange={(docs) => update("venue_documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/venue`} editable={canEditSection("venue")} />
+          <DocumentsUploader documents={gig.venue_documents} onChange={(docs) => update("venue_documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/venue`} editable={canEditSection("venue") && !guest} />
           {!techView && (
           <RequirementsList
             requirements={(gig.requirements || []).filter((r) => r.section === "venue")}
@@ -1534,7 +1588,7 @@ export default function SharedGig() {
 
         {isSectionIncluded("manager") && (
         <div id="section-manager">
-        <GigSection title={`Manager / Artist${(permissions?.my_roles?.includes("manager") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Manager / Artist")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
+        <GigSection title={`Manager / Artist${(permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Manager / Artist")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
           {myAccountType === "manager" && canEditSection("manager") && (
             <div className="flex justify-end -mb-1">
               <button onClick={loadOwnManagerTemplate} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors shrink-0">
@@ -1557,7 +1611,7 @@ export default function SharedGig() {
             )}
           </div>
           {!techView && <Field label="Guest List" value={managerInfo.guest_list} onChange={(v) => updateSection("manager_info", "guest_list", v)} editable={canEditSection("manager")} placeholder="Names for the door" />}
-          <DocumentsUploader documents={managerInfo.documents} onChange={(docs) => updateSection("manager_info", "documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/manager`} editable={canEditSection("manager")} />
+          <DocumentsUploader documents={managerInfo.documents} onChange={(docs) => updateSection("manager_info", "documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/manager`} editable={canEditSection("manager") && !guest} />
           {!techView && (
           <RequirementsList
             requirements={(gig.requirements || []).filter((r) => r.section === "manager")}
@@ -1575,7 +1629,7 @@ export default function SharedGig() {
                 <p className="text-white font-semibold text-sm">Lineup</p>
               </div>
               <div className="flex items-center gap-1.5">
-                {isTechProductionAccount && canEditLineup && (
+                {isTechProductionAccount && !guest && canEditLineup && (
                   <LoadTemplateButton category="artist" label="Load Artist" onLoad={loadArtistTemplateAsNewBand} />
                 )}
                 {myAccountType === "band" && canEditLineup && (
@@ -1696,7 +1750,7 @@ export default function SharedGig() {
                         <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expandedBands.has(i) ? "rotate-180" : ""}`} />
                         {expandedBands.has(i) ? "Hide" : "Show"} tech details
                       </button>
-                      {expandedBands.has(i) && <BandDetails band={b} editable={true} onUpdate={(field, val) => updateBand(i, field, val)} iemMonitorColors={iemMonitorColors} />}
+                      {expandedBands.has(i) && <BandDetails band={b} editable={true} canUpload={!guest} onUpdate={(field, val) => updateBand(i, field, val)} iemMonitorColors={iemMonitorColors} />}
                     </>
                   )}
                 </div>
@@ -1802,7 +1856,8 @@ export default function SharedGig() {
         onShare={shareInviteUrl}
       />
 
-      {canEdit && (isTechProductionAccount ? <BottomTabs /> : <BandBottomTabs />)}
+      {/* No app tabs for a guest: the link opens this one event only (job 528). */}
+      {canEdit && !guest && (isTechProductionAccount ? <BottomTabs /> : <BandBottomTabs />)}
     </div>
   );
 }

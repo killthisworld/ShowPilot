@@ -120,6 +120,8 @@ export function useRoleProfile({ role, token, onChanged }) {
     if (!canEdit) return false;
     if (permissions?.is_owner) return true;
     if (permissions?.my_roles?.includes(section)) return true;
+    // An Artist invite holds the Manager / Artist section (job 528).
+    if (section === "manager" && permissions?.my_roles?.includes("band")) return true;
     if (permissions?.granted_sections?.includes(section)) return true;
     // A pending invite doesn't open the section to everyone (job 143).
     return false;
@@ -319,7 +321,7 @@ export function RoleProfileBody({
   const managerInfo = gig.manager_info || {};
   // The lineup: the owner or the Manager / Artist side only, as on the phone
   // and the server (job 167). Being signed in isn't enough.
-  const lineupEd = !!canEdit && !!(permissions?.is_owner || permissions?.my_roles?.includes("manager") || permissions?.granted_sections?.includes("manager"));
+  const lineupEd = !!canEdit && !!(permissions?.is_owner || permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || permissions?.granted_sections?.includes("manager"));
 
   return (
     <div className="space-y-4">

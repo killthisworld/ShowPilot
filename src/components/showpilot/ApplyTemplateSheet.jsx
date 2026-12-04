@@ -63,7 +63,7 @@ export default function ApplyTemplateSheet({ template, accent = "#F87171", onClo
         ]);
         if (!g.data) return null;
         const perms = p.data || {};
-        const can = !!perms.is_owner || (perms.my_roles || []).includes("manager") || (perms.granted_sections || []).includes("manager");
+        const can = !!perms.is_owner || (perms.my_roles || []).some((r) => r === "manager" || r === "band") || (perms.granted_sections || []).includes("manager");
         return { ...g.data, share_token: l.share_token, can };
       }));
       const list = [...ownedRows.map((g) => ({ ...g, can: true })), ...linked.filter(Boolean)]

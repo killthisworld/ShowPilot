@@ -65,7 +65,7 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
     if (!showId) return;
     const { data, error: e } = await supabase
       .from("gig_invites")
-      .select("id, invite_token, invited_role, label, status, accepted_at, accepted_by, opened_at, created_at, granted_sections")
+      .select("id, invite_token, invited_role, label, status, accepted_at, accepted_by, opened_at, guest_at, created_at, granted_sections")
       .eq("show_id", showId)
       .order("created_at", { ascending: false });
     // Only the profiles ShowPilot offers now: old promoter / booking agent
@@ -298,6 +298,9 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
             <span className="text-white/55 truncate">
               {joined
                 ? `JOINED${names[inv.accepted_by] ? ` · ${names[inv.accepted_by].toUpperCase()}` : ""} · ${shortDate(inv.accepted_at).toUpperCase()}`
+                // Filling in on the link without an account (job 528).
+                : inv.guest_at
+                  ? `IN AS A GUEST · ${shortDate(inv.guest_at).toUpperCase()}`
                 : inv.opened_at
                   ? `OPENED ${shortDate(inv.opened_at).toUpperCase()}, NOT JOINED`
                   : "NOT OPENED YET"}
