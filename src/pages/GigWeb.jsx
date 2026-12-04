@@ -49,6 +49,7 @@ import { TasksButton } from "@/components/showpilot/TasksPopup";
 import { myOpenTasks } from "@/lib/myTasks";
 import { WEB_ROLES, WEB_CIRCLES, CIRCLE_SIDES, WEB_LABELS, HOLDERS, SECTION_HOLDERS, sectionOf } from "@/lib/eventRoles";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
+import { readPins } from "@/lib/eventPdfs";
 import EventTypeSetup from "@/components/showpilot/EventTypeSetup";
 
 // Short console-style codes for the role channel buttons.
@@ -209,7 +210,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const [showFanSheet, setShowFanSheet] = useState(false);
   // After the show (job 496): settlement, pay, merch, How it went, Achievements in one box.
   const [afterOpen, setAfterOpen] = useState(false);
-  const canAfter = !!gig?.id && ["venue", "band", "manager"].includes(accountTypeOf(preferences));
+  // Only once the event's date has passed (Jay, Dec 4).
+  const eventPast = !!gig?.date && !isDateTbd(gig.date) && String(realDate(gig.date) || "").slice(0, 10) < new Date().toLocaleDateString("en-CA");
+  const canAfter = !!gig?.id && eventPast && ["venue", "band", "manager"].includes(accountTypeOf(preferences));
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
   // Webs within webs: a company profile opens as its own web (ProfileWeb via
   // RoleWorkspace layout="web"), portalled into the hub's spot (`webSlot`).
@@ -568,6 +571,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     ...(roomsOnWeb ? [{ id: "rooms", label: "ROOMS" }] : []),
   ];
   const editingShow = showTabMode && activeTab === "profile" && !isDesktop;
+  // Phone Overview for someone invited: only when there's something in it
+  // (pinned sheets, their own icon); the Set up for <type> box is the owner's (Jay, Dec 4).
+  const phoneOverview = !!permissions?.is_owner || readPins(gig).length > 0 || (!!user && !permissions?.is_owner);
 
   const actionButtons = (() => {
     // Each action is an icon with a word under it, so none of them
@@ -809,13 +815,18 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     <div className="min-h-screen bg-[#0d0d0d] pb-24" style={{ fontFamily: SCENE_FONT }}>
       <div className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-lg border-b border-[#1a1a1a]">
         <div className="px-4 py-3 max-w-lg mx-auto flex items-center gap-3">
-          <button onClick={goBack} className="p-1 text-white/60 hover:text-white shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
+          {/* A guest (an invite opened without an account) has nowhere to go back to (Jay, Dec 4). */}
+          {!guest && (
+            <button onClick={goBack} className="p-1 text-white/60 hover:text-white shrink-0">
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
           <EventTypeIcon type={gig.event_type} meta={gig.event_type_meta} imageUrl={myIcon || gig.icon_url} size={36} />
-          <div className="min-w-0">
-            <h1 className="text-white font-semibold text-xl leading-tight truncate tracking-wide">{title}</h1>
-            <p className="text-white/40 text-[10px] mt-0.5 truncate uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[gig.event_subtype || canonicalEventType(gig.event_type || ""), dateLabel, gig.venue].filter(Boolean).join(" · ") || "Tap a role to see status"}</p>
+          {/* The name and date get room to wrap instead of cutting off; the
+              event type is already the icon, so it isn't repeated (Jay, Dec 4). */}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-white font-semibold text-xl leading-tight line-clamp-2 break-words tracking-wide">{title}</h1>
+            <p className="text-white/45 text-[10.5px] mt-1 leading-snug uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[dateLabel, gig.venue].filter(Boolean).join(" · ") || "Tap a role to see status"}</p>
           </div>
           {actionButtons}
         </div>
@@ -934,7 +945,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
                 {selectedNode.claimed ? "Claimed" : selectedNode.invited ? "Invited" : "Not invited"} · {selectedNode.percent}%
               </span>
             </>
-          ) : showTabMode ? null : (
+          ) : showTabMode || !phoneOverview ? null : (
             <span className="text-white font-semibold text-base">Overview</span>
           )}
         </div>
@@ -980,9 +991,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           </div>
         ) : (
           <div className="mb-4 flex flex-col gap-3">
-            {!selectedRole && (
+            {!selectedRole && phoneOverview && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
-                <OverviewBoard canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
+                <OverviewBoard hideTypeSetup={!permissions?.is_owner} canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
               </div>
             )}
             <EventSections
@@ -999,6 +1010,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
               focus={focus}
               ownerType={accountTypeOf(preferences)}
               isOwner={!!permissions?.is_owner}
+              collapseAll={!permissions?.is_owner}
               onAddTask={addTask}
               showInvite
             />
@@ -1022,7 +1034,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
 // `solo` (desktop): the web is the navigation, so the main box shows only
 // what's picked on it: nothing but the board items on the event web, one
 // profile when its circle is picked, one page when a page is picked.
-function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, headSlot = null, wide = false, leaving, onBack, homeIcon, onOpenFanPage, onOpenDj, focus, ownerType, isOwner, onAddTask, showInvite = true, solo = false }) {
+function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, headSlot = null, wide = false, leaving, onBack, homeIcon, onOpenFanPage, onOpenDj, focus, ownerType, isOwner, onAddTask, showInvite = true, solo = false, collapseAll = false }) {
   const pv = useRoleProfile({ role: "venue", token, onChanged });
   const pm = useRoleProfile({ role: "manager", token, onChanged });
   const pe = useRoleProfile({ role: "engineer", token, onChanged });
@@ -1056,13 +1068,6 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
 
   return (
     <div className="flex flex-col gap-2.5">
-      {pv.guest && (
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/70 rounded-xl px-3 py-2.5" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
-          <span className="mr-auto"><span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> on this event. Make an account to keep it with your shows.</span>
-          <button type="button" onClick={() => goSignIn(false)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-white/25 text-white/75 hover:text-white">Sign in</button>
-          <button type="button" onClick={() => goSignIn(true)} className="text-[11px] font-bold px-3 py-1.5 rounded-full text-[#0d0d0d] bg-[#8CFF3D]">Make an account</button>
-        </div>
-      )}
       {!user && !pv.guest && (
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/60 bg-[#111] border border-[#1f1f1f] rounded-xl px-3 py-2.5">
           <span className="mr-auto">Sign in to edit your part of this event.</span>
@@ -1083,7 +1088,7 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
           headSlot={selectedRole === role ? headSlot : null}
           wide={wide}
           selected={selectedRole === role}
-          defaultOpen={solo || mine.includes(role)}
+          defaultOpen={solo || (!collapseAll && mine.includes(role))}
           focus={focus && focus.role === role ? focus : null}
           leaving={leaving}
           onBack={onBack}
@@ -1095,6 +1100,14 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
           onInvite={showInvite && !pv.guest && byRole[role].editable ? () => invite.openInvite(inviteKeyOf(role), SECTION_LABELS[role]) : null}
         />
       ))}
+      {/* Guest bar at the very bottom (Jay, Dec 4). */}
+      {pv.guest && (
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/70 rounded-xl px-3 py-2.5" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
+          <span className="mr-auto"><span className="font-semibold text-[#8CFF3D]">You're in as a guest</span> on this event. Make an account to keep it with your shows.</span>
+          <button type="button" onClick={() => goSignIn(false)} className="text-[11px] font-semibold px-3 py-1.5 rounded-full border border-white/25 text-white/75 hover:text-white">Sign in</button>
+          <button type="button" onClick={() => goSignIn(true)} className="text-[11px] font-bold px-3 py-1.5 rounded-full text-[#0d0d0d] bg-[#8CFF3D]">Make an account</button>
+        </div>
+      )}
       <InviteModal
         inviteFor={invite.inviteFor}
         inviteRoleChoice={invite.inviteRoleChoice}
@@ -1544,7 +1557,7 @@ function ProfileStrips({ nodes, tasks, onSelectRole }) {
 // which only shows one tile per section regardless of how many people
 // hold it - so this is what actually scales as a gig grows past one
 // person per role.
-function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null, onAddTask = null }) {
+function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null, onAddTask = null, hideTypeSetup = false }) {
   // Desktop board: the event's name / date / icon editor is one compact row
   // (always open, no dropdown) so the role tiles and tasks lead. Phones keep
   // the full editor, as before.
@@ -1558,7 +1571,7 @@ function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged
       {/* Pinned sheets (job 314), live, for everyone on the event. */}
       {gig && <PinnedBoard gig={gig} canEdit={canEditSection || (() => false)} onEdit={onSelectRole ? (role, key) => onSelectRole(role, key) : null} />}
       {/* What this kind of event needs (job 481). */}
-      {gig && <EventTypeSetup gig={gig} isOwner={!!permissions?.is_owner} onAddTask={onAddTask} />}
+      {gig && !hideTypeSetup && <EventTypeSetup gig={gig} isOwner={!!permissions?.is_owner} onAddTask={onAddTask} />}
       {permissions?.is_owner && gig && (
         <EventDetailsEditor token={token} gig={gig} onChanged={onChanged} onIconChanged={onGigChanged} compact={!!foldDetails} />
       )}
