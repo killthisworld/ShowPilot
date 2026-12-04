@@ -604,8 +604,13 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
         {!model ? (
           <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: BLUE + "40", borderTopColor: BLUE }} /></div>
         ) : wide ? (
-          <div className="px-6 grid grid-cols-2 gap-4 items-start">
-            {pages.map((p) => <Card key={p.id} kicker={p.kicker}>{p.body}</Card>)}
+          // Two columns that each stack their own cards, so a short card never leaves a hole beside a tall one.
+          <div className="px-6 flex gap-4 items-start">
+            {[0, 1].map((col) => (
+              <div key={col} className="flex-1 min-w-0 flex flex-col gap-4">
+                {pages.filter((_, i) => i % 2 === col).map((p) => <Card key={p.id} accent={ACC} kicker={p.kicker}>{p.body}</Card>)}
+              </div>
+            ))}
           </div>
         ) : (
           <div className="px-4" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
