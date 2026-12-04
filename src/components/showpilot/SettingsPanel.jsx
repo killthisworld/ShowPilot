@@ -9,6 +9,7 @@ import GenreColors from "@/components/showpilot/GenreColors";
 import StagePlotColors from "@/components/showpilot/StagePlotColors";
 import ExtraServicesSettings from "@/components/showpilot/ExtraServicesSettings";
 import CalendarSyncCard from "@/components/showpilot/CalendarSyncCard";
+import ProfileBannerBar from "@/components/showpilot/ProfileBannerBar";
 
 // The body of the Settings drawer, in the same console language as the
 // homes: a profile readout card, mono field labels, bank-style navigation
@@ -255,22 +256,8 @@ export default function SettingsPanel({
       ) : (
       <>
 
-      {/* Profile readout */}
-      <div className="rounded-xl border p-3 mb-4 flex items-center gap-3" style={{ background: `linear-gradient(90deg, ${color}26, #111 75%)`, borderColor: color + "55" }}>
-        <label className="relative shrink-0 cursor-pointer group" title="Change photo">
-          <span className="block w-14 h-14 rounded-full bg-[#1a1a1a] overflow-hidden flex items-center justify-center" style={{ boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}55` }}>
-            {prefs.profile_photo_url ? <img src={prefs.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-white/30" />}
-          </span>
-          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[8px] tracking-[0.1em] px-1.5 py-px rounded bg-[#0d0d0d] border border-[#2a2a2a] text-white/70 group-hover:text-white" style={{ fontFamily: SCENE_MONO }}>EDIT</span>
-          <input type="file" accept="image/*" className="hidden" onChange={onPhoto} />
-        </label>
-        <div className="min-w-0">
-          <p className="text-white text-xl font-semibold leading-tight truncate tracking-wide">{prefs.display_name || "Your name"}</p>
-          <span className="inline-flex items-center gap-1 mt-1 text-[9px] tracking-[0.1em] px-[6px] py-[2px] rounded-[3px]" style={{ fontFamily: SCENE_MONO, color, background: color + "1f" }}>
-            <AccIcon className="w-3 h-3" /> {accountStyle.label.toUpperCase()}
-          </span>
-        </div>
-      </div>
+      {/* Profile readout with its banner (job 517). */}
+      <ProfileBannerBar prefs={prefs} setPrefs={setPrefs} user={user} color={color} AccIcon={AccIcon} label={accountStyle.label.toUpperCase()} onPhoto={onPhoto} />
 
       <AccountSwitcher currentUserId={user?.id} />
 
