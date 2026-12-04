@@ -10,7 +10,7 @@ Jay runs many Show Pilot chats at once. So the chat always shows what it is work
 - **Coming back to a task** after working on another one in the same chat: the same title line again, so the switch is clear.
 - **Finishing a task:** end the report with `✅ Job <number> · <title>: <shipped / waiting for push / done>`.
 - Follow-up messages on the same task don't repeat the title.
-- **Pinned band:** if the `set_focus` tool is available (Jay's Show Pilot focus plugin), call it with the same job number and title at the start of every new task, when coming back to one, and whenever the status changes (`Working`, `Waiting for push`, `Shipped`). It keeps the title in a band above the message box that doesn't scroll away. No tool, no band: the title line above still applies.
+- **Work Board is the pinned view:** Jay keeps the Work Board pinned in his sidebar, and its "Now working on" strip shows every job that's `in_progress` or `waiting_push`, big, at the top. So claim the job before you start, keep its title short and clear, and move its status the moment it changes (`waiting_push` when committed, `done` after the push). That's what Jay looks at to see what each chat is doing.
 - **Chat name:** on a chat's first task, suggest Jay rename the chat to `Job <number> · <title>`, since the chat's name is the one label that always stays at the top.
 
 ## Push / deploy requires explicit approval
