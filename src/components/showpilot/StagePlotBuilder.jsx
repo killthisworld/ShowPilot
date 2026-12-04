@@ -23,182 +23,180 @@ const placed = (m) => typeof m.stage_x === "number" && typeof m.stage_y === "num
 
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
-// The PDF (job 290): portrait letter on black. The stage centered across
-// the top, as big as the page allows (same 4:3 as the app), everyone drawn as
-// their instrument in their color. Below it: WHO PLAYS WHAT - each member's
-// full line, "Name -> every instrument + Vocals -> IEM / Monitor" - then the
-// INPUT LIST, one numbered row per input. Runs onto more pages if needed.
+// The PDF (jobs 290, 516): ONE portrait letter page on black, however many
+// inputs. Across the top: the ShowPilot icon and the act's name in neon green
+// (venue and date under it). Then the stage with everyone drawn as their
+// instrument in their color, a crowd below the stage front, the INPUT LIST
+// (whose routing it is, and the console), and a MONITORS / IEM box. The stage
+// and the list shrink to fit the page.
+//   inputRows: [{ input, mic, p48 }] (default: the act's own list);
+//   routingLabel: "Jay's routing" / "Band's routing"; consoleName; buses: the
+//   engineer's own monitor / IEM changes ({ [member name]: "IEM" | "Monitor" }).
 const BUS_DEFAULT = { IEM: "#EAB308", Monitor: "#F97316" };
+const NEON = [140, 255, 61];
 
-export async function stagePlotPdf({ actName, members, getInstruments, colors, busColors = null, inputList = true }) {
+const imgCache = {};
+async function dataUrl(url) {
+  if (imgCache[url]) return imgCache[url];
+  const blob = await (await fetch(url)).blob();
+  const out = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  imgCache[url] = out;
+  return out;
+}
+
+export async function stagePlotPdf({ actName, members, getInstruments, colors, busColors = null, inputList = true, inputRows = null, routingLabel = "", consoleName = "", buses = null, venue = "", date = "" }) {
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const M = 36;
-  const black = () => { doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, H, "F"); };
-  black();
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.text(actName || "Stage plot", W / 2, M + 14, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(150);
-  doc.text(actName ? "STAGE PLOT  ·  made with ShowPilot" : "made with ShowPilot", W / 2, M + 30, { align: "center" });
+  const M = 30;
+  doc.setFillColor(0, 0, 0); doc.rect(0, 0, W, H, "F");
+  const [logo, crowd, desk] = await Promise.all(["/app-icon-512.png", "/pdf/crowd.jpg", "/pdf/console.jpg"].map((u) => dataUrl(u).catch(() => null)));
 
-  // Stage: full width between the margins, centered, 4:3.
-  const sw = 520, sh = 390;
-  const sx = (W - sw) / 2, sy = M + 40;
-  doc.setDrawColor(200);
-  doc.setLineWidth(1.5);
-  doc.roundedRect(sx, sy, sw, sh, 8, 8);
-  doc.setFontSize(9);
-  doc.setTextColor(140);
-  doc.text("BACK OF STAGE", sx + sw / 2, sy + 16, { align: "center" });
-  // The front: a thick bright edge, "STAGE FRONT", arrows down to the audience.
-  doc.setDrawColor(255, 255, 255);
-  doc.setLineWidth(4);
-  doc.line(sx + 2, sy + sh, sx + sw - 2, sy + sh);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(255, 255, 255);
-  doc.text("STAGE FRONT", sx + sw / 2, sy + sh - 9, { align: "center" });
-  doc.setFillColor(255, 255, 255);
-  [0.15, 0.32, 0.68, 0.85].forEach((f) => {
-    const ax = sx + sw * f, ay = sy + sh + 8;
-    doc.triangle(ax - 6, ay, ax + 6, ay, ax, ay + 9, "F");
-  });
-  doc.setFontSize(12);
-  doc.text("AUDIENCE", sx + sw / 2, sy + sh + 25, { align: "center" });
+  // Header: the icon centered in the corner, the name in neon green.
+  const HEAD = 70;
+  if (logo) doc.addImage(logo, "PNG", M + 2, M - 10, 70, 70, "sp-logo", "FAST");
+  const title = String(actName || "Stage plot").toUpperCase();
+  doc.setFont("courier", "bold");
+  let ts = 25;
+  doc.setFontSize(ts);
+  while (ts > 14 && doc.getTextWidth(title) + title.length * 2.2 > W - 2 * (M + 80)) { ts -= 1; doc.setFontSize(ts); }
+  const ty = M + (venue || date ? 22 : 30);
+  // A soft glow: the same line a few times, faint and slightly offset, then the line itself.
+  try {
+    doc.setGState(new doc.GState({ opacity: 0.18 }));
+    doc.setTextColor(...NEON);
+    [[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]].forEach(([dx, dy]) => doc.text(title, W / 2 + dx, ty + dy, { align: "center", charSpace: 2.2 }));
+    doc.setGState(new doc.GState({ opacity: 1 }));
+  } catch { /* older jsPDF: no glow */ }
+  doc.setTextColor(...NEON);
+  doc.text(title, W / 2, ty, { align: "center", charSpace: 2.2 });
+  const sub = [venue, date].filter(Boolean).join("  ·  ").toUpperCase();
+  if (sub) {
+    doc.setFont("courier", "normal"); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+    doc.text(sub, W / 2, ty + 15, { align: "center", charSpace: 1.4 });
+  }
 
-  // Their own instruments keep their color and icon (job 274).
+  // Everyone's look, and their instrument icons.
   const list = members.map((m, i) => {
     const { color, icon } = memberLook(m, getInstruments, colors);
     const insts = (getInstruments(m) || []).filter((x) => String(x?.name || "").trim());
     return { m, i, color, icon, insts, name: (m.name || "").trim() || `Member ${i + 1}` };
   });
   const icons = {};
-  for (const { icon, color } of list) {
-    const k = icon + color;
-    if (!icons[k]) icons[k] = await stageIconPng(icon, color);
+  for (const { icon, color } of list) { const k = icon + color; if (!icons[k]) icons[k] = await stageIconPng(icon, color); }
+
+  // The input list rows: given, else the act's own.
+  let rows = inputRows;
+  if (!rows) {
+    rows = [];
+    list.forEach(({ m, insts }) => {
+      insts.forEach((x) => rows.push({ input: x.name, mic: x.mic_di || "", p48: !!x.phantom_power }));
+      if (memberSings(m, insts) && !insts.some(isVocalInput)) rows.push({ input: "Vocals", mic: "Mic", p48: false });
+    });
   }
+  const showList = inputList && rows.length > 0;
+  if (!routingLabel) routingLabel = "Band's routing";
+  // Who hears what.
+  const hear = (m, name) => { const own = buses?.[name]; return own === "IEM" || own === "Monitor" ? own : m.bus_type === "IEM" || m.bus_type === "Monitor" ? m.bus_type : null; };
+  const wedges = list.filter(({ m, name }) => hear(m, name) === "Monitor");
+  const iems = list.filter(({ m, name }) => hear(m, name) === "IEM");
+  const showBox = wedges.length + iems.length > 0;
+
+  // Fit it all on the page: the stage takes what's left, the list tightens first.
+  const CROWD = crowd ? 58 : 18;
+  const boxH = showBox ? 30 + Math.max(wedges.length, iems.length) * 13 : 0;
+  let cols = 2, RH = 14, FS = 9.5;
+  const listH = () => (showList ? 34 + Math.ceil(rows.length / cols) * RH : 0);
+  const stageRoom = () => H - M - (M + HEAD) - CROWD - listH() - boxH - (showList ? 8 : 0) - (showBox ? 10 : 0) - 6;
+  if (stageRoom() < 190) { cols = 3; RH = 13; FS = 8.6; }
+  if (stageRoom() < 160) { RH = 11.5; FS = 8; }
+  const sh = Math.max(140, Math.min(showList ? 420 : 470, stageRoom()));
+  const sw = Math.min(W - 2 * M, sh * 4 / 3);
+  const sx = (W - sw) / 2, sy = M + HEAD;
+
+  // The stage.
+  doc.setDrawColor(200); doc.setLineWidth(1.5);
+  doc.roundedRect(sx, sy, sw, sh, 8, 8);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(140);
+  doc.text("BACK OF STAGE", sx + sw / 2, sy + 15, { align: "center" });
+  doc.setDrawColor(255, 255, 255); doc.setLineWidth(4);
+  doc.line(sx + 2, sy + sh, sx + sw - 2, sy + sh);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+  doc.text("STAGE FRONT", sx + sw / 2, sy + sh - 9, { align: "center" });
+  const ic = Math.max(26, Math.min(46, (sh / 390) * 48));
   list.filter(({ m }) => placed(m)).forEach(({ m, icon, color, insts, name }) => {
     const cx = sx + m.stage_x * sw, cy = sy + m.stage_y * sh;
-    doc.addImage(icons[icon + color], "PNG", cx - 24, cy - 24, 48, 48, icon + color, "FAST");
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(10.5);
-    doc.text(name, cx, cy + 35, { align: "center" });
+    doc.addImage(icons[icon + color], "PNG", cx - ic / 2, cy - ic / 2, ic, ic, icon + color, "FAST");
+    doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255); doc.setFontSize(ic > 36 ? 10.5 : 9.5);
+    doc.text(name, cx, cy + ic / 2 + 11, { align: "center" });
     const played = insts.filter((x) => !isVocalInput(x)).map((x) => x.name);
-    const sub = played.join(", ") || (memberSings(m, insts) ? "Vocals" : "");
-    if (sub) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(...rgb(color));
-      doc.text(doc.splitTextToSize(sub, 130), cx, cy + 47, { align: "center" });
+    const what = [...played, ...(memberSings(m, insts) ? ["Vocals"] : [])].join(", ");
+    if (what) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(ic > 36 ? 9 : 8); doc.setTextColor(...rgb(color));
+      // Close neighbours: the line stays inside its own space, a "…" when it's cut.
+      const room = Math.min(120, sw * 0.18);
+      let line = doc.splitTextToSize(what, room)[0];
+      if (line.length < what.length) { while (line && doc.getTextWidth(line + "…") > room) line = line.slice(0, -1); line = line.replace(/[,\s]+$/, "") + "…"; }
+      doc.text(line, cx, cy + ic / 2 + 22, { align: "center" });
     }
   });
+  let y = sy + sh + 4;
+  // The crowd, facing the stage.
+  if (crowd) { const cw = W - 2 * M; doc.addImage(crowd, "JPEG", M, y, cw, cw / 9, "sp-crowd", "FAST"); y += cw / 9 + 4; }
+  else y += 14;
 
-  // Below the stage, onto more pages when it runs long.
-  let y = sy + sh + 50;
-  const room = (h) => { if (y + h > H - M) { doc.addPage(); black(); y = M + 12; } };
-  const heading = (t) => {
-    room(34);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(255, 255, 255);
-    doc.text(t, M, y);
-    doc.setDrawColor(70);
-    doc.setLineWidth(0.75);
-    doc.line(M, y + 6, W - M, y + 6);
+  // INPUT LIST: whose routing, the console, then CH / INPUT / MIC-DI / 48V.
+  if (showList) {
+    y += 8;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+    doc.text("INPUT LIST:", M, y);
+    if (routingLabel) { doc.setFontSize(9); doc.setTextColor(...NEON); doc.text(routingLabel, M + doc.getTextWidth("INPUT LIST:") * (11 / 9) + 14, y); }
+    if (consoleName) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(210);
+      const tw = doc.getTextWidth(consoleName);
+      doc.text(consoleName, W - M, y, { align: "right" });
+      if (desk) doc.addImage(desk, "JPEG", W - M - tw - 7 - 40, y - 15, 40, 19.5, "sp-desk", "FAST");
+    }
+    doc.setDrawColor(70); doc.setLineWidth(0.75); doc.line(M, y + 6, W - M, y + 6);
     y += 20;
-  };
+    const gap = 16, cw = (W - 2 * M - gap * (cols - 1)) / cols;
+    const at = (x) => ({ n: x + 2, input: x + 22, mic: x + cw * 0.58, p48: x + cw - 26 });
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(140);
+    const per = Math.ceil(rows.length / cols);
+    for (let c = 0; c < cols && c * per < rows.length; c++) { const k = at(M + c * (cw + gap)); doc.text("CH", k.n, y); doc.text("INPUT", k.input, y); doc.text("MIC/DI", k.mic, y); doc.text("48V", k.p48, y); }
+    y += 12;
+    rows.forEach((r, k) => {
+      const c = Math.floor(k / per), j = k % per;
+      const x0 = M + c * (cw + gap), p = at(x0), ry = y + j * RH;
+      if (j % 2 === 0) { doc.setFillColor(20, 20, 20); doc.rect(x0, ry - RH + 4, cw, RH, "F"); }
+      doc.setFontSize(FS); doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255);
+      doc.text(String(k + 1), p.n, ry);
+      doc.setFont("helvetica", "normal");
+      doc.text(doc.splitTextToSize(String(r.input || "-"), p.mic - p.input - 6)[0], p.input, ry);
+      doc.setTextColor(190);
+      doc.text(doc.splitTextToSize(String(r.mic || "-"), p.p48 - p.mic - 4)[0], p.mic, ry);
+      if (r.p48) { doc.setTextColor(...NEON); doc.text("+48V", p.p48, ry); }
+    });
+    y += per * RH + 2;
+  }
 
-  // WHO PLAYS WHAT: the app's member line, written out in full.
-  const buses = { ...BUS_DEFAULT, ...(busColors || {}) };
-  heading("WHO PLAYS WHAT");
-  list.forEach(({ m, icon, color, insts, name }) => {
-    const played = insts.filter((x) => !isVocalInput(x)).map((x) => x.name);
-    const sings = memberSings(m, insts);
-    const what = [...played, ...(sings ? ["Vocals"] : [])].join(", ");
-    const parts = [{ t: name, bold: true, c: [255, 255, 255] }];
-    if (what) parts.push({ arrow: true }, { t: what, c: [215, 215, 215] });
-    if (m.bus_type) parts.push({ arrow: true }, { t: m.bus_type, bold: true, c: rgb(buses[m.bus_type] || "#ffffff") });
-    room(18);
-    doc.addImage(icons[icon + color], "PNG", M, y - 11, 14, 14, icon + color, "FAST");
-    // Word by word so a long line wraps under itself.
-    let x = M + 20;
-    doc.setFontSize(11);
-    parts.forEach(({ t, bold, c, arrow }) => {
-      // The app's arrow, drawn (the PDF's font has no arrow character).
-      if (arrow) {
-        if (x + 22 > W - M) { y += 14; room(14); x = M + 20; }
-        doc.setDrawColor(110); doc.setFillColor(110, 110, 110); doc.setLineWidth(1);
-        doc.line(x + 6, y - 3.5, x + 14, y - 3.5);
-        doc.triangle(x + 13, y - 6.5, x + 13, y - 0.5, x + 17, y - 3.5, "F");
-        x += 23;
-        return;
-      }
-      doc.setFont("helvetica", bold ? "bold" : "normal");
-      doc.setTextColor(...c);
-      const words = t.split(/(?<=,) /);
-      words.forEach((w, k) => {
-        const piece = k < words.length - 1 ? w + " " : w;
-        const pw = doc.getTextWidth(piece);
-        if (x + pw > W - M && x > M + 20) { y += 14; room(14); x = M + 20; }
-        doc.text(piece, x, y);
-        x += pw;
+  // MONITORS (red) | IEM (green): each name in their stage color with their icon.
+  if (showBox) {
+    y += 8;
+    const colW = 96, gapB = 34, bw = 28 + colW * 2 + gapB;
+    doc.setDrawColor(70); doc.setLineWidth(0.75); doc.roundedRect(M, y, bw, boxH, 5, 5);
+    [["MONITORS", [240, 82, 82], wedges], ["IEM", NEON, iems]].forEach(([label, col, who], c) => {
+      const x0 = M + 14 + c * (colW + gapB);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...col);
+      doc.text(label, x0, y + 14);
+      doc.setDrawColor(70); doc.line(x0, y + 18, x0 + colW, y + 18);
+      who.forEach(({ name, icon, color }, k) => {
+        const ly = y + 30 + k * 13;
+        doc.addImage(icons[icon + color], "PNG", x0, ly - 8.5, 10, 10, icon + color, "FAST");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...rgb(color));
+        doc.text(name, x0 + 14, ly);
       });
     });
-    y += 16;
-  });
-
-  // INPUT LIST: one numbered row per input.
-  const rows = [];
-  list.forEach(({ m, insts, name }) => {
-    insts.forEach((x) => rows.push({ who: name, input: x.name, how: x.mic_di || "", p48: !!x.phantom_power }));
-    if (memberSings(m, insts) && !insts.some(isVocalInput)) rows.push({ who: name, input: "Vocals", how: "Mic", p48: false });
-  });
-  // Two columns side by side, filled top to bottom, so a band's inputs
-  // mostly fit under the stage; the rest carry on to the next page.
-  if (inputList && rows.length) {
-    y += 4;
-    heading("INPUT LIST");
-    const gap = 20, cw = (W - 2 * M - gap) / 2, RH = 14;
-    const colX = (c) => M + c * (cw + gap);
-    const at = (x) => ({ n: x, input: x + 22, who: x + 132, how: x + 192, p48: x + cw - 30 });
-    const head = (cols) => {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(140);
-      cols.forEach((c) => { const k = at(colX(c)); doc.text("CH", k.n, y); doc.text("INPUT", k.input, y); doc.text("MEMBER", k.who, y); doc.text("MIC/DI", k.how, y); doc.text("48V", k.p48, y); });
-      y += 14;
-    };
-    let k = 0;
-    while (k < rows.length) {
-      room(RH + 16);
-      const per = Math.max(1, Math.floor((H - M - y - 14 + 4) / RH));
-      head(rows.length - k > per ? [0, 1] : [0]);
-      for (let c = 0; c < 2 && k < rows.length; c++) {
-        let ry = y;
-        for (let j = 0; j < per && k < rows.length; j++, k++) {
-          const r = rows[k], p = at(colX(c));
-          if (k % 2 === 0) { doc.setFillColor(20, 20, 20); doc.rect(p.n - 4, ry - 10, cw + 4, RH, "F"); }
-          doc.setFontSize(9.5);
-          doc.setFont("helvetica", "bold");
-          doc.setTextColor(255, 255, 255);
-          doc.text(String(k + 1), p.n, ry);
-          doc.setFont("helvetica", "normal");
-          doc.text(doc.splitTextToSize(r.input, p.who - p.input - 6)[0], p.input, ry);
-          doc.setTextColor(190);
-          doc.text(doc.splitTextToSize(r.who, p.how - p.who - 6)[0], p.who, ry);
-          doc.text(r.how || "-", p.how, ry);
-          if (r.p48) { doc.setTextColor(...rgb(G)); doc.text("+48V", p.p48, ry); }
-          ry += RH;
-        }
-      }
-      y = H; // anything left starts a new page
-    }
   }
   return doc;
 }
@@ -336,21 +334,33 @@ export default function StagePlotPdfActions({ members = [], getInstruments, actN
 
 // The full stage plot page's PDF icon (job 293): anyone looking at the stage,
 // engineers included, can download it, with or without the input list.
-export function StagePdfButton({ actName, members = [], getInstruments, colors = null, busColors = null, className = "" }) {
+export function StagePdfButton({ actName, members = [], getInstruments, colors = null, busColors = null, className = "", routing = null, routingName = "", venue = "", date = "" }) {
   const [open, setOpen] = useState(false);
   const [making, setMaking] = useState(false);
   const [err, setErr] = useState(false);
   const [inputList, setInputList] = useInputListPref();
+  // Which input list goes on it (job 516): none, the act's, or the engineer's routing.
+  const [which, setWhich] = useState(null);
+  const pick = which || (!inputList ? "none" : routing ? "mine" : "theirs");
   const ready = members.some(placed);
   const go = async () => {
     setMaking(true); setErr(false);
     try {
-      const doc = await stagePlotPdf({ actName, members, getInstruments, colors, busColors, inputList });
+      const mine = pick === "mine" && routing;
+      const doc = await stagePlotPdf({
+        actName, members, getInstruments, colors, busColors, venue, date,
+        inputList: pick !== "none",
+        inputRows: mine ? routing.rows : null,
+        routingLabel: mine ? (routingName ? `${routingName}'s routing` : "My routing") : "Band's routing",
+        consoleName: mine ? routing.console || "" : "",
+        buses: mine ? routing.buses || null : null,
+      });
       await saveFileToDevice(new File([doc.output("blob")], stagePlotFileName(actName), { type: "application/pdf" }));
       setOpen(false);
     } catch (e) { console.error(e); setErr(true); }
     setMaking(false);
   };
+  const opts = [["none", "None"], ["theirs", "Theirs"], ...(routing ? [["mine", "My routing"]] : [])];
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} disabled={!ready} aria-label="Stage plot PDF" title="Stage plot PDF"
@@ -359,15 +369,24 @@ export function StagePdfButton({ actName, members = [], getInstruments, colors =
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[95] bg-black/70 flex items-end sm:items-center justify-center p-4" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-label="Stage plot PDF" className="w-full max-w-[360px] rounded-2xl border border-[#2a2a2a] bg-[#111] p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label="Stage plot PDF" className="w-full max-w-[380px] rounded-2xl border border-[#2a2a2a] bg-[#111] p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start gap-3">
               <div className="flex-1">
                 <p className="text-white text-[17px] font-semibold leading-snug">Stage plot PDF</p>
-                <p className="text-white/55 text-[13px] mt-1 leading-snug">The stage and who plays what{inputList ? ", plus the input list" : ""}.</p>
+                <p className="text-white/55 text-[13px] mt-1 leading-snug">One page: the stage{pick !== "none" ? " and the input list" : ""}.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="w-9 h-9 -mr-2 -mt-1 flex items-center justify-center text-white/45"><X className="w-5 h-5" /></button>
             </div>
-            <InputListSwitch on={inputList} onChange={setInputList} className="!justify-start" />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10.5px] tracking-[0.16em] text-white/45" style={{ fontFamily: SCENE_MONO }}>INPUT LIST</span>
+              <div role="radiogroup" aria-label="Input list on the PDF" className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${opts.length}, minmax(0, 1fr))` }}>
+                {opts.map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={pick === k} onClick={() => { setWhich(k); setInputList(k !== "none"); }}
+                    className="min-h-[44px] rounded-[10px] border text-[13.5px] font-semibold"
+                    style={pick === k ? { borderColor: G, color: G, background: G + "1f" } : { borderColor: "#333", color: "rgba(255,255,255,0.7)", background: "#161616" }}>{label}</button>
+                ))}
+              </div>
+            </div>
             <button type="button" onClick={go} disabled={making} className="min-h-[48px] rounded-xl font-semibold text-[15px] flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: G, color: "#0d0d0d" }}>
               {making ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{making ? "Making it…" : "Download PDF"}
             </button>

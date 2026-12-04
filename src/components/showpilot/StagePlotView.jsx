@@ -14,6 +14,8 @@ import RigLayer from "@/components/showpilot/RigLayer";
 import { normalizeRig, rigHasItems } from "@/lib/lightingRig";
 import { StagePdfButton } from "@/components/showpilot/StagePlotBuilder";
 import { ActNotesButton } from "@/components/showpilot/FxNotesWindow";
+import InputRouting from "@/components/showpilot/InputRouting";
+import { useInputRouting } from "@/lib/inputRouting";
 
 const Stage3D = lazy(() => import("@/components/showpilot/Stage3D"));
 
@@ -210,6 +212,12 @@ export function StagePlotView({ acts = [], start = 0, onClose, token = null, onA
   const [list, setList] = useState(effective);
   useEffect(() => { setList(effective); }, [cur, act?.band_members, canPos, mine.layouts[lKey]]); // eslint-disable-line react-hooks/exhaustive-deps
   const [status, setStatus] = useState({ saving: false, err: "", saved: false });
+  // The input list (job 516): the audio engineer sees the stage or the input
+  // list - the act's, or his own routing kept for the next time they play.
+  const routes = mine.isAudio && !lighting;
+  const [pane, setPane] = useState("stage");
+  const { routing, firstName } = useInputRouting(act?.band_name || "");
+  const when = show || event || null;
   const queue = React.useRef(Promise.resolve());
   // Each finished change saves straight away, one at a time, in order.
   const commit = (next) => {
@@ -247,7 +255,8 @@ export function StagePlotView({ acts = [], start = 0, onClose, token = null, onA
         </div>
         {/* The stage plot PDF, input list optional (job 293). */}
         {rigN && <button type="button" onClick={() => setShow3d(true)} aria-label="3D view" title="3D view" className={iconBtn + " text-[12px] font-bold"} style={{ color: "rgba(140,255,61,0.85)" }}>3D</button>}
-        {act && <StagePdfButton actName={act.band_name || actName(act)} members={list} getInstruments={instrumentsOf} colors={colors} busColors={busColors} className={iconBtn} />}
+        {act && <StagePdfButton actName={act.band_name || actName(act)} members={list} getInstruments={instrumentsOf} colors={colors} busColors={busColors} className={iconBtn}
+          routing={routes ? routing : null} routingName={firstName} venue={when?.venue || ""} date={when?.date ? new Date(`${String(when.date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""} />}
         {onOpenNotes && act && <ActNotesButton act={act} onClick={() => onOpenNotes(cur)} />}
         {/* Keep this act's stage in My Templates (job 254), right of notes;
             always there (job 287), ready once someone is on the stage. */}
@@ -267,6 +276,21 @@ export function StagePlotView({ acts = [], start = 0, onClose, token = null, onA
           ))}
         </div>
       )}
+      {routes && act && (
+        <div role="tablist" aria-label="Stage or input list" className="mx-4 mb-2 shrink-0 self-center w-[calc(100%-32px)] max-w-[420px] grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-[#141414] border border-[#262626]">
+          {[["stage", "Stage"], ["inputs", "Input list"]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={pane === k} onClick={() => setPane(k)} className="min-h-[38px] rounded-[9px] text-[13.5px] font-semibold"
+              style={pane === k ? { background: "#262626", color: "#fff" } : { color: "rgba(255,255,255,0.55)" }}>{label}</button>
+          ))}
+        </div>
+      )}
+      {routes && act && pane === "inputs" ? (
+        <div className="flex-1 min-h-0 overflow-y-auto px-4" style={{ overscrollBehavior: "contain" }}>
+          <div className="w-full max-w-[620px] mx-auto">
+            <InputRouting key={cur} act={act} members={list} getInstruments={instrumentsOf} colors={colors} />
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 min-h-0 px-4 pb-3 flex flex-col">
         <div className={`w-full ${wideView ? "max-w-[1320px]" : "max-w-[760px]"} mx-auto flex-1 min-h-0 flex flex-col`}>
           <StageEditor
@@ -292,6 +316,7 @@ export function StagePlotView({ acts = [], start = 0, onClose, token = null, onA
           {status.err && <p className="shrink-0 pt-1 text-center text-[12.5px] text-[#f87171]">{status.err}</p>}
         </div>
       </div>
+      )}
       {show3d && rigN && (
         <div className="fixed inset-0 z-[86] bg-black flex flex-col" style={{ height: "100dvh" }} role="dialog" aria-label="3D stage">
           <div className="flex items-center gap-2 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-2">
