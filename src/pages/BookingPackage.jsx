@@ -45,7 +45,11 @@ export default function BookingPackage() {
   const { toast } = useToast();
   const [pkgId, setPkgId] = useState(routeId || null);
   const [form, setForm] = useState(EMPTY);
-  const [wants, setWants] = useState({ months: [], days: [], note: "" });
+  // /book?date=2027-01-15 starts with that night picked (from an open night in How it went).
+  const [wants, setWants] = useState(() => {
+    const d = routeId ? "" : new URLSearchParams(window.location.search).get("date") || "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { months: [], days: [], note: "", dates: [{ date: d }] } : { months: [], days: [], note: "" };
+  });
   const [to, setTo] = useState({ name: "", email: "", phone: "" });
   const [seen, setSeen] = useState({});
   const [me, setMe] = useState(null);

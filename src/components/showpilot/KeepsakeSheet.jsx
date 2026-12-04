@@ -1,12 +1,13 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { eventTitle } from "@/lib/eventTitle";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { useVenues } from "@/lib/venues";
-import { localISO } from "@/lib/needsMe";
+import { localISO, addDaysISO } from "@/lib/needsMe";
 import { usd } from "@/lib/settlement";
 import { nightNumbers, artistNumbers, merchNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
 import { usePreferences } from "@/hooks/usePreferences";
@@ -205,6 +206,8 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
   const { multi: multiAct, current: currentAct } = useActs();
   const actName = artistSide && multiAct ? currentAct : "";
   const wide = useWide();
+  const navigate = useNavigate();
+  const swipe = useRef(null);
   const [load, setLoad] = useState(null); // { thisFig, pool: [{ row, fig }], upcoming: [rows] }
   const [idx, setIdx] = useState(0);
   const touch = useRef(null);
@@ -294,7 +297,15 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       const upcoming = same.filter((r) => r.date >= today && r.date > gig.date).slice(0, 3);
       const got = await Promise.all([gig, ...pool].map((r) => supabase.rpc("get_event_settlement", { p_show: r.id })));
       if (off) return;
+      // Open nights: the same weekday, the next few weeks, nothing booked at this venue.
+      const taken = new Set((rows || []).filter((r) => norm(r.venue) === norm(gig.venue)).map((r) => r.date));
+      const open = [];
+      for (let i = 1; i <= 84 && open.length < 2; i += 1) {
+        const d = addDaysISO(i, new Date(`${(today > gig.date ? today : gig.date)}T00:00:00`));
+        if (dow(d) === dow(gig.date) && !taken.has(d)) open.push(d);
+      }
       setLoad({
+        open,
         thisFig: got[0].data?.settlement?.figures || null,
         pool: pool.map((row, i) => ({ row, fig: got[i + 1].data?.settlement?.figures || null })),
         upcoming,
@@ -494,13 +505,32 @@ export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) 
       </>) });
     }
     // 6. Looking ahead
-    if (load.upcoming.length) {
+    if (load.upcoming.length || (load.open || []).length) {
+      const items = [...load.upcoming.map((r) => ({ kind: "booked", date: r.date, r })), ...(load.open || []).map((d) => ({ kind: "open", date: d }))].sort((a, b) => (a.date < b.date ? -1 : 1));
       pages.push({
         id: "ahead", kicker: "LOOKING AHEAD",
         body: (
           <div className="flex flex-col gap-2.5">
-            {load.upcoming.map((r) => {
-              const d = new Date(r.date + "T00:00:00");
+            {(load.open || []).length > 0 && <p className="m-0 text-[13px] text-white/55">Swipe an open night left to start a booking package for it.</p>}
+            {items.map((it) => {
+              const r = it.r;
+              const d = new Date(it.date + "T00:00:00");
+              if (it.kind === "open") {
+                const book = () => navigate(`/book?date=${it.date}`);
+                return (
+                  <div key={it.date} role="button" tabIndex={0} aria-label={`Open night ${it.date}. Book it.`} onClick={book} onKeyDown={(e) => { if (e.key === "Enter") book(); }}
+                    onTouchStart={(e) => { e.stopPropagation(); swipe.current = e.touches[0].clientX; }}
+                    onTouchEnd={(e) => { e.stopPropagation(); if (swipe.current == null) return; const dx = e.changedTouches[0].clientX - swipe.current; swipe.current = null; if (dx < -70) book(); }}
+                    className="relative h-[84px] rounded-[16px] border border-dashed cursor-pointer flex items-center gap-3 px-3.5" style={{ borderColor: AMBER + "99", background: "#17130a" }}>
+                    <span className="flex flex-col">
+                      <span className="text-[11px] font-extrabold tracking-[0.1em] text-white/60">{d.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}</span>
+                      <span className="text-[26px] leading-none font-extrabold text-white" style={{ fontFamily: SCENE_FONT }}>{d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                    </span>
+                    <span className="flex flex-col flex-1 min-w-0"><span className="text-[10px] font-extrabold tracking-[0.08em]" style={{ color: AMBER }}>OPEN NIGHT</span><span className="text-[13px] text-white/70">Nothing booked yet</span></span>
+                    <span className="text-[12.5px] font-bold whitespace-nowrap flex items-center" style={{ color: AMBER }}>Book it<ChevronRight className="w-4 h-4" /></span>
+                  </div>
+                );
+              }
               return (
                 <div key={r.id} role="button" tabIndex={0} onClick={() => openNight(r)} onKeyDown={(e) => { if (e.key === "Enter") openNight(r); }} className="relative h-[112px] rounded-[16px] overflow-hidden border border-[#26262a] bg-[#1d3550] cursor-pointer"
                   style={r.icon_url ? { backgroundImage: `url(${r.icon_url})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
