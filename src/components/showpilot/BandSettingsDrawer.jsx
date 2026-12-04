@@ -151,8 +151,9 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
       navItems={[
         // No "Linked" here (job 117): the LINKED bank on Home already shows them.
         { icon: Archive, label: "Archived Shows", color: "#8CFF3D", onClick: () => { setOpen(false); navigate("/archived"); } },
-        { icon: accountStyle.icon, label: "My Templates", sub: "Save your info once so it's ready whenever you need it", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/my-templates"); } },
+        { icon: accountStyle.icon, label: "My Templates", sub: "Save your info once so it's ready whenever you need it", color: prefs?.account_type === "venue" ? "#FB923C" : accountStyle.color, onClick: () => { setOpen(false); navigate("/my-templates"); } },
         // Venue business records (job 104): agreements, riders, advance, insurance.
+        // Venue colors (Jay, job 520): My Templates orange, Records pink, Roster blue.
         // The venues it runs: type, capacity, add another (jobs 508-510). The
         // card lives on the Me page (/me), which a computer opens from here.
         ...(prefs?.account_type === "venue" ? [
@@ -161,7 +162,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
         ...((prefs?.account_type === "manager" || prefs?.account_type === "band") && myActs.length > 1 ? [
           { icon: LayoutGrid, label: "Roster", sub: "Every act you manage, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
         ] : []),
-        ...(prefs?.account_type === "venue" ? [{ icon: FileArchive, label: "Records", sub: "Agreements, riders, advance and insurance from your events", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/records"); } }] : []),
+        ...(prefs?.account_type === "venue" ? [{ icon: FileArchive, label: "Records", sub: "Agreements, riders, advance and insurance from your events", color: "#F472B6", onClick: () => { setOpen(false); navigate("/records"); } }] : []),
         // DJ Tools isn't listed here: it lives on the Manager / Artist
         // profile web (its DJ Tools feature corner -> Performers).
         ...(prefs?.account_type === "band" ? [{
