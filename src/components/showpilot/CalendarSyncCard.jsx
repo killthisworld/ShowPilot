@@ -12,7 +12,7 @@ import { siteOrigin } from "@/lib/siteUrl";
 // The feed: api/calendar.js; the token: supabase/calendar_feed_migration.sql.
 const isApple = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent || "");
 
-export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" }) {
+export default function CalendarSyncCard({ accent = "#8CFF3D", className = "", compact = false }) {
   const [token, setToken] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -33,6 +33,24 @@ export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" })
     ? `webcal://${feed}`
     : `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(`https://${feed}`)}&name=${encodeURIComponent("Show Pilot")}`;
   const off = token ? "" : "pointer-events-none opacity-50";
+
+  // Compact (Jay, 2026-12-04): one slim row that sits under the calendar.
+  if (compact) {
+    return (
+      <section aria-label="Connect your calendar" className={`flex items-center gap-2 flex-wrap ${className}`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+        <span className="text-[12px] text-white/45 mr-auto">Add to your calendar</span>
+        <a href={google} target="_blank" rel="noopener noreferrer" aria-disabled={!token}
+          className={`h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-bold text-[#0d0d0d] ${off}`} style={{ background: accent }}>
+          <CalendarPlus className="w-3.5 h-3.5" /> Google
+        </a>
+        <a href={other} target={isApple() ? undefined : "_blank"} rel="noopener noreferrer" aria-disabled={!token}
+          className={`h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-bold text-white border border-[#2a2a2a] bg-[#181818] ${off}`}>
+          <CalendarPlus className="w-3.5 h-3.5" style={{ color: accent }} /> Apple / Outlook
+        </a>
+        {failed && <p className="m-0 w-full text-[12px] text-red-300/90">Couldn't reach your calendar. Try again in a moment.</p>}
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Connect your calendar" className={`rounded-xl border p-3 flex flex-col gap-2 ${className}`} style={{ background: "#111", borderColor: accent + "44", fontFamily: "Inter, system-ui, sans-serif" }}>

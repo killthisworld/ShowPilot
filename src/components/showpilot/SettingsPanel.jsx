@@ -8,7 +8,6 @@ import AccountSwitcher from "@/components/showpilot/AccountSwitcher";
 import GenreColors from "@/components/showpilot/GenreColors";
 import StagePlotColors from "@/components/showpilot/StagePlotColors";
 import ExtraServicesSettings from "@/components/showpilot/ExtraServicesSettings";
-import CalendarSyncCard from "@/components/showpilot/CalendarSyncCard";
 import ProfileBannerBar from "@/components/showpilot/ProfileBannerBar";
 import ReportProblemSheet from "@/components/showpilot/ReportProblemSheet";
 
@@ -278,9 +277,6 @@ export default function SettingsPanel({
         </div>
         <LoginDetails user={user} />
       </div>
-
-      {/* Every profile: their events in Google Calendar (job 411). */}
-      <CalendarSyncCard accent={color} className="mb-4" />
 
       {/* Navigation banks */}
       <div className="space-y-2 mb-4">
