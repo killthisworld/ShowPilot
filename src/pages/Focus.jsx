@@ -29,7 +29,23 @@ export default function Focus() {
   }, []);
 
   useEffect(() => {
-    supabase.rpc("is_site_admin").then(({ data }) => setOk(data === true), () => setOk(false));
+    // Wait for the saved sign-in to be restored first, and try twice, so a slow
+    // start doesn't look like "not an admin" and bounce this page to the home screen.
+    let off = false;
+    (async () => {
+      for (let i = 0; i < 3 && !off; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await supabase.auth.getSession();
+        // eslint-disable-next-line no-await-in-loop
+        const { data, error } = await supabase.rpc("is_site_admin");
+        if (data === true) { if (!off) setOk(true); return; }
+        if (!error && i === 2) break;
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+      if (!off) setOk(false);
+    })();
+    return () => { off = true; };
   }, []);
   useEffect(() => {
     if (!ok) return undefined;
