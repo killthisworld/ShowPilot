@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import SkyKey from "@/components/showpilot/SkyKey";
 import NightSky from "@/components/showpilot/NightSky";
@@ -17,7 +17,6 @@ import { eventTitle } from "@/lib/eventTitle";
 
 const GREEN = "#8CFF3D";
 const mono = { fontFamily: SCENE_MONO };
-const inputCls = "w-full min-h-[52px] px-3.5 rounded-[12px] bg-[#0b0b0b]/90 border text-white text-[17px] placeholder:text-white/30 outline-none focus:border-white/60";
 const fmtDay = (d) => (d ? new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
@@ -64,11 +63,11 @@ export default function InviteKeyGate({ invite, gig = null, inviteToken, shareTo
         if (error) {
           if (/already has a keyword/i.test(error.message || "")) {
             setMode("enter"); setWord(""); setPhase("idle");
-            setMsg("A keyword was already made for this invite. Enter it to open it.");
+            setMsg("This invite already has a keyword. Enter it.");
             return;
           }
           setPhase("idle");
-          setMsg(/no longer open/i.test(error.message || "") ? "This invite is no longer open. Ask for a new link." : (error.message || "Couldn't save the keyword. Try again."));
+          setMsg(/no longer open/i.test(error.message || "") ? "This invite is closed. Ask for a new link." : /6 to 64/.test(error.message || "") ? "At least 6 letters or numbers." : "Couldn't save it. Try again.");
           return;
         }
         setSecret(data?.secret || null);
@@ -82,16 +81,16 @@ export default function InviteKeyGate({ invite, gig = null, inviteToken, shareTo
         setPhase("unlocking");
         return;
       }
-      if (data?.reason === "no_keyword") { setMode("make"); setPhase("idle"); setMsg("This invite needs a new keyword. Make one to open it."); return; }
-      if (data?.reason === "closed") { setPhase("idle"); setMsg("This invite is no longer open. Ask for a new link."); return; }
+      if (data?.reason === "no_keyword") { setMode("make"); setPhase("idle"); setMsg("Make a new keyword."); return; }
+      if (data?.reason === "closed") { setPhase("idle"); setMsg("This invite is closed. Ask for a new link."); return; }
       setPhase("failed");
       setMsg(data?.reason === "locked"
-        ? `Too many tries. Try again at ${fmtTime(data.locked_until)}, or ask ${firstName} to reset it.`
-        : `That's not it. ${data?.tries_left} ${data?.tries_left === 1 ? "try" : "tries"} left. Forgot it? Ask ${firstName} to reset it.`);
+        ? `Locked until ${fmtTime(data.locked_until)}. ${firstName} can reset it.`
+        : `Not it. ${data?.tries_left} ${data?.tries_left === 1 ? "try" : "tries"} left.`);
     } catch (e) {
       console.error(e);
       setPhase("idle");
-      setMsg("Couldn't check the keyword just now. Check your signal and try again.");
+      setMsg("No connection. Try again.");
     }
   };
 
@@ -99,83 +98,62 @@ export default function InviteKeyGate({ invite, gig = null, inviteToken, shareTo
   const opening = phase === "unlocking";
   const failed = phase === "failed";
 
-  const heading = (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[14px] text-white/70">{mode === "make" ? (sender.name ? `${sender.name} sent you a key to` : "You've got a key to") : "Your key to"}</span>
-      <h1 className={`${desktop ? "text-[56px]" : "text-[40px]"} leading-none font-bold`} style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>{eventTitle(gig || invite)}</h1>
-      <span className="text-[14.5px] text-white/70">{[fmtDay(invite?.date), invite?.venue].filter(Boolean).join(" · ")}{desktop && sender.name && mode === "enter" ? ` · from ${sender.name}` : ""}</span>
-      <span className="self-start mt-1.5 text-[11px] tracking-[0.12em] rounded-full px-2.5 py-1" style={{ ...mono, color, border: `1px solid ${color}80` }}>AS {roleLabel.toUpperCase()} · CAN EDIT</span>
-    </div>
-  );
-
-  const keyArt = (size) => (
-    <div style={{ width: size, height: size }}>
-      <div style={{ transform: `scale(${size / 280})`, transformOrigin: "top left" }}>
-        <SkyKey seed={inviteToken} color={color} phase={phase === "verifying" ? "verifying" : phase} onDone={onKeyOpen} image={sender.photo || null} />
-      </div>
-    </div>
-  );
-
-  const action = (
-    <div className="flex flex-col gap-3 transition-opacity duration-500" style={{ opacity: opening ? 0 : 1, pointerEvents: opening ? "none" : "auto" }}>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[11px] tracking-[0.12em] text-white/70" style={mono}>{mode === "make" ? "MAKE A KEYWORD FOR THIS INVITE" : "ENTER YOUR KEYWORD"}</span>
-        <input
-          value={word}
-          onChange={(e) => { setWord(e.target.value); if (failed) setPhase("idle"); }}
-          onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-          placeholder={mode === "make" ? "Something you'll remember" : "Your keyword"}
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={64}
-          className={inputCls}
-          style={{ borderColor: failed ? "#FF6A00" : "rgba(255,255,255,0.3)" }}
-          autoFocus={desktop}
-        />
-        {msg ? (
-          <span className="text-[13px] leading-snug" style={{ color: failed ? "#FF9A4D" : "rgba(255,255,255,0.75)" }} role="status">{msg}</span>
-        ) : (
-          <span className="text-[12.5px] text-white/60 leading-snug">
-            {mode === "make"
-              ? "Type it on any phone or computer that opens this invite link. At least 6 letters or numbers."
-              : `This ${desktop ? "computer" : "phone"} remembers it after you unlock. Forgot it? Ask ${firstName} to reset it.`}
-          </span>
-        )}
-      </label>
-      <button type="button" disabled={!ready || busy} onClick={submit}
-        className="min-h-[56px] rounded-[14px] font-bold text-[17px] flex items-center justify-center gap-2.5 disabled:opacity-50"
-        style={{ background: color, color: "#0d0d0d", boxShadow: `0 0 24px ${color}55` }}>
-        <Lock className="w-5 h-5" />{phase === "verifying" ? "Checking..." : mode === "make" ? "Save keyword & unlock" : "Unlock my invite"}
-      </button>
-      <p className="text-center text-[12.5px] text-white/60 leading-relaxed">
-        No account needed. Have one?{" "}
-        <button type="button" onClick={onSignIn} className="underline underline-offset-2" style={{ color: GREEN }}>Sign in</button>
-        {" "}and the event joins your shows.
-      </p>
-    </div>
-  );
+  // A portal (Jay, Dec 4): the key in the middle, the event under it, one
+  // field. Few words. Opening it zooms through the key into the event.
+  const size = desktop ? 380 : 260;
+  const where = [fmtDay(invite?.date), invite?.venue].filter(Boolean).join(" · ");
+  const hint = msg || (mode === "make" ? "Opens this invite on any device." : "");
 
   return (
-    <div className="min-h-screen text-white relative isolate bg-[#05060d] overflow-hidden">
-      <NightSky seed={inviteToken} dim={opening ? 0.1 : 0.35} />
-      {desktop ? (
-        <div className="relative min-h-screen max-w-5xl mx-auto px-8 py-10 flex flex-col">
-          <div className="text-[18px] font-bold tracking-[0.04em] transition-opacity duration-500" style={{ color: GREEN, fontFamily: "'Barlow Condensed', sans-serif", opacity: opening ? 0 : 1 }}>SHOWPILOT</div>
-          {opening ? (
-            <div className="flex-1 flex items-center justify-center">{keyArt(420)}</div>
-          ) : (
-            <div className="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-12 items-center">
-              <div className="flex justify-center">{keyArt(360)}</div>
-              <div className="flex flex-col gap-7 max-w-[480px]">{heading}{action}</div>
-            </div>
-          )}
+    <div className="min-h-screen text-white relative isolate bg-[#05060d] overflow-hidden flex flex-col items-center justify-center px-6 py-10">
+      <NightSky seed={inviteToken} dim={opening ? 0.05 : 0.3} />
+      {/* The portal's glow, in the role's color; it floods in as the key opens. */}
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all ease-out"
+        style={{ width: size * 1.6, height: size * 1.6, marginTop: desktop ? -90 : -110, background: `radial-gradient(circle, ${color}${opening ? "55" : "22"} 0%, transparent 65%)`, transform: `translate(-50%, -50%) scale(${opening ? 3 : 1})`, transitionDuration: "2000ms" }} />
+
+      <div className="relative flex flex-col items-center gap-6 w-full" style={{ maxWidth: desktop ? 440 : 360 }}>
+        <span className="text-[11px] tracking-[0.2em] rounded-full px-3 py-1 transition-opacity duration-500" style={{ ...mono, color, border: `1px solid ${color}66`, opacity: opening ? 0 : 1 }}>
+          {roleLabel.toUpperCase()}
+        </span>
+
+        <div style={{ width: size, height: size }}>
+          <div style={{ transform: `scale(${size / 280})`, transformOrigin: "top left" }}>
+            <SkyKey seed={inviteToken} color={color} phase={phase} onDone={onKeyOpen} image={sender.photo || null} />
+          </div>
         </div>
-      ) : (
-        <div className="relative min-h-screen max-w-md mx-auto px-5 pt-7 pb-8 flex flex-col gap-5">
-          <div className="text-[18px] font-bold tracking-[0.04em] transition-opacity duration-500" style={{ color: GREEN, fontFamily: "'Barlow Condensed', sans-serif", opacity: opening ? 0 : 1 }}>SHOWPILOT</div>
-          <div className={`flex justify-center ${opening ? "flex-1 items-center" : ""}`}>{keyArt(opening ? 300 : 200)}</div>
-          {!opening && heading}
-          {!opening && action}
+
+        <div className="flex flex-col items-center gap-1 text-center transition-opacity duration-500" style={{ opacity: opening ? 0 : 1 }}>
+          <h1 className={`${desktop ? "text-[44px]" : "text-[34px]"} leading-none font-bold`} style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>{eventTitle(gig || invite)}</h1>
+          {where && <span className="text-[12px] tracking-[0.14em] text-white/55" style={mono}>{where.toUpperCase()}</span>}
         </div>
-      )}
+
+        <form className="w-full flex flex-col items-center gap-2.5 transition-opacity duration-500" style={{ opacity: opening ? 0 : 1, pointerEvents: opening ? "none" : "auto" }}
+          onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <div className="w-full relative">
+            <label className="sr-only" htmlFor="invite-keyword">{mode === "make" ? "Make a keyword" : "Keyword"}</label>
+            <input
+              id="invite-keyword"
+              value={word}
+              onChange={(e) => { setWord(e.target.value); if (failed) setPhase("idle"); setMsg(""); }}
+              placeholder={mode === "make" ? "Make a keyword" : "Keyword"}
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={64}
+              className="w-full min-h-[56px] pl-5 pr-16 rounded-full bg-black/60 border text-white text-[17px] text-center placeholder:text-white/35 outline-none backdrop-blur-sm"
+              style={{ borderColor: failed ? "#FF6A00" : `${color}66`, boxShadow: `0 0 28px ${failed ? "#FF6A0033" : color + "22"}` }}
+              autoFocus={desktop}
+            />
+            <button type="submit" disabled={!ready || busy} aria-label={mode === "make" ? "Save keyword and open" : "Open invite"}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-35 transition-opacity"
+              style={{ background: color, color: "#0d0d0d" }}>
+              {busy ? <span className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <ArrowRight className="w-5 h-5" strokeWidth={2.5} />}
+            </button>
+          </div>
+          <span className="min-h-[18px] text-[12.5px] text-center leading-snug" role="status" style={{ color: failed ? "#FF9A4D" : "rgba(255,255,255,0.55)" }}>{hint}</span>
+        </form>
+      </div>
+
+      <button type="button" onClick={onSignIn} className="absolute bottom-6 left-1/2 -translate-x-1/2 text-[12px] text-white/45 hover:text-white/80 transition-opacity duration-500" style={{ opacity: opening ? 0 : 1 }}>
+        Have an account? <span className="underline underline-offset-2" style={{ color: GREEN }}>Sign in</span>
+      </button>
     </div>
   );
 }
