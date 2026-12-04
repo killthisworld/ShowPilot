@@ -3,6 +3,9 @@ import { shareBanner } from "@/lib/profileBanner";
 import { createPortal } from "react-dom";
 import { User, ImagePlus, Loader2 } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
+import { useVenues, forgetVenues } from "@/lib/venues";
+import { useActs, forgetActs } from "@/lib/acts";
+import { saveEntityImage } from "@/lib/roster";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 import ImageCropModal from "@/components/showpilot/ImageCropModal";
 
@@ -12,16 +15,49 @@ import ImageCropModal from "@/components/showpilot/ImageCropModal";
 // background (user_preferences.card_bg_image_url), so updating it here also
 // updates the card everyone opens from events, chats, intakes and invites.
 // No banner: the bar keeps its profile-color wash.
+// Viewing one of several venues / acts (job 518): the bar is that venue's or
+// act's, and its picture and banner are what you change here (they show on
+// its events, offers and card). Viewing all of them: it's yours again.
 export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon, label, onPhoto }) {
-  const banner = prefs?.card_bg_image_url || "";
+  const v = useVenues();
+  const a = useActs();
+  const type = prefs?.account_type;
+  const ent = type === "venue" && v.multi && v.currentVenue
+    ? { kind: "venue", id: v.currentVenue.id, name: v.currentVenue.name, logo: v.currentVenue.logo, banner: v.currentVenue.banner }
+    : (type === "manager" || type === "band") && a.multi && a.current
+      ? (() => { const x = a.acts.find((y) => y.name === a.current); return x ? { kind: "act", id: x.id, name: x.name, logo: x.photo_url, banner: x.banner_url } : null; })()
+      : null;
+  const [over, setOver] = useState({}); // just-saved pictures, by venue / act id
+  const mine = ent ? { ...ent, ...(over[ent.id] || {}) } : null;
+  const banner = mine ? mine.banner || "" : prefs?.card_bg_image_url || "";
   const fileRef = useRef(null);
+  const logoRef = useRef(null);
   const [file, setFile] = useState(null);
+  const [logoFile, setLogoFile] = useState(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
+  const saveEnt = async (which, url) => {
+    await saveEntityImage(mine.kind, mine.id, which, url);
+    setOver((o) => ({ ...o, [mine.id]: { ...(o[mine.id] || {}), [which === "banner" ? "banner" : "logo"]: url || "" } }));
+    if (mine.kind === "venue") forgetVenues(); else forgetActs();
+  };
+  const onLogoCropped = async (blob) => {
+    setLogoFile(null);
+    if (!user || !blob || !mine) return;
+    setBusy(true); setErr("");
+    try {
+      const path = `${user.id}/${Date.now()}_logo.jpg`;
+      const { error } = await supabase.storage.from("profile-photos").upload(path, blob, { contentType: "image/jpeg" });
+      if (error) throw error;
+      await saveEnt("logo", supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl);
+    } catch (e) { console.error(e); setErr("Couldn't save the picture. Try again."); }
+    setBusy(false);
+  };
   const save = async (url) => {
     if (!user) return;
+    if (mine) { await saveEnt("banner", url); return; }
     const { error } = await supabase.from("user_preferences").upsert({ user_id: user.id, card_bg_image_url: url }, { onConflict: "user_id" });
     if (error) throw error;
     setPrefs({ ...prefs, card_bg_image_url: url });
@@ -67,15 +103,17 @@ export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon
         )}
         <label className="relative shrink-0 cursor-pointer group" title="Change photo">
           <span className="block w-14 h-14 rounded-full bg-[#1a1a1a] overflow-hidden flex items-center justify-center" style={{ boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}55` }}>
-            {prefs?.profile_photo_url ? <img src={prefs.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-white/30" />}
+            {(mine ? mine.logo : prefs?.profile_photo_url) ? <img src={mine ? mine.logo : prefs.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-white/30" />}
           </span>
           <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[8px] tracking-[0.1em] px-1.5 py-px rounded bg-[#0d0d0d] border border-[#2a2a2a] text-white/70 group-hover:text-white" style={{ fontFamily: SCENE_MONO }}>EDIT</span>
-          <input type="file" accept="image/*" className="hidden" onChange={onPhoto} />
+          {mine
+            ? <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogoFile(f); e.target.value = ""; }} />
+            : <input type="file" accept="image/*" className="hidden" onChange={onPhoto} />}
         </label>
         <div className="min-w-0 flex-1">
-          <p className="text-white text-xl font-semibold leading-tight truncate tracking-wide" style={{ textShadow: banner ? "0 1px 3px rgba(0,0,0,0.8)" : undefined }}>{prefs?.display_name || "Your name"}</p>
+          <p className="text-white text-xl font-semibold leading-tight truncate tracking-wide" style={{ textShadow: banner ? "0 1px 3px rgba(0,0,0,0.8)" : undefined }}>{mine ? mine.name : prefs?.display_name || "Your name"}</p>
           <span className="inline-flex items-center gap-1 mt-1 text-[9px] tracking-[0.1em] px-[6px] py-[2px] rounded-[3px]" style={{ fontFamily: SCENE_MONO, color, background: banner ? "rgba(13,13,13,0.75)" : color + "1f" }}>
-            <AccIcon className="w-3 h-3" /> {label}
+            <AccIcon className="w-3 h-3" /> {mine ? `${mine.kind === "venue" ? "VENUE" : "ACT"} · VIEWING` : label}
           </span>
         </div>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ""; }} />
@@ -102,8 +140,12 @@ export default function ProfileBannerBar({ prefs, setPrefs, user, color, AccIcon
         )}
       </div>
       <p className="m-0 mt-1.5 text-[11px] text-white/45 leading-snug" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-        {err || (banner ? "Your banner also shows behind your digital card. Swap in a flyer any time." : "Add a banner behind your picture, like a flyer or tour poster. It shows on your digital card too.")}
+        {err || (mine ? `You're viewing ${mine.name}: its picture and banner show on its events, offers and card. Switch to all ${mine.kind === "venue" ? "venues" : "acts"} to edit your own.` : banner ? "Your banner also shows behind your digital card. Swap in a flyer any time." : "Add a banner behind your picture, like a flyer or tour poster. It shows on your digital card too.")}
       </p>
+      {logoFile && createPortal(
+        <ImageCropModal file={logoFile} shape="circle" aspectW={1} aspectH={1} outWidth={600} title="Drag to place the picture" onCancel={() => setLogoFile(null)} onCropped={onLogoCropped} />,
+        document.body,
+      )}
       {file && createPortal(
         <ImageCropModal file={file} aspectW={16} aspectH={10} fit="width" outWidth={1200} title="Drag to place your banner" onCancel={() => setFile(null)} onCropped={onCropped} />,
         document.body,

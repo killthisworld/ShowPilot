@@ -1,39 +1,95 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Check, ChevronDown, MapPin, Music, Users } from "lucide-react";
 import { useActs, pickAct } from "@/lib/acts";
 import { useVenues, pickVenue } from "@/lib/venues";
 import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
+import { SCENE_MONO } from "@/lib/sceneStyle";
 
-// The act chips across the top of Calendar, Dates and Needs me (job 73,
-// "one act vs many" stage 2). Shows only for accounts managing more than one
-// act; one-act accounts never see it.
-// A venue account with several venues (job 509): the same chips, one per
-// venue, in venue blue.
-export default function ActSwitcher({ className = "" }) {
+// "Viewing as" (job 518; was the act / venue chips of job 73 and 509). For a
+// venue account with several venues, or a manager with several acts: the one
+// the whole app is running as, with its own banner and picture, and a
+// Roster menu to switch to another one, to all of them together, or to the
+// Roster in Me. One-venue and one-act accounts never see it.
+//   compact: just the Roster button (for a header row, e.g. desktop Calendar).
+export default function ActSwitcher({ className = "", compact = false }) {
+  const navigate = useNavigate();
   const { multi, acts, current } = useActs();
   const v = useVenues();
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const off = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [open]);
   if (!multi && !v.multi) return null;
   const isVenue = v.multi;
   const color = isVenue ? ACCOUNT_TYPE_STYLES.venue?.color || "#60A5FA" : ACCOUNT_TYPE_STYLES.band?.color || "#F87171";
-  const sel = isVenue ? v.current : current;
-  const chip = (name, label, photo) => {
-    const on = (sel || "") === name;
-    return (
-      <button key={name || "all"} type="button" role="tab" aria-selected={on} onClick={() => (isVenue ? pickVenue(name) : pickAct(name))}
-        className="shrink-0 h-10 pl-1.5 pr-3.5 rounded-full border flex items-center gap-2 text-[14px] font-semibold"
-        style={on ? { background: color, borderColor: color, color: "#0d0d0d" } : { borderColor: "#2e2e2e", background: "#141414", color: "rgba(255,255,255,0.8)" }}>
-        {photo !== undefined && (
-          <span className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center text-[11px] font-bold shrink-0" style={{ background: on ? "#0d0d0d33" : "#262626", color: on ? "#0d0d0d" : color }}>
-            {photo ? <img src={photo} alt="" className="w-full h-full object-cover" /> : label.slice(0, 1).toUpperCase()}
+  const list = isVenue
+    ? v.venues.map((x) => ({ key: x.id, name: x.name, logo: x.logo, banner: x.banner }))
+    : acts.map((a) => ({ key: a.name, name: a.name, logo: a.photo_url, banner: a.banner_url }));
+  const selKey = isVenue ? v.current : current;
+  const sel = list.find((x) => x.key === selKey) || null;
+  const pick = (key) => { setOpen(false); if (isVenue) pickVenue(key); else pickAct(key); };
+  const allLabel = isVenue ? "All venues together" : "All acts together";
+  const Glyph = isVenue ? MapPin : Music;
+  const avatar = (it, size) => (
+    <span className="shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-[#151515]" style={{ width: size, height: size, border: `2px solid ${color}`, color }}>
+      {it?.logo ? <img src={it.logo} alt="" className="w-full h-full object-cover" /> : it ? <Glyph className="w-1/2 h-1/2" /> : <Users className="w-1/2 h-1/2" />}
+    </span>
+  );
+
+  const menu = open && (
+    <div className="absolute right-0 top-full mt-2 z-[60] w-[290px] max-w-[calc(100vw-24px)] rounded-[14px] border border-[#2a2a2a] bg-[#141414] shadow-2xl p-1.5" role="menu" aria-label="Roster">
+      {list.map((it) => {
+        const on = it.key === selKey;
+        return (
+          <button key={it.key} type="button" role="menuitemradio" aria-checked={on} onClick={() => pick(it.key)}
+            className="w-full min-h-[52px] rounded-[10px] px-2.5 flex items-center gap-2.5 text-left" style={{ background: on ? color + "1a" : "transparent" }}>
+            {avatar(it, 36)}
+            <span className="flex-1 min-w-0 text-[14.5px] font-semibold text-white truncate">{it.name}</span>
+            {on && <Check className="w-4 h-4 shrink-0" style={{ color: "#8CFF3D" }} />}
+          </button>
+        );
+      })}
+      <div className="h-px bg-[#232323] my-1.5 mx-1" />
+      <button type="button" role="menuitemradio" aria-checked={!sel} onClick={() => pick("")} className="w-full h-11 rounded-[10px] px-3 flex items-center justify-between text-[14px] font-semibold text-white" style={{ background: !sel ? color + "1a" : "transparent" }}>
+        {allLabel}{!sel && <Check className="w-4 h-4" style={{ color: "#8CFF3D" }} />}
+      </button>
+      <button type="button" role="menuitem" onClick={() => { setOpen(false); navigate("/me"); }} className="w-full h-11 rounded-[10px] px-3 text-left text-[14px] font-semibold text-white/70">Manage roster in Me</button>
+    </div>
+  );
+  const rosterBtn = (cls = "") => (
+    <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
+      className={`h-11 pl-1.5 pr-3 rounded-[11px] inline-flex items-center gap-2 font-bold text-[14px] text-white ${cls}`} style={{ background: "rgba(13,13,13,0.8)", border: `1.5px solid ${color}` }}>
+      {avatar(sel, 30)}
+      <span className="max-w-[160px] truncate">{compact ? (sel ? sel.name : isVenue ? "All venues" : "All acts") : "Roster"}</span>
+      <ChevronDown className="w-4 h-4 shrink-0" />
+    </button>
+  );
+
+  if (compact) {
+    return <div ref={box} className={`relative ${className}`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>{rosterBtn()}{menu}</div>;
+  }
+  return (
+    <div className={className} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div ref={box} className="relative isolate rounded-[16px] border flex items-center gap-3 px-3 py-3 min-h-[76px]" style={{ borderColor: color + "55", background: sel?.banner ? "#111" : `linear-gradient(110deg, ${color}2e, #111 70%)` }}>
+        {sel?.banner && (
+          <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-[16px] overflow-hidden">
+            <img src={sel.banner} alt="" className="w-full h-full object-cover" />
+            <span className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(13,13,13,0.92) 0%, rgba(13,13,13,0.6) 55%, rgba(13,13,13,0.2))" }} />
           </span>
         )}
-        <span className={photo === undefined ? "pl-2" : ""}>{label}</span>
-      </button>
-    );
-  };
-  return (
-    <div role="tablist" aria-label={isVenue ? "Which venue" : "Which act"} className={`flex gap-2 overflow-x-auto no-scrollbar ${className}`} style={{ fontFamily: "Inter, system-ui, sans-serif", scrollbarWidth: "none" }}>
-      {chip("", isVenue ? "All venues" : "All acts")}
-      {isVenue ? v.venues.map((x) => chip(x.id, x.name, x.photo_url)) : acts.map((a) => chip(a.name, a.name, a.photo_url))}
+        {avatar(sel, 52)}
+        <span className="flex-1 min-w-0">
+          <span className="block text-[10px] tracking-[0.16em]" style={{ fontFamily: SCENE_MONO, color }}>{sel ? "VIEWING AS" : "VIEWING"}</span>
+          <span className="block text-[19px] font-bold text-white leading-tight truncate">{sel ? sel.name : allLabel}</span>
+        </span>
+        {rosterBtn("shrink-0")}
+        {menu}
+      </div>
     </div>
   );
 }

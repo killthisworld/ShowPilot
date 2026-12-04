@@ -21,6 +21,10 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { hashColor, getConstellationLayout, ShowStamp } from "@/lib/constellation";
 import StarSummary from "@/components/showpilot/StarSummary";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
+import ActSwitcher from "@/components/showpilot/ActSwitcher";
+import { useVenues } from "@/lib/venues";
+import { useActs } from "@/lib/acts";
+import { belongsTo } from "@/lib/roster";
 
 const SOUNDWAVE_TEMPLATES = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -75,6 +79,14 @@ export default function Cockpit({ embedded = false } = {}) {
   const pilotTabLabel = PILOT_TAB_LABELS[accountTypeOf(preferences)] || "My Pilot";
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
+  // The venue / act the app is running as (job 518): the Cockpit's Logbook
+  // shows only its nights. All of them (or one-venue / one-act accounts):
+  // everything, as before.
+  const viewVenues = useVenues();
+  const viewActs = useActs();
+  const viewing = viewVenues.multi && viewVenues.currentVenue ? { kind: "venue", name: viewVenues.currentVenue.name }
+    : viewActs.multi && viewActs.current ? { kind: "act", name: viewActs.current } : null;
+  const viewingKey = viewing ? `${viewing.kind}:${viewing.name}` : "";
   // Tech profiles (audio / lighting) use the tech rail; everyone else the
   // company rail. Both get the one-screen desktop layout (job 74).
   const isBandSide = !NON_RAIL_TYPES.includes(accountTypeOf(preferences) || "engineer");
@@ -306,8 +318,10 @@ export default function Cockpit({ embedded = false } = {}) {
             return data ? { ...data, share_token: l.share_token, is_linked: true } : null;
           })
         );
-        const linked = linkedDetails.filter(Boolean);
-        const doneShows = [...owned, ...linked].filter((s) => s.done);
+        const mineOnly = (list) => (viewing ? list.filter((g) => belongsTo(g, viewing)) : list);
+        const linked = mineOnly(linkedDetails.filter(Boolean));
+        const ownedAll = owned;
+        const doneShows = [...mineOnly(ownedAll), ...linked].filter((s) => s.done);
         const monthsOf = (list) => [...new Set(list.map((s) => s.date?.slice(0, 7)).filter(Boolean))].sort().reverse();
         // This month is always there (job 217), even before its first show is
         // done, so a new month's page can be set up (the "New month" reminder
@@ -317,9 +331,9 @@ export default function Cockpit({ embedded = false } = {}) {
         const withThisMonth = (list) => (list.includes(thisMonth) ? list : [...list, thisMonth].sort().reverse());
         const months = withThisMonth(monthsOf(doneShows));
         // Desktop month editor: every month with a show, done or not, plus this month.
-        const allMonths = withThisMonth(monthsOf([...owned, ...linked]));
+        const allMonths = withThisMonth(monthsOf([...mineOnly(ownedAll), ...linked]));
         setLogbookShows(doneShows);
-        setLogbookBookedShows([...owned, ...linked].filter((s) => !s.done));
+        setLogbookBookedShows([...mineOnly(ownedAll), ...linked].filter((s) => !s.done));
         const settingsMap = {};
         (allSettingsRes.data || []).forEach((m) => { if (m.month_key !== "__cover__") settingsMap[m.month_key] = m; });
         setLogbookSettingsMap(settingsMap);
@@ -331,7 +345,7 @@ export default function Cockpit({ embedded = false } = {}) {
         setLoadingLogbookTab(false);
       });
     }
-  }, [activeTab, user]);
+  }, [activeTab, user, viewingKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!selectedLogbookMonth || !user) return;
@@ -1448,6 +1462,8 @@ export default function Cockpit({ embedded = false } = {}) {
           {activeTab === "logbook" && (
             <p className="ml-auto text-sm text-[#FF6A00]/80" style={{ fontFamily: SCENE_MONO }}>Logbook opens from the soundwave on the back of your card</p>
           )}
+          {/* Which venue / act the Cockpit follows (job 518). */}
+          <ActSwitcher compact className={`shrink-0 ${activeTab === "pilot" ? "ml-auto" : "ml-3"}`} />
         </div>
 
         <div className="flex-1 min-h-0 mx-5 mt-3.5 mb-[18px] p-4 flex gap-5 rounded-2xl border border-[#1d1d1d] overflow-hidden" style={board}>
@@ -1823,6 +1839,7 @@ export default function Cockpit({ embedded = false } = {}) {
           {savedToast}
         </div>
       )}
+      {!embedded && <ActSwitcher className="px-4 pt-[max(12px,env(safe-area-inset-top))] max-w-lg mx-auto" />}
       <div className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-lg border-b border-[#1a1a1a]">
         <div className="flex gap-1.5 px-4 pt-4 pb-3 max-w-lg mx-auto">
           {TABS.map((t) => {

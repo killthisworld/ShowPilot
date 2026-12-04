@@ -156,8 +156,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
         // The venues it runs: type, capacity, add another (jobs 508-510). The
         // card lives on the Me page (/me), which a computer opens from here.
         ...(prefs?.account_type === "venue" ? [
-          ...(page ? [] : [{ icon: MapPin, label: "Your venues", sub: "Venue type, capacity, shows a year, add another venue", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/me"); } }]),
-          { icon: LayoutGrid, label: "Roster", sub: "Every venue you run, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
+                    { icon: LayoutGrid, label: "Roster", sub: "Every venue you run: its picture, banner, details and tasks", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },
         ] : []),
         ...((prefs?.account_type === "manager" || prefs?.account_type === "band") && myActs.length > 1 ? [
           { icon: LayoutGrid, label: "Roster", sub: "Every act you manage, its shows and calendar", color: accountStyle.color, onClick: () => { setOpen(false); navigate("/roster"); } },

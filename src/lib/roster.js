@@ -93,3 +93,33 @@ export function offersFor(bookings, { kind, actName }) {
   ].filter(forAct);
   return { onYou, out };
 }
+
+// A venue's or act's own picture or banner (job 518), set from its Roster
+// card. A venue: its page's logo / banner (data.page.look). An act: its photo
+// / banner in the act template. Read fresh, so nothing else on the row is lost.
+export async function saveEntityImage(kind, id, which, url) {
+  const { data: row, error } = await supabase.from("saved_templates").select("data").eq("id", id).maybeSingle();
+  if (error) throw error;
+  const d = row?.data || {};
+  let data;
+  if (kind === "venue") {
+    const page = d.page && typeof d.page === "object" ? d.page : {};
+    const look = page.look && typeof page.look === "object" ? page.look : {};
+    data = { ...d, page: { ...page, look: { ...look, [which === "banner" ? "cover_url" : "logo_url"]: url || "" } } };
+  } else {
+    data = { ...d, [which === "banner" ? "banner_url" : "photo_url"]: url || "" };
+  }
+  const { error: e2 } = await supabase.from("saved_templates").update({ data, updated_at: new Date().toISOString() }).eq("id", id);
+  if (e2) throw e2;
+  return data;
+}
+
+// Does an event belong to this venue / act (job 518: the app running as one
+// of them, Cockpit's Logbook included)?
+export function belongsTo(gig, { kind, name }) {
+  if (!name) return true;
+  if (kind === "venue") return norm(gig.venue) === norm(name);
+  const acts = [gig.band_name, ...(Array.isArray(gig.bands) ? gig.bands.map((b) => b?.band_name) : [])];
+  return acts.some((a) => norm(a) === norm(name));
+}
+

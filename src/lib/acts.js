@@ -45,12 +45,13 @@ export function useActs() {
       if (!user) return;
       const [plan, tpls] = await Promise.all([
         supabase.rpc("get_my_template_plan"),
-        supabase.from("saved_templates").select("name, data").eq("owner_id", user.id).eq("category", "artist"),
+        supabase.from("saved_templates").select("id, name, data").eq("owner_id", user.id).eq("category", "artist"),
       ]);
       const limit = plan.data ? plan.data.acts_limit : 1;
       const acts = (tpls.data || [])
         .filter((t) => (t.name || "").trim())
-        .map((t) => ({ name: t.name.trim(), photo_url: t.data?.photo_url || "" }))
+        // Each act's own picture and banner (job 518).
+        .map((t) => ({ id: t.id, name: t.name.trim(), photo_url: t.data?.photo_url || "", banner_url: t.data?.banner_url || "" }))
         .sort((a, b) => a.name.localeCompare(b.name));
       // Acts can be added past the plan now (job 509: added freely, priced per
       // act), so two or more saved acts is enough.

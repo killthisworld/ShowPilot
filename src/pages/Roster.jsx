@@ -3,13 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { usePreferences } from "@/hooks/usePreferences";
 import { accountTypeOf, getAccountTypeStyle } from "@/lib/accountTypeStyle";
-import { SCENE_FONT } from "@/lib/sceneStyle";
 import RosterWeb from "@/components/showpilot/RosterWeb";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
 
-// Roster (jobs 510, 514): the venues a venue owner runs, or the acts a
-// manager runs, full page: the web on the left, the picked one's panel on
-// the right (stacked on a phone). The same web sits on Me > Profile.
+// Roster (jobs 510, 514, 518): the venues a venue owner runs, or the acts a
+// manager runs, full page: one card each, the picked one's panel under them.
+// The same Roster sits on Me > Profile.
 export default function Roster() {
   const navigate = useNavigate();
   const { preferences } = usePreferences();
@@ -21,7 +20,6 @@ export default function Roster() {
         <div className="flex items-center gap-2 pt-[max(14px,env(safe-area-inset-top))]">
           <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="w-11 h-11 -ml-2 flex items-center justify-center"><ArrowLeft className="w-[22px] h-[22px]" /></button>
         </div>
-        <h1 className="m-0 mb-5 text-[40px] leading-none tracking-[0.04em] font-bold" style={{ fontFamily: SCENE_FONT }}>{isVenue ? "YOUR VENUES" : "YOUR ACTS"}</h1>
         {preferences && <RosterWeb kind={isVenue ? "venue" : "act"} color={color} full />}
         {preferences && !isVenue && (
           <p className="mt-6 text-[14px] text-white/50">Add or change acts in My Templates.</p>

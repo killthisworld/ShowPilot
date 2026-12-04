@@ -56,6 +56,10 @@ const toVenue = (r) => ({
   name: String(r.name || "").trim() || "Untitled venue",
   data: r.data || {},
   photo_url: r.data?.venue_photo_url || "",
+  // Its own picture and banner (job 518): the page's logo / banner, else the
+  // room photo.
+  logo: r.data?.page?.look?.logo_url || r.data?.venue_photo_url || "",
+  banner: r.data?.page?.look?.cover_url || r.data?.venue_photo_url || "",
   type: venueTypeLabel(r.data || {}),
   updated_at: r.updated_at,
 });

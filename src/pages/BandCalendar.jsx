@@ -191,7 +191,7 @@ export default function BandCalendar() {
           />
           {!isVenue && <button type="button" onClick={goToday} className="h-[38px] px-4 rounded-[10px] bg-[#111] border border-[#222] text-white/70 hover:text-white text-base font-semibold">Today</button>}
           {!isVenue && <button type="button" onClick={() => setTours(true)} className="h-[38px] px-4 rounded-[10px] bg-[#111] border border-[#222] text-white/70 hover:text-white text-base font-semibold">Dates</button>}
-          <ActSwitcher className="min-w-0 max-w-[420px]" />
+          <ActSwitcher compact className="min-w-0" />
           <div className="flex-1 max-w-[440px] ml-auto"><StatusStrip cells={headerCells} /></div>
           <button type="button" onClick={() => newShowOnDate(activeKey)} className="flex items-center gap-2 h-11 px-[18px] rounded-[10px] bg-[#8CFF3D] hover:bg-[#7ae62e] text-[#0d0d0d] text-lg font-bold shrink-0 transition-colors">
             <Plus className="w-[18px] h-[18px]" strokeWidth={2.6} /> New event

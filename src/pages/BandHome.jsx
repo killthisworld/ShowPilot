@@ -636,6 +636,8 @@ export default function BandHome() {
             </div>
           )}
           <div className="flex-1" />
+          {/* Which venue / act the app is running as (job 518). */}
+          <ActSwitcher compact className="shrink-0" />
           <button
             type="button"
             onClick={() => setTasksOpen((v) => !v)}
