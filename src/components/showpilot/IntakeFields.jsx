@@ -94,6 +94,7 @@ function MembersBody({ h }) {
         colors={stageColors}
         onRemoveMember={removeMember}
         addMore
+        crowd
       />
       {/* The venue's backline, when the engineer put it on the link (job 470). */}
       {h.backlineOffer && <BacklineUse offer={h.backlineOffer} value={form.backline_use} onChange={(v) => update("backline_use", v)} />}

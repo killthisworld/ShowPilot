@@ -141,7 +141,18 @@ export function StageFloor({ members, getInstruments, colors, picked = null, onT
   );
 }
 
-export function AudienceLine() {
+// The audience. On an intake form (job 519) it's a little crowd right under
+// the stage front, facing the stage - the same crowd as the stage plot PDF.
+// Everywhere else (an event's Performer tab, templates) it stays the plain
+// arrows: there it's for reading, not for looks.
+export function AudienceLine({ crowd = false }) {
+  if (crowd) {
+    return (
+      <div className="-mt-2.5 w-full pointer-events-none select-none" role="img" aria-label="The audience is this way">
+        <img src="/crowd.webp" alt="" draggable={false} className="block w-full h-auto" style={{ aspectRatio: "1620 / 164" }} />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center justify-center gap-3 text-white" aria-label="The audience is this way">
       <ChevronsDown className="w-4 h-4" />
@@ -527,7 +538,7 @@ export default function StageEditor(props) {
 
 function StageEditorCore({ members = [], setMembers, getInstruments, colors = null, onRemoveMember, onCommit = null, renderMemberExtra = null, busColors = null, onBusSettings = null,
   showAllLines = false, canEdit = true, canMove = true, renderMemberCard = null, stageMaxWidth = null, side = false,
-  lighting = false, underlay = null, addMore = false, zoom = 1, onExpand = null, fullView = false }) {
+  lighting = false, underlay = null, addMore = false, zoom = 1, onExpand = null, fullView = false, crowd = false }) {
   // lighting / underlay (job 377): an LD's stage - members without audio
   // details, drawn over the LD's rig (look-only).
   // side (desktop stage page, job 280): the lines sit beside the stage.
@@ -664,7 +675,7 @@ function StageEditorCore({ members = [], setMembers, getInstruments, colors = nu
         underlay={underlay}
         zoom={zoom}
       />
-      <AudienceLine />
+      <AudienceLine crowd={crowd} />
       </div>
       </div>
       {onExpand && (
