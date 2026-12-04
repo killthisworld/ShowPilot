@@ -124,8 +124,19 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
 
   const loaded = isVenue ? v.loaded && v.venue : actRows !== null;
   if (!loaded) return null;
-  // A manager with one act: the plain layout, no roster (one act vs many).
-  if (!isVenue && items.length < 2) return null;
+  // A manager / artist with one act: the plain layout, no roster (one act vs
+  // many), just a way to add another (job 521). Adding the second one is
+  // what brings the Roster in.
+  if (!isVenue && items.length < 2) {
+    return (
+      <button type="button" onClick={() => navigate("/my-templates?act=new")}
+        className={`${full ? "w-full" : "mx-5 lg:mx-0 mt-4 w-[calc(100%-2.5rem)] lg:w-full"} min-h-[52px] px-4 rounded-[14px] border-[1.5px] border-dashed flex items-center justify-center gap-2 text-[14.5px] font-semibold`}
+        style={{ borderColor: color + "77", color, ...SANS }}>
+        <Plus className="w-4 h-4" />{items.length ? "Add another act" : "Add your act"}
+        {items.length > 0 && <span className="font-normal text-white/50">· +${EXTRA_ACT_PRICE}/mo</span>}
+      </button>
+    );
+  }
 
   const viewingKey = isVenue ? v.current : (items.find((it) => norm(it.name) === norm(actsNow.current))?.key || "");
   const current = items.find((it) => it.key === sel) || items.find((it) => it.key === viewingKey) || items[0] || null;

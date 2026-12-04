@@ -141,6 +141,8 @@ export default function MyTemplates() {
           rows = await importOldArtistTemplate(user, rows);
           setTemplates(rows.map((t) => ({ key: `id:${t.id}`, id: t.id, category: t.category, name: t.name, data: normalizeData(t.category, t.data), open: false, saving: false, saved: false })));
           if (askedAct.current && rows.some((t) => t.id === askedAct.current && t.category === "artist")) setActOpen(`id:${askedAct.current}`);
+          // "+ Add another act" in Me (job 521): straight into a new act.
+          if (askedAct.current === "new") setActOpen(addTemplate("artist"));
         }
       }
       setLoading(false);
