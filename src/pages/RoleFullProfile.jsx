@@ -26,7 +26,7 @@ import { Field, RequirementsList, BandDetails, ROLE_COLORS, ROLE_OPTIONS } from 
 // accordion sections already use, so this works identically for the
 // show's owner and for whichever invited manager/engineer
 // actually holds that section.
-export const ROLE_SECTION_LABELS = { venue: "Venue", manager: "Manager / Artist", engineer: "Audio / Lighting" };
+export const ROLE_SECTION_LABELS = { venue: "Venue", manager: "Artist / MGMT", engineer: "Audio / Lighting" };
 
 // All of the data-loading, editing and saving logic for one role's
 // section, lifted out of the page component so it can be mounted twice
@@ -123,7 +123,7 @@ export function useRoleProfile({ role, token, onChanged }) {
     if (!canEdit) return false;
     if (permissions?.is_owner) return true;
     if (permissions?.my_roles?.includes(section)) return true;
-    // An Artist invite holds the Manager / Artist section (job 528).
+    // An Artist invite holds the Artist / MGMT section (job 528).
     if (section === "manager" && permissions?.my_roles?.includes("band")) return true;
     if (permissions?.granted_sections?.includes(section)) return true;
     // A pending invite doesn't open the section to everyone (job 143).
@@ -322,7 +322,7 @@ export function RoleProfileBody({
 }) {
   const title = ROLE_SECTION_LABELS[role];
   const managerInfo = gig.manager_info || {};
-  // The lineup: the owner or the Manager / Artist side only, as on the phone
+  // The lineup: the owner or the Artist / MGMT side only, as on the phone
   // and the server (job 167). Being signed in isn't enough.
   const lineupEd = !!canEdit && !!(permissions?.is_owner || permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || permissions?.granted_sections?.includes("manager"));
 

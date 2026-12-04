@@ -53,7 +53,7 @@ export default function PdfMaker({ gig, role, color = "#8CFF3D", runOfShow = [],
     if (!onTogglePin || !PIN_TYPES.includes(t.key)) return null;
     const mine = ownPins.includes(t.key);
     const other = !mine && allPins.find((p) => p.type === t.key);
-    if (other) return <span className="shrink-0 flex items-center gap-1 text-[12px] text-white/45 px-2" title="Pinned by another profile"><Pin className="w-3.5 h-3.5" /> Pinned by {other.by === "venue" ? "Venue" : "Manager / Artist"}</span>;
+    if (other) return <span className="shrink-0 flex items-center gap-1 text-[12px] text-white/45 px-2" title="Pinned by another profile"><Pin className="w-3.5 h-3.5" /> Pinned by {other.by === "venue" ? "Venue" : "Artist / MGMT"}</span>;
     return (
       <button type="button" onClick={() => onTogglePin(t.key)} aria-pressed={mine} aria-label={mine ? `Unpin ${t.label}` : `Pin ${t.label} to the board`}
         className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 mr-2 rounded-lg text-[12.5px] font-bold"

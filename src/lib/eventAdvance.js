@@ -4,8 +4,8 @@
 import { supabase } from "@/api/supabaseClient";
 
 export const ADVANCE_HOW = {
-  chat: { label: "Message", long: "Message in the Mgmt / Artist room" },
-  task: { label: "Task", long: "Task for Mgmt / Artist" },
+  chat: { label: "Message", long: "Message in the Artist / MGMT room" },
+  task: { label: "Task", long: "Task for Artist / MGMT" },
   email: { label: "Email", long: "Email the event link to the act" },
 };
 

@@ -271,7 +271,7 @@ export const PRESET_KINDS = [
   { key: "upload", label: "Upload" },
 ];
 export const PRESET_FOR = [
-  { key: "manager", label: "Mgmt / Artist" },
+  { key: "manager", label: "Artist / MGMT" },
   { key: "engineer", label: "Audio" },
 ];
 export function TaskPresetsFields({ value, onChange, color = "#60A5FA" }) {

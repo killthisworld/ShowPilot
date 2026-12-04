@@ -3,7 +3,7 @@
 
 const SECTION_LABELS = {
   venue: "Venue",
-  manager: "Manager / Artist",
+  manager: "Artist / MGMT",
   engineer: "Audio / Lighting",
   event: "Event",
 };

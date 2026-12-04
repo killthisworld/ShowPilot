@@ -27,7 +27,7 @@ const hasAnything = (v) => {
   if (typeof v === "object") return Object.entries(v).some(([k, x]) => k !== "kind" && hasAnything(x));
   return false;
 };
-const RED = "#F87171"; // the act's own colour (Mgmt / Artist)
+const RED = "#F87171"; // the act's own colour (Artist / MGMT)
 // A circle's label: the question, shortened to fit.
 const shortLabel = (label) => {
   const t = String(label || "").replace(/[?.]$/, "").trim();

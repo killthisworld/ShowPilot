@@ -9,7 +9,7 @@ import TimeSelect from "@/components/showpilot/TimeSelect";
 import LoadTemplateButton from "@/components/showpilot/LoadTemplateButton";
 
 // Edit the lineup on a phone (job 73, Jay 2026-11-11): from the event
-// Overview's Lineup, for the event's owner and the Manager / Artist side (the
+// Overview's Lineup, for the event's owner and the Artist / MGMT side (the
 // same people desktop's Performers lets edit; the server refuses anyone else).
 // Add an act (blank or from an artist template), order, billing, set length,
 // set time, remove. Saves the way desktop does: the acts through
@@ -90,7 +90,7 @@ export default function LineupEditor({ gig, accent = "#8CFF3D", onClose, onSaved
       onClose();
     } catch (e) {
       console.error(e);
-      setErr(/owner|permission|not allowed/i.test(e?.message || "") ? "Only the event's owner and the Manager / Artist can change the lineup." : "Couldn't save. Check your signal and try again.");
+      setErr(/owner|permission|not allowed/i.test(e?.message || "") ? "Only the event's owner and the Artist / MGMT can change the lineup." : "Couldn't save. Check your signal and try again.");
       setBusy(false);
     }
   };

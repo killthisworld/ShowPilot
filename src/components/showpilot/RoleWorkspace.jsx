@@ -221,8 +221,8 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   const section = SECTION_OF[role] || role;
   const color = ROLE_COLOR[role] || G;
   // One dropdown for a pair (Jay, Dec 4): whoever uses it is one or the
-  // other, so Artist / Mgmt and Audio / Lighting each show all their pages.
-  const roleTitle = combined && role === "manager" ? "Artist / Mgmt" : combined && role === "engineer" ? "Audio / Lighting" : ROLE_TITLE[role];
+  // other, so Artist / MGMT and Audio / Lighting each show all their pages.
+  const roleTitle = combined && role === "manager" ? "Artist / MGMT" : combined && role === "engineer" ? "Audio / Lighting" : ROLE_TITLE[role];
   const gig = p.gig;
   const ed = p.editable;
   // Task summary (TaskSheet) open over the workspace, by task id.
@@ -241,7 +241,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
   const [stageAt, setStageAt] = useState(null);
   const stageEditable = !template && !!p.token && !!(p.permissions?.is_owner || p.canEditSection?.("manager"));
   // Who can change the lineup (acts, order, billing, length, act notes): the
-  // owner or the Manager / Artist side, the same rule as the phone and the
+  // owner or the Artist / MGMT side, the same rule as the phone and the
   // server's update_shared_gig. Just being signed in isn't enough (job 167).
   const lineupEd = !!p.canEdit && !!(p.permissions?.is_owner || p.canEditSection?.("manager"));
   // The one looking is an LD (job 433): every stage they open is the event's
@@ -402,7 +402,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
         state: schedule.length === 0 ? "empty" : schedule.some((r) => /curfew/i.test(r.label || "")) ? "done" : "partial",
         render: () => (
           <>
-            <p className="text-[15px] text-white/55 -mt-2">These times go on everyone's day sheet. Artist set times come from the Manager / Artist lineup.</p>
+            <p className="text-[15px] text-white/55 -mt-2">These times go on everyone's day sheet. Artist set times come from the Artist / MGMT lineup.</p>
             <TableBox>
               {/* Time is picked: hour, 15-minute steps, AM / PM (job 230). */}
               <div className="hidden sm:grid grid-cols-[200px_minmax(0,1fr)_40px] gap-3 px-4 py-2 text-[11px] tracking-[0.1em] text-white/45" style={{ fontFamily: SCENE_MONO }}><span>TIME</span><span>WHAT</span><span /></div>
@@ -1983,7 +1983,7 @@ function Shell({ modal, onClose, children }) {
 }
 
 const COMPANY_ROLES = ["venue", "manager", "band", "engineer", "lighting"];
-const SECTION_NAME = { venue: "Venue", manager: "Manager / Artist", engineer: "Audio / Lighting" };
+const SECTION_NAME = { venue: "Venue", manager: "Artist / MGMT", engineer: "Audio / Lighting" };
 
 // Owner-assigned to-dos (gig_tasks). The section holder ticks them off;
 // set_gig_task_status does its own permission check.

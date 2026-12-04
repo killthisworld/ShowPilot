@@ -63,7 +63,7 @@ export function feedRows(gig, perms, userId, today = localISO(), { mine = false,
 
   // Your event's profiles nobody's on yet: INVITE until an invite goes out,
   // then PENDING until someone accepts; once accepted the row is gone.
-  // One row per profile pair (job 174): Manager / Artist, Audio / Lighting.
+  // One row per profile pair (job 174): Artist / MGMT, Audio / Lighting.
   // Profiles marked Not needed, and the owner's own, don't ask for an invite.
   if (perms?.is_owner) {
     openInviteGroups(perms).forEach((g) => rows.push({

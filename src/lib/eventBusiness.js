@@ -144,7 +144,7 @@ export function dealSummary(terms = {}) {
   return "";
 }
 
-// Set times from the Manager / Artist lineup, for the agreement.
+// Set times from the Artist / MGMT lineup, for the agreement.
 export function lineupRows(gig) {
   const st = (gig.manager_info || {}).set_times || {};
   return acts(gig).map((b) => [b.band_name, [st[b.band_name], b.set_length_minutes ? `${b.set_length_minutes} min` : ""].filter(Boolean).join(" · ") || "Time to be set"]);

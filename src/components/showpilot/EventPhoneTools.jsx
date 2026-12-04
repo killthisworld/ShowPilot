@@ -18,10 +18,10 @@ import { accountTypeOf } from "@/lib/accountTypeStyle";
 
 const SIDES = {
   venue: { label: "Venue", color: "#60A5FA", pdfRole: "venue" },
-  manager: { label: "Manager / Artist", color: "#EF4444", pdfRole: "manager" },
+  manager: { label: "Artist / MGMT", color: "#EF4444", pdfRole: "manager" },
 };
 
-// The sides of this event you work on, among Venue and Manager / Artist.
+// The sides of this event you work on, among Venue and Artist / MGMT.
 // The owner can edit everything, but on a phone gets their own account's
 // side (plus anything they hold or were given), to keep it simple.
 export function workSides(perms, accountType) {

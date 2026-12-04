@@ -1,5 +1,5 @@
 // What each event type sets up (job 481). Every event keeps the same three
-// profiles (Venue, Artist / Mgmt, Audio / Lighting); the type decides what's
+// profiles (Venue, Artist / MGMT, Audio / Lighting); the type decides what's
 // put on the Board to start (as tasks for the right profile), the run of
 // show it starts from, and what people are asked when they're invited. An
 // optional subcategory (Wedding under Private Event, Podcast under
@@ -13,7 +13,7 @@
 import { supabase } from "@/api/supabaseClient";
 import { canonicalEventType, eventTypeColor, defaultEventTypeColor, addCustomEventType, saveMyEventTypeColor, getMyEventTypeSettings, setMyEventTypeSettings } from "@/lib/eventTypes";
 
-// Sections match gig_tasks.section: venue | manager (Artist / Mgmt) | engineer (Audio / Lighting).
+// Sections match gig_tasks.section: venue | manager (Artist / MGMT) | engineer (Audio / Lighting).
 export const SECTION_COLORS = { venue: "#60A5FA", manager: "#F87171", engineer: "#8CFF3D" };
 export const SECTION_SHORT = { venue: "VENUE", manager: "ARTIST / MGMT", engineer: "AUDIO / LIGHTS" };
 

@@ -72,7 +72,7 @@ function ActNotes({ act, onPatch, onSave, saving, saved, onClose }) {
             className="bg-[#111] border-[#222] text-white text-[15px] leading-relaxed min-h-[48dvh]"
             placeholder={editable ? (cur ? `Notes for ${cur} (FX, monitor mix, etc.)...` : `General notes for ${actLabel}...`) : "No notes yet."}
           />
-          {!editable && <p className="text-white/40 text-xs -mt-1">Only the owner or the Manager / Artist can change an act's notes.</p>}
+          {!editable && <p className="text-white/40 text-xs -mt-1">Only the owner or the Artist / MGMT can change an act's notes.</p>}
           <div className="flex flex-wrap gap-1.5 pt-1">
             <button type="button" onClick={() => setWho(null)} aria-pressed={!cur} className={whiteChip(!cur)}>
               General {act?.general_notes ? <span aria-label="has notes">●</span> : null}
@@ -131,7 +131,7 @@ export default function FxNotesWindow({ acts = [], target, onTarget, showNotes =
           />
           {!editable && (
             <p className="text-white/40 text-xs -mt-1">
-              {isShow ? "Only the Audio / Lighting crew can change the General notes." : "Only the owner or the Manager / Artist can change an act's notes."}
+              {isShow ? "Only the Audio / Lighting crew can change the General notes." : "Only the owner or the Artist / MGMT can change an act's notes."}
             </p>
           )}
 

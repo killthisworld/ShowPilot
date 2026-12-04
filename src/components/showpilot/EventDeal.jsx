@@ -8,7 +8,7 @@ import {
 } from "@/lib/eventBusiness";
 
 // The event's deal (performance agreement terms). The Venue writes and sends
-// it; the Manager / Artist accepts it or asks for changes; nobody else on the
+// it; the Artist / MGMT accepts it or asks for changes; nobody else on the
 // event can see it. Saves on its own (not with the profile's SAVE button).
 const G = "#8CFF3D";
 const AMBER = "#FF6A00";

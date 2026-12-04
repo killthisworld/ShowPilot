@@ -22,7 +22,7 @@ const roleOf = (v) => ROLES.find((r) => r.value === v) || { value: v, label: v, 
 // owner can also hand them edit access to other sections, per invite.
 const SECTIONS = [
   { value: "venue", label: "Venue", color: ACCOUNT_TYPE_STYLES.venue.color },
-  { value: "manager", label: "Manager / Artist", color: ACCOUNT_TYPE_STYLES.manager.color },
+  { value: "manager", label: "Artist / MGMT", color: ACCOUNT_TYPE_STYLES.manager.color },
   { value: "engineer", label: "Audio / Lighting", color: ACCOUNT_TYPE_STYLES.engineer.color },
 ];
 const ROLE_HOME_SECTION = {

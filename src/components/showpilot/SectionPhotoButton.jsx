@@ -11,9 +11,30 @@ import ImageCropModal from "@/components/showpilot/ImageCropModal";
 // stores it; the button shows a spinner until that resolves.
 const MAX_MB = 15;
 
+// A guest on an invite's key (job 539) has no account to keep files under:
+// their picture is shrunk to a small JPEG and kept with their part of the
+// event (it saves through the key like the rest of their part).
+function smallPicture(blob, max = 360) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't read that picture")); };
+    img.src = url;
+  });
+}
+
 async function upload(blob) {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not logged in");
+  if (!user) return smallPicture(blob);
   const path = `${user.id}/section-photos/${Date.now()}.jpg`;
   const { error } = await supabase.storage.from("profile-photos").upload(path, blob, { contentType: "image/jpeg" });
   if (error) throw error;

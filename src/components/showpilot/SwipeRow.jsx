@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 
 // Swipe a row left to show its actions (job 361), like the gig cards on the
-// Manager / Artist home. Works with a finger or a mouse drag; a vertical
+// Artist / MGMT home. Works with a finger or a mouse drag; a vertical
 // drag scrolls the page as usual. A tap on an open row closes it instead of
 // opening the link inside. The actions are real buttons: tabbing to one
 // slides the row open.

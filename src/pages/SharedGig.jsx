@@ -920,6 +920,10 @@ export default function SharedGig() {
       const { data: perms } = await supabase.rpc("get_gig_section_permissions", { p_token: resolvedToken });
       if (perms) setPermissions(perms);
       if (data?.status === "accepted") setInviteState("accepted");
+      // Then open the event the way they'll use it from now on: the event
+      // web (audio / lighting phones get their tech page there), the same
+      // page a guest gets on the link (job 539).
+      navigate(`/gig/web?token=${resolvedToken}`, { replace: true });
     })();
   }, [inviteToken, user?.id, resolvedToken, gig?.id, venueInviteView]);
   const inviteRoleLabel = inviteInfo ? (ACCOUNT_TYPE_STYLES[inviteInfo.invited_role]?.label || inviteInfo.invited_role) : "";
@@ -1087,7 +1091,7 @@ export default function SharedGig() {
     if (!canEdit) return false;
     if (permissions?.is_owner) return true;
     if (permissions?.my_roles?.includes(section)) return true;
-    // An Artist invite holds the Manager / Artist section (job 528).
+    // An Artist invite holds the Artist / MGMT section (job 528).
     if (section === "manager" && permissions?.my_roles?.includes("band")) return true;
     // A section the owner explicitly delegated to this person (set when
     // they were invited to their own role) works like holding that role
@@ -1298,7 +1302,7 @@ export default function SharedGig() {
   }
 
   const title = eventTitle(gig);
-  // Only the event owner or the Manager / Artist can change the lineup (the
+  // Only the event owner or the Artist / MGMT can change the lineup (the
   // server refuses anyone else); everyone else sees it read-only, in order.
   const canEditLineup = canEdit && (!!permissions?.is_owner || canEditSection("manager"));
   // Stage plot on the event (job 255): artist / mgmt and audio profiles see it on
@@ -1622,7 +1626,7 @@ export default function SharedGig() {
 
         {isSectionIncluded("manager") && (
         <div id="section-manager">
-        <GigSection title={`Manager / Artist${(permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Manager / Artist")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
+        <GigSection title={`Artist / MGMT${(permissions?.my_roles?.includes("manager") || permissions?.my_roles?.includes("band") || isMyOwnerSection("manager")) ? " (You)" : ""}`} icon={User} color={SECTION_COLORS.manager} locked={isLocked("manager")} editable={canEditSection("manager")} isOwner={permissions?.is_owner} onInvite={() => openInvite("manager", "Artist / MGMT")} onSave={saveManagerSection} saving={sectionSaving.manager} saved={sectionSaved.manager}>
           {myAccountType === "manager" && canEditSection("manager") && (
             <div className="flex justify-end -mb-1">
               <button onClick={loadOwnManagerTemplate} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors shrink-0">

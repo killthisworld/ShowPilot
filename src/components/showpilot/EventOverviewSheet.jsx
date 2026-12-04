@@ -44,7 +44,7 @@ const has = (v) => v != null && String(v).trim() !== "";
 // photo, when and where, the run of show, the lineup, who's on each profile,
 // contacts, and what's still open - plus the fan page ticket. No event web
 // on a phone (that's the desktop's job); open items get done on Needs me.
-// The owner and the Manager / Artist side can edit the lineup from here.
+// The owner and the Artist / MGMT side can edit the lineup from here.
 // Leaving the overview for a page (tasks, DJ Tools, the event web) remembers
 // which event and how far down it was, so Back lands on the same spot (job 336).
 export const OVERVIEW_RETURN_KEY = "sp.overviewReturn";
@@ -107,7 +107,7 @@ export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved
   const place = [gig.venue, [gig.city, gig.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const ros = buildRunOfShow(gig);
   const acts = (gig.bands || []).filter((b) => b.band_name);
-  // Edit the lineup here (Jay 2026-11-11): the owner and the Manager / Artist
+  // Edit the lineup here (Jay 2026-11-11): the owner and the Artist / MGMT
   // side, same as desktop's Performers.
   const [lineup, setLineup] = useState(false);
   const canLineup = !!user && !loading && !!perms && canWorkSection("manager", perms);
@@ -132,7 +132,7 @@ export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved
   ].filter(([, v]) => has(v));
   const contacts = [
     has(mi.contact_name) || has(mi.contact_phone) || has(mi.contact_email)
-      ? { who: mi.contact_name || "Manager / Artist", role: mi.contact_title || "Manager / Artist", phone: mi.contact_phone, email: mi.contact_email, color: ROLE_COLOR.manager }
+      ? { who: mi.contact_name || "Artist / MGMT", role: mi.contact_title || "Artist / MGMT", phone: mi.contact_phone, email: mi.contact_email, color: ROLE_COLOR.manager }
       : null,
   ].filter(Boolean);
 

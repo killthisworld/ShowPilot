@@ -39,7 +39,7 @@ import { keepNamed } from "@/lib/namedTemplates";
 // use on an event (RoleWorkspace in template mode).
 const GROUP = {
   venue: { style: ACCOUNT_TYPE_STYLES.venue, label: "Venue", plural: "Venues" },
-  manager: { style: ACCOUNT_TYPE_STYLES.manager, label: "Manager", plural: "Manager / Artist" },
+  manager: { style: ACCOUNT_TYPE_STYLES.manager, label: "Manager", plural: "Artist / MGMT" },
   artist: { style: ACCOUNT_TYPE_STYLES.band, label: "Artist", plural: "Artists" },
 };
 const EMPTY_NOTE = {

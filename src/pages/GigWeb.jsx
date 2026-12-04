@@ -82,7 +82,7 @@ const inviteKeyOf = (role) => (sectionOf(role) === "engineer" ? "engineer_lighti
 // The three sections an event's tasks can be filed under.
 const TASK_SECTIONS = [
   { role: "venue", label: "Venue" },
-  { role: "manager", label: "Manager / Artist" },
+  { role: "manager", label: "Artist / MGMT" },
   { role: "engineer", label: "Audio / Lighting" },
 ];
 
@@ -822,12 +822,11 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
-          <EventTypeIcon type={gig.event_type} meta={gig.event_type_meta} imageUrl={myIcon || gig.icon_url} size={36} />
-          {/* The name and date get room to wrap instead of cutting off; the
-              event type is already the icon, so it isn't repeated (Jay, Dec 4). */}
+          {/* The top is the title, nothing else (Jay, Dec 4, job 539): no
+              type icon, no date / venue line. Those are in the event's
+              circle, the quick summary under the web. */}
           <div className="min-w-0 flex-1">
             <h1 className="text-white font-semibold text-xl leading-tight line-clamp-2 break-words tracking-wide">{title}</h1>
-            <p className="text-white/45 text-[10.5px] mt-1 leading-snug uppercase tracking-[0.1em]" style={{ fontFamily: SCENE_MONO }}>{[dateLabel, gig.venue].filter(Boolean).join(" · ") || "Tap a role to see status"}</p>
           </div>
           {actionButtons}
         </div>
@@ -853,10 +852,6 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
         </div>
       ) : (
       <>
-      <div className="px-4 pt-3 max-w-lg mx-auto">
-        <StatusStrip cells={stripCells} />
-      </div>
-
       <div className="px-4 pt-3 max-w-lg mx-auto flex flex-col items-center">
         {roleWeb ? (
           <div ref={setWebSlot} className="relative shrink-0" style={{ width: 300, height: 300 }} />
@@ -1008,6 +1003,19 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           </div>
         ) : (
           <div className="mb-4 flex flex-col gap-3">
+            {/* The event's circle is the quick summary (job 539): the counts
+                that sat under the header, plus when and where. */}
+            {!selectedRole && (
+              <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3 flex flex-col gap-2.5">
+                <StatusStrip cells={stripCells} />
+                {(dateLabel || gig.venue || gig.location) && (
+                  <div className="flex flex-col gap-1 px-1 text-[14px] text-white/85">
+                    {dateLabel && <p><span className="inline-block w-[58px] text-white/45">When</span>{dateLabel}{gig.event_type ? ` · ${typeInfo(gig.event_type, null, gig.event_type_meta).label || gig.event_type}` : ""}</p>}
+                    {(gig.venue || gig.location) && <p><span className="inline-block w-[58px] text-white/45">Where</span>{[gig.venue, gig.location].filter(Boolean).join(" · ")}</p>}
+                  </div>
+                )}
+              </div>
+            )}
             {!selectedRole && phoneOverview && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
                 <OverviewBoard hideTypeSetup foldEditor hideInvite canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
@@ -1078,7 +1086,7 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
   const mine = WEB_ROLES.filter((r) => (pv.permissions?.my_roles || []).includes(r));
   if (!mine.length && WEB_ROLES.includes(ownerType)) mine.push(ownerType);
   const order = [...mine, ...WEB_ROLES.filter((r) => !mine.includes(r))];
-  // Phone (Jay, Dec 4): Artist and Manager are one dropdown, Artist / Mgmt,
+  // Phone (Jay, Dec 4): Artist and Manager are one dropdown, Artist / MGMT,
   // and Audio and Lighting are one, Audio / Lighting: whoever uses it is one
   // or the other. They already share one section of the event and one Save.
   const pick = (r) => (r === "band" ? "manager" : r === "lighting" ? "engineer" : r);

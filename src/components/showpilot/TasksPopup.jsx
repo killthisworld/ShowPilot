@@ -13,7 +13,7 @@ import { myOpenTasks } from "@/lib/myTasks";
 // allowed, this just shows what it says.
 const SECTIONS = [
   { value: "venue", label: "Venue", color: "#60A5FA" },
-  { value: "manager", label: "Manager / Artist", color: "#EF4444" },
+  { value: "manager", label: "Artist / MGMT", color: "#EF4444" },
   { value: "engineer", label: "Audio / Lighting", color: "#8CFF3D" },
 ];
 const sectionOf = (v) => SECTIONS.find((s) => s.value === v) || { label: v, color: "#9A9A9A" };

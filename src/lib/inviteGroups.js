@@ -1,11 +1,11 @@
 import { HOLDERS } from "@/lib/eventRoles";
 
 // Profiles that share a section are one invite row on To do lists (job 173/174):
-// Venue, Manager / Artist, Audio / Lighting. Each row opens to Invite each
+// Venue, Artist / MGMT, Audio / Lighting. Each row opens to Invite each
 // profile, or mark it "Not needed" (shows.not_needed_roles).
 export const INVITE_GROUPS = [
   { key: "venue", label: "Venue", roles: ["venue"] },
-  { key: "manager", label: "Manager / Artist", roles: ["manager", "band"] },
+  { key: "manager", label: "Artist / MGMT", roles: ["manager", "band"] },
   { key: "engineer", label: "Audio / Lighting", roles: ["engineer", "lighting"] },
 ];
 

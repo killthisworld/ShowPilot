@@ -164,7 +164,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
         ] : []),
         ...(prefs?.account_type === "venue" ? [{ icon: FileArchive, label: "Records", sub: "Agreements, riders, advance and insurance from your events", color: "#F472B6", onClick: () => { setOpen(false); navigate("/records"); } }] : []),
         ...((prefs?.account_type === "manager" || prefs?.account_type === "band") ? [{ icon: Trophy, label: "Achievements", sub: "Goals you set and nights you kept from How it went", color: "#F87171", onClick: () => { setOpen(false); navigate("/achievements"); } }] : []),
-        // DJ Tools isn't listed here: it lives on the Manager / Artist
+        // DJ Tools isn't listed here: it lives on the Artist / MGMT
         // profile web (its DJ Tools feature corner -> Performers).
         ...(prefs?.account_type === "band" ? [{
           icon: Disc3, label: "DJ Mode", color: DJ_COLOR, toggle: dj, busy: djBusy, onClick: toggleDj,

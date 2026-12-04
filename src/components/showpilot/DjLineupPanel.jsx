@@ -44,7 +44,7 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-// Set uploads for this event's lineup, inside the Manager / Artist workspace.
+// Set uploads for this event's lineup, inside the Artist / MGMT workspace.
 // Each act gets its own link (like the band intake link): the artist opens it,
 // lists their set in play order and sends WAVs straight to the DJ's Google
 // Drive. The lineup order and set times here are what each artist sees.

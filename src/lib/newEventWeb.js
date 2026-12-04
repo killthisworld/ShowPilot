@@ -318,7 +318,7 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
       }
       const { error: e } = await supabase.from("shows").update(patch).eq("id", show.id);
       if (e) throw e;
-    } catch (e) { console.error(e); warnings.push(`Your template's info didn't all load. Add it from the event's ${venueSide ? "Venue" : "Manager / Artist"} page.`); }
+    } catch (e) { console.error(e); warnings.push(`Your template's info didn't all load. Add it from the event's ${venueSide ? "Venue" : "Artist / MGMT"} page.`); }
   }
 
   // The acts: from their template (manager side), or just the name and their

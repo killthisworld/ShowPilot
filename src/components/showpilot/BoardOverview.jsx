@@ -26,7 +26,7 @@ const Pill = ({ children, style }) => (
 // ones this event won't have "Not needed".
 const GROUPS = [
   { key: "venue", label: "Venue", roles: ["venue"] },
-  { key: "manager", label: "Manager / Artist", roles: ["manager", "band"] },
+  { key: "manager", label: "Artist / MGMT", roles: ["manager", "band"] },
   { key: "engineer", label: "Audio / Lighting", roles: ["engineer", "lighting"] },
 ];
 
