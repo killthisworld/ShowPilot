@@ -9,14 +9,6 @@ import { SCENE_FONT } from "@/lib/sceneStyle";
 // chat writes its own row in chat_focus; only site admins can read it (the
 // focus_list function), and a person who isn't one is sent home. Refreshes
 // every few seconds and whenever the tab comes back into view.
-const GREEN = "#8CFF3D", AMBER = "#F5B84B", BLUE = "#60A5FA", GRAY = "#a1a1aa";
-const tone = (s) => {
-  const v = String(s || "").toLowerCase();
-  if (/wait|push|approv|blocked|ask|stuck/.test(v)) return AMBER;
-  if (/ship|done|live|deploy/.test(v)) return BLUE;
-  if (/idle|pause/.test(v)) return GRAY;
-  return GREEN;
-};
 const ago = (t) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000));
   if (m < 1) return "just now";
@@ -79,31 +71,23 @@ export default function Focus() {
       {rows.length === 0 ? (
         <p className="px-1 text-[14px] text-white/50">No chats yet. Each chat adds its row when it starts a task.</p>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          {rows.map((r, i) => {
-            const c = tone(r.status);
-            return (
-              <div key={r.chat_key} className="group relative flex items-center gap-3 rounded-[12px] pl-3 pr-2 py-2.5" style={{ background: "#121214", border: `1px solid ${c}55` }}>
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c, boxShadow: `0 0 8px ${c}88` }} />
-                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="flex-1 min-w-0 truncate text-[15px] font-bold text-white">{r.chat_name || "Chat"}</span>
-                    <span className="text-[11px] text-white/35 whitespace-nowrap">{ago(r.updated_at)}</span>
-                  </div>
-                  <div className="text-[14px] leading-snug text-white/85 break-words">{r.title}</div>
-                  <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.08em]" style={{ color: c }}>
-                    {r.job ? <span className="text-white/45">JOB {r.job}</span> : null}
-                    <span>{String(r.status || "").toUpperCase()}</span>
-                  </div>
+        <div className="flex flex-col gap-1">
+          {rows.map((r, i) => (
+            <div key={r.chat_key} className="group relative flex items-center gap-2 rounded-[10px] pl-3 pr-2 py-2" style={{ background: "#121214", border: "1px solid #26262a" }}>
+              <div className="flex-1 min-w-0 flex flex-col">
+                <div className="flex items-baseline gap-2">
+                  <span className="flex-1 min-w-0 truncate text-[17px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
+                  <span className="text-[10.5px] text-white/30 whitespace-nowrap">{ago(r.updated_at)}</span>
                 </div>
-                <div className="flex flex-col shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                  <button type="button" disabled={i === 0} onClick={() => move(r.chat_key, -1)} aria-label="Move up" className="w-6 h-5 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronUp className="w-4 h-4" /></button>
-                  <button type="button" disabled={i === rows.length - 1} onClick={() => move(r.chat_key, 1)} aria-label="Move down" className="w-6 h-5 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronDown className="w-4 h-4" /></button>
-                </div>
-                <button type="button" onClick={() => hide(r.chat_key)} aria-label="Remove this row" className="w-6 h-6 rounded-full flex items-center justify-center text-white/30 hover:text-white hover:bg-white/10 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"><X className="w-3.5 h-3.5" /></button>
+                <div className="text-[13px] leading-snug text-white/65 break-words">{r.title}</div>
               </div>
-            );
-          })}
+              <div className="flex flex-col shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                <button type="button" disabled={i === 0} onClick={() => move(r.chat_key, -1)} aria-label="Move up" className="w-6 h-4 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronUp className="w-4 h-4" /></button>
+                <button type="button" disabled={i === rows.length - 1} onClick={() => move(r.chat_key, 1)} aria-label="Move down" className="w-6 h-4 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronDown className="w-4 h-4" /></button>
+              </div>
+              <button type="button" onClick={() => hide(r.chat_key)} aria-label="Remove this row" className="w-6 h-6 rounded-full flex items-center justify-center text-white/30 hover:text-white hover:bg-white/10 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
         </div>
       )}
     </div>
