@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
-import { ArrowLeft, ChevronRight, MessageCircle, User, UserPlus, Plus, Check, Archive, Trash2, X, Ticket, ExternalLink, ClipboardList, BarChart3, Globe, LogOut, MoreHorizontal } from "lucide-react";
+import { ArrowLeft, ChevronRight, MessageCircle, User, UserPlus, Plus, Check, Archive, Trash2, X, Ticket, ExternalLink, ClipboardList, BarChart3, Globe, LogOut, MoreHorizontal, MapPin } from "lucide-react";
 import InviteSheet from "@/components/showpilot/InviteSheet";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import EventBanner from "@/components/showpilot/EventBanner";
@@ -1008,11 +1008,12 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
             {!selectedRole && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3 flex flex-col gap-2.5">
                 <StatusStrip cells={stripCells} />
+                {/* Where and when on one line, behind a location pin (Jay, Dec 4). */}
                 {(dateLabel || gig.venue || gig.location) && (
-                  <div className="flex flex-col gap-1 px-1 text-[14px] text-white/85">
-                    {dateLabel && <p><span className="inline-block w-[58px] text-white/45">When</span>{dateLabel}{gig.event_type ? ` · ${typeInfo(gig.event_type, null, gig.event_type_meta).label || gig.event_type}` : ""}</p>}
-                    {(gig.venue || gig.location) && <p><span className="inline-block w-[58px] text-white/45">Where</span>{[gig.venue, gig.location].filter(Boolean).join(" · ")}</p>}
-                  </div>
+                  <p className="flex items-center gap-2 px-1 text-[14px] text-white/85 min-w-0">
+                    <MapPin className="w-4 h-4 shrink-0 text-white/45" aria-hidden />
+                    <span className="min-w-0 truncate">{[gig.venue, gig.location, dateLabel].filter(Boolean).join(" · ")}</span>
+                  </p>
                 )}
               </div>
             )}
