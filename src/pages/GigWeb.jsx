@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
-import { ArrowLeft, ChevronRight, MessageCircle, User, UserPlus, Plus, Check, Archive, Trash2, X, Ticket, ExternalLink, ClipboardList, Globe, LogOut, MoreHorizontal } from "lucide-react";
+import { ArrowLeft, ChevronRight, MessageCircle, User, UserPlus, Plus, Check, Archive, Trash2, X, Ticket, ExternalLink, ClipboardList, BarChart3, Globe, LogOut, MoreHorizontal } from "lucide-react";
 import InviteSheet from "@/components/showpilot/InviteSheet";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import EventBanner from "@/components/showpilot/EventBanner";
@@ -18,6 +18,8 @@ import { useRoleProfile, RoleProfileBody } from "@/pages/RoleFullProfile";
 import { useGigInvite, InviteModal, Field } from "@/pages/SharedGig";
 import RoomChatPanel from "@/components/showpilot/RoomChatPanel";
 import { usePreferences } from "@/hooks/usePreferences";
+import KeepsakeSheet from "@/components/showpilot/KeepsakeSheet";
+import { localISO } from "@/lib/needsMe";
 import { guestKeyFor } from "@/lib/guestKey";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
@@ -206,6 +208,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const [quitting, setQuitting] = useState(false);
   const [leaveError, setLeaveError] = useState("");
   const [showFanSheet, setShowFanSheet] = useState(false);
+  // How it went (job 496): the keepsake for a finished night.
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
+  const canKeepsake = !!gig?.id && !!gig?.date && gig.date < localISO() && ["venue", "band", "manager"].includes(accountTypeOf(preferences));
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
   // Webs within webs: a company profile opens as its own web (ProfileWeb via
   // RoleWorkspace layout="web"), portalled into the hub's spot (`webSlot`).
@@ -576,6 +581,12 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     const myTaskCount = myOpenTasks(gig.tasks, permissions, accountTypeOf(preferences), user?.id).length;
     return (
       <div className="flex items-center gap-1 shrink-0 ml-auto">
+        {canKeepsake && (
+          <button type="button" onClick={() => setKeepsakeOpen(true)} aria-label="How it went" className={`${act} text-[#60A5FA]/80 hover:text-[#60A5FA]`}>
+            <BarChart3 className="w-4 h-4" />
+            <span className={cap} style={{ fontFamily: SCENE_MONO }}>HOW IT WENT</span>
+          </button>
+        )}
         {token && (
           <button type="button" onClick={() => navigate(`/gig/tasks?token=${token}`)} aria-label={myTaskCount ? `Tasks, ${myTaskCount} yours` : "Tasks"} className={`${act} relative text-[#FF6A00]/80 hover:text-[#FF6A00]`}>
             <ClipboardList className="w-4 h-4" />
@@ -638,6 +649,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const openTask = openTaskId ? (gig.tasks || []).find((t) => t.id === openTaskId) : null;
   const overlays = (
     <>
+      {keepsakeOpen && canKeepsake && <KeepsakeSheet gig={gig} onClose={() => setKeepsakeOpen(false)} />}
       {djOpen && gig?.id && (
         <DjTools embedded showId={gig.id} returnTo={`/gig/web?token=${token}&role=band&dj=1`} onClose={() => setDjOpen(false)} />
       )}
