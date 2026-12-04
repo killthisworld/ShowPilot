@@ -571,8 +571,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     ...(roomsOnWeb ? [{ id: "rooms", label: "ROOMS" }] : []),
   ];
   const editingShow = showTabMode && activeTab === "profile" && !isDesktop;
-  // Phone Overview for someone invited: only when there's something in it
-  // (pinned sheets, their own icon); the Set up for <type> box is the owner's (Jay, Dec 4).
+  // Phone Overview: the owner's event details and Invite; for someone
+  // invited, only when there's something in it (pinned sheets, their own
+  // icon). No Set up for <type> box on a phone, for anyone (Jay, Dec 4).
   const phoneOverview = !!permissions?.is_owner || readPins(gig).length > 0 || (!!user && !permissions?.is_owner);
 
   const actionButtons = (() => {
@@ -993,7 +994,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           <div className="mb-4 flex flex-col gap-3">
             {!selectedRole && phoneOverview && (
               <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3">
-                <OverviewBoard hideTypeSetup={!permissions?.is_owner} canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
+                <OverviewBoard hideTypeSetup foldEditor canEditSection={(sec) => (!!user || !!permissions?.guest) && roleEditable(sec, permissions)} hideStrips nodes={nodes} onSelectRole={selectRole} permissions={permissions} token={token} gig={gig} onChanged={loadGig} onGigChanged={onGigChanged} canPersonalIcon={!!user && !permissions?.is_owner} myIcon={myIcon} onMyIconChanged={(u) => { setMyIcon(u); onGigChanged?.(); }} onAddTask={addTask} />
               </div>
             )}
             <EventSections
@@ -1010,7 +1011,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
               focus={focus}
               ownerType={accountTypeOf(preferences)}
               isOwner={!!permissions?.is_owner}
-              collapseAll={!permissions?.is_owner}
+              collapseAll
               onAddTask={addTask}
               showInvite
             />
@@ -1563,7 +1564,9 @@ function ProfileStrips({ nodes, tasks, onSelectRole }) {
 // which only shows one tile per section regardless of how many people
 // hold it - so this is what actually scales as a gig grows past one
 // person per role.
-function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null, onAddTask = null, hideTypeSetup = false }) {
+function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged, onGigChanged, canPersonalIcon, myIcon, onMyIconChanged, hideInvite, foldDetails, hideStrips, canEditSection = null, onAddTask = null, hideTypeSetup = false, foldEditor = false }) {
+  // Phone (Jay, Dec 4): the event's details sit behind one closed row, like the profile dropdowns.
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Desktop board: the event's name / date / icon editor is one compact row
   // (always open, no dropdown) so the role tiles and tasks lead. Phones keep
   // the full editor, as before.
@@ -1578,7 +1581,14 @@ function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged
       {gig && <PinnedBoard gig={gig} canEdit={canEditSection || (() => false)} onEdit={onSelectRole ? (role, key) => onSelectRole(role, key) : null} />}
       {/* What this kind of event needs (job 481). */}
       {gig && !hideTypeSetup && <EventTypeSetup gig={gig} isOwner={!!permissions?.is_owner} onAddTask={onAddTask} />}
-      {permissions?.is_owner && gig && (
+      {permissions?.is_owner && gig && foldEditor && (
+        <button type="button" onClick={() => setDetailsOpen((v) => !v)} aria-expanded={detailsOpen}
+          className="w-full flex items-center gap-3 px-1 py-1.5 text-left">
+          <span className="flex-1 min-w-0 text-[17px] font-semibold text-white">Event details</span>
+          <ChevronRight className={`w-5 h-5 text-white/45 transition-transform ${detailsOpen ? "-rotate-90" : "rotate-90"}`} />
+        </button>
+      )}
+      {permissions?.is_owner && gig && (!foldEditor || detailsOpen) && (
         <EventDetailsEditor token={token} gig={gig} onChanged={onChanged} onIconChanged={onGigChanged} compact={!!foldDetails} />
       )}
       {canPersonalIcon && gig && (
