@@ -8,8 +8,12 @@ import { SCENE_FONT } from "@/lib/sceneStyle";
 import { useVenues } from "@/lib/venues";
 import { localISO } from "@/lib/needsMe";
 import { usd } from "@/lib/settlement";
-import { nightNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
+import { nightNumbers, artistNumbers, usualOf, rangeOf, actStrip, storyOf, capacityOf } from "@/lib/keepsakeMath";
+import { usePreferences } from "@/hooks/usePreferences";
+import { accountTypeOf } from "@/lib/accountTypeStyle";
+import { useActs } from "@/lib/acts";
 import { timelineOf, pctOver } from "@/lib/keepsakeTimeline";
+import { winsAndSlips } from "@/lib/keepsakeWins";
 
 // The event sheet imports this file, so it is loaded lazily to avoid a loop.
 const EventOverviewSheet = lazy(() => import("@/components/showpilot/EventOverviewSheet"));
@@ -36,9 +40,9 @@ function useWide() {
   return w;
 }
 
-const Card = ({ kicker, children }) => (
+const Card = ({ kicker, accent = BLUE, children }) => (
   <section className="rounded-[20px] border border-[#26262a] bg-[#101012] p-5 flex flex-col gap-4">
-    <div className="text-[11px] font-extrabold tracking-[0.14em]" style={{ color: BLUE }}>{kicker}</div>
+    <div className="text-[11px] font-extrabold tracking-[0.14em]" style={{ color: accent }}>{kicker}</div>
     {children}
   </section>
 );
@@ -148,6 +152,30 @@ function TrendChart({ values, usual, range, fmt }) {
   );
 }
 
+// Wins (what went right) and slips (what cost you), set apart by a line.
+function WinsSlips({ wins, slips }) {
+  const Head = ({ n, word, c }) => (
+    <div className="flex items-center gap-2">
+      <span className="text-[11px] font-extrabold tracking-[0.12em]" style={{ color: c }}>{n} {word}{n === 1 ? "" : "S"}</span>
+      <span className="flex-1 h-[2px] rounded" style={{ background: c, opacity: 0.5 }} />
+    </div>
+  );
+  const Item = ({ r, c, bg, mark }) => (
+    <div className="flex items-center gap-3 rounded-[14px] px-3 py-2.5" style={{ background: bg }}>
+      <span className="w-[28px] h-[28px] rounded-full flex items-center justify-center text-[15px] font-extrabold flex-shrink-0" style={{ background: c, color: "#0b0b0c" }}>{mark}</span>
+      <span className="flex flex-col flex-1 min-w-0"><span className="text-[13.5px] font-bold text-white leading-tight">{r.t}</span><span className="text-[12px] text-white/55 leading-tight">{r.d}</span></span>
+      <span className="text-[16px] font-extrabold whitespace-nowrap" style={{ color: r.money ? RED : c }}>{r.big}</span>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      {wins.length > 0 ? <><Head n={wins.length} word="WIN" c={GREEN} />{wins.map((r) => <Item key={r.t} r={r} c={GREEN} bg="#142108" mark="✓" />)}</> : <p className="m-0 text-[13px] text-white/45">Nothing stood out as a win this time.</p>}
+      <div className="h-px bg-[#3f3f46] my-2.5" />
+      {slips.length > 0 ? <><Head n={slips.length} word="SLIP" c={AMBER} />{slips.map((r) => <Item key={r.t} r={r} c={AMBER} bg="#261a05" mark="!" />)}</> : <p className="m-0 text-[14px] font-bold" style={{ color: GREEN }}>No slips. Nothing cost you tonight.</p>}
+    </div>
+  );
+}
+
 const Legend = ({ items }) => (
   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-white/50">
     {items.map(([c, t, kind]) => <span key={t} className="flex items-center gap-1.5">{kind === "dash" ? <span className="w-3.5 border-t-2 border-dashed" style={{ borderColor: c }} /> : kind === "dot" ? <span className="w-3.5 border-t-2 border-dotted" style={{ borderColor: c }} /> : kind === "band" ? <span className="w-2.5 h-2 rounded-sm" style={{ background: c, opacity: 0.4 }} /> : <span className="w-2 h-2 rounded-full" style={{ background: c }} />}{t}</span>)}
@@ -163,16 +191,25 @@ const MoneyLine = ({ k, v, c, big }) => (
 
 const signed = (n, plus = true) => `${n < 0 ? "−" : plus ? "+" : ""}${usd(Math.abs(Math.round(n)))}`;
 
-export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
+export default function KeepsakeSheet({ gig, gigs, onClose, onOpenSettlement }) {
   const { user } = useAuth();
   const { venues } = useVenues();
+  const { preferences } = usePreferences();
+  // Artist and manager accounts see their own side of the night: the turnout
+  // and their own pay, compared with their own earlier nights (never the
+  // house's figures). A manager with several acts gets one per act.
+  const artistSide = ["band", "manager"].includes(accountTypeOf(preferences));
+  const ACC = artistSide ? RED : BLUE;
+  const { multi: multiAct, current: currentAct } = useActs();
+  const actName = artistSide && multiAct ? currentAct : "";
   const wide = useWide();
   const [load, setLoad] = useState(null); // { thisFig, pool: [{ row, fig }], upcoming: [rows] }
   const [idx, setIdx] = useState(0);
   const touch = useRef(null);
   const [openGig, setOpenGig] = useState(null);
-  const openNight = async (id) => {
-    const { data, error } = await supabase.from("shows").select("*").eq("id", id).maybeSingle();
+  const openNight = async (r) => {
+    if (r.venue_info !== undefined) { setOpenGig(r); return; } // a whole event already
+    const { data, error } = await supabase.from("shows").select("*").eq("id", r.id).maybeSingle();
     if (error) console.error(error);
     if (data) setOpenGig({ ...data, is_owned: true });
   };
@@ -180,6 +217,36 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
   useEffect(() => {
     if (!user || !gig?.id) return undefined;
     let off = false;
+    if (artistSide) {
+      (async () => {
+        // The account's own events plus the ones it is linked to.
+        let all = gigs;
+        if (!all) {
+          const [{ data: owned }, { data: links }] = await Promise.all([
+            supabase.from("shows").select("*").eq("owner_id", user.id),
+            supabase.from("linked_gigs").select("share_token").eq("user_id", user.id).eq("archived", false),
+          ]);
+          const linked = (await Promise.all((links || []).map(async (l) => {
+            const { data } = await supabase.rpc("get_shared_gig", { p_token: l.share_token });
+            return data ? { ...data, share_token: l.share_token, is_owned: false } : null;
+          }))).filter(Boolean);
+          all = [...(owned || []).map((x) => ({ ...x, is_owned: true })), ...linked];
+        }
+        const nm = (b) => String(b?.band_name || "").trim().toLowerCase();
+        const onAct = (g) => !actName || !Array.isArray(g.bands) || !g.bands.some((b) => nm(b)) || g.bands.some((b) => nm(b) === actName.trim().toLowerCase());
+        const mine = (all || []).filter((g) => g.id && g.id !== gig.id && g.date && onAct(g)).sort((a, b) => (a.date < b.date ? -1 : 1));
+        const today = localISO();
+        const past = mine.filter((g) => g.date < gig.date && g.date < today);
+        const sameRoom = past.filter((g) => norm(g.venue) === norm(gig.venue));
+        const pool = (sameRoom.length >= 2 ? sameRoom : past).slice(-6);
+        const upcoming = mine.filter((g) => g.date >= today && g.date > gig.date).slice(0, 3);
+        const got = await Promise.all([gig, ...pool].map((g) => supabase.rpc("get_event_settlement", { p_show: g.id })));
+        if (off) return;
+        const numsOf = (g, r) => artistNumbers(r.data?.settlement?.figures, r.data?.settlement?.owed, g.venue_info?.capacity, actName);
+        setLoad({ artist: true, now: numsOf(gig, got[0]), prior: pool.map((g, i) => numsOf(g, got[i + 1])).filter((n) => n.people || n.pay), upcoming });
+      })();
+      return () => { off = true; };
+    }
     (async () => {
       const { data: rows, error } = await supabase.from("shows").select("id, date, venue, event_name, band_name, icon_url, event_type")
         .eq("owner_id", user.id).eq("archived", false).order("date", { ascending: true });
@@ -199,7 +266,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
       });
     })();
     return () => { off = true; };
-  }, [user, gig?.id, gig?.venue, gig?.date]);
+  }, [user, gig?.id, gig?.venue, gig?.date, artistSide, actName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -211,6 +278,15 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
 
   const model = useMemo(() => {
     if (!load) return null;
+    if (load.artist) {
+      const now = load.now, prior = load.prior;
+      const capacity = now.capacity;
+      const usual = usualOf(prior);
+      const metric = capacity && now.fill != null && prior.filter((n) => n.fill != null).length >= 2 ? "fill" : "people";
+      const series = [...prior.map((n) => n[metric]).filter((v) => v != null), ...(now[metric] != null ? [now[metric]] : [])];
+      const payVals = [...prior.map((n) => n.pay), now.pay].filter((v) => v != null);
+      return { capacity, now, usual, metric, series, range: rangeOf([...prior.map((n) => n[metric]), now[metric]]), acts: actStrip(gig.bands || []), timeline: timelineOf(gig), grossRange: null, houseRange: null, payRange: rangeOf(payVals) };
+    }
     const venueRow = venues.find((v) => norm(v.name) === norm(gig.venue)) || (venues.length === 1 ? venues[0] : null);
     const capacity = capacityOf(venueRow?.data?.capacity) || capacityOf(gig.venue_info?.capacity);
     const now = nightNumbers(load.thisFig, capacity);
@@ -230,9 +306,9 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
   const pages = [];
   if (model) {
     const { now, usual, capacity, metric, series, range, acts } = model;
-    const hasNumbers = !!(now.people || now.gross);
+    const hasNumbers = !!(now.people || now.gross || now.pay);
     const fmt = metric === "fill" ? (v) => `${Math.round(v)}%` : (v) => `${Math.round(v)}`;
-    const { timeline, grossRange, houseRange } = model;
+    const { timeline, grossRange, houseRange, payRange } = model;
     const money$ = (n) => usd(Math.round(n));
     const kShort = (v) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(1).replace(/\.0$/, "")}k` : `$${Math.round(v)}`);
     // 1. Recap
@@ -243,7 +319,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
       id: "recap", kicker: "RECAP",
       body: !hasNumbers ? (
         <>
-          <p className="m-0 text-[16px] leading-snug text-white/80">There are no numbers for this night yet. Add the head count and the door money in Settlement and this page fills in.</p>
+          <p className="m-0 text-[16px] leading-snug text-white/80">There are no numbers for this night yet. {artistSide ? "Once the venue adds the head count in Settlement, this page fills in." : "Add the head count and the door money in Settlement and this page fills in."}</p>
           {onOpenSettlement && <button type="button" onClick={onOpenSettlement} className="h-12 rounded-full text-[15px] font-bold" style={{ background: BLUE, color: "#0d0d0d" }}>Open Settlement</button>}
         </>
       ) : (
@@ -258,12 +334,13 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
             </div>
           ) : (
             <div className="rounded-[20px] border border-[#60A5FA]/45 py-5 px-4 flex items-baseline gap-3 flex-wrap" style={{ background: "linear-gradient(180deg, #112340 0%, #141416 100%)" }}>
-              <span className="text-[56px] leading-none font-extrabold" style={{ color: BLUE, fontFamily: SCENE_FONT }}>{now.people != null ? now.people : money$(now.gross)}</span>
-              <span className="text-[15px] text-white/60">{now.people != null ? "people came" : "at the door"}</span>
+              <span className="text-[56px] leading-none font-extrabold" style={{ color: BLUE, fontFamily: SCENE_FONT }}>{now.people != null ? now.people : money$(artistSide ? now.pay : now.gross)}</span>
+              <span className="text-[15px] text-white/60">{now.people != null ? (artistSide ? "came to see the night" : "people came") : artistSide ? "your pay" : "at the door"}</span>
             </div>
           )}
           <div className="flex flex-col gap-2">
-            {now.people != null && <CompareRow label="People through the door" now={now.people} usual={usual.people} show={(v) => `${Math.round(v)}`} color={BLUE} />}
+            {now.people != null && <CompareRow label={artistSide ? "People who came" : "People through the door"} now={now.people} usual={usual.people} show={(v) => `${Math.round(v)}`} color={BLUE} />}
+            {artistSide && now.pay != null && <CompareRow label="Your pay" now={now.pay} usual={usual.pay} show={money$} color={GREEN} />}
             {now.gross != null && <CompareRow label="Door money" now={now.gross} usual={usual.gross} show={money$} color={GREEN} />}
             {now.house != null && <CompareRow label="Left for the house" now={now.house} usual={usual.house} show={money$} color={now.house >= 0 ? GREEN : RED} />}
           </div>
@@ -274,7 +351,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
     });
     // 2. The night
     const lineRows = timeline.length ? timeline : acts.map((a) => ({ time: "", label: a.name, kind: "stop" }));
-    const showMoney = now.gross != null;
+    const showMoney = artistSide ? now.pay != null : now.gross != null;
     if (lineRows.length || showMoney) {
       pages.push({
         id: "night", kicker: "THE NIGHT",
@@ -283,7 +360,9 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
             {lineRows.length > 0 && <Timeline rows={lineRows} />}
             {showMoney && (
               <div className="border-t border-[#26262a]">
-                {now.lineup ? (
+                {artistSide ? (
+                  <MoneyLine k="Your pay" v={signed(now.pay)} c={GREEN} big />
+                ) : now.lineup ? (
                   <>
                     <MoneyLine k="Costs" v={signed(-(now.costs || 0))} c={RED} />
                     <MoneyLine k={acts.length > 1 ? `The ${acts.length} acts` : "The act"} v={signed(-(now.actsEarned || 0))} c={RED} />
@@ -301,9 +380,16 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
         ),
       });
     }
-    // 3. Projection
+    // 3. Wins and slips
+    {
+      const ws = winsAndSlips({ now, usual, role: artistSide ? "artist" : "venue", tasks: artistSide ? (gig.tasks || []).filter((t) => t.section === "manager") : gig.tasks });
+      if (ws.wins.length || ws.slips.length) pages.push({ id: "wins", kicker: "WINS AND SLIPS", body: <WinsSlips wins={ws.wins} slips={ws.slips} /> });
+    }
+    // 4. Projection
     if (series.length >= 3) {
-      const moneyRows = [
+      const moneyRows = artistSide ? [
+        payRange && { k: "Your pay", s: "What nights like this have paid you", v: `+${kShort(payRange.lo)} to ${kShort(payRange.hi)}`, c: GREEN },
+      ].filter(Boolean) : [
         grossRange && { k: "Door brings in", s: "Money coming in", v: `+${kShort(grossRange.lo)} to ${kShort(grossRange.hi)}`, c: GREEN },
         now.lineup && now.costs != null && { k: "Costs and acts", s: "Money going out, about what it was this night", v: signed(-((now.costs || 0) + (now.actsEarned || 0))), c: RED },
         houseRange && { k: "Left for you", s: "Profit after everything is paid", v: `${houseRange.lo < 0 ? "−" : "+"}${kShort(Math.abs(houseRange.lo))} to ${houseRange.hi < 0 ? "−" : "+"}${kShort(Math.abs(houseRange.hi))}`, c: houseRange.mid >= 0 ? GREEN : RED },
@@ -312,7 +398,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
         id: "trend", kicker: "PROJECTION",
         body: (
           <>
-            <p className="m-0 text-[14px] text-white/70">{metric === "fill" ? "How full the room got" : "People through the door"}, night by night, and where the next ones are heading.</p>
+            <p className="m-0 text-[14px] text-white/70">{metric === "fill" ? "How full the room got" : artistSide ? "How many came" : "People through the door"}, night by night, and where the next ones are heading.</p>
             <div className="rounded-[14px] border border-[#26262a] bg-[#141416] pt-2.5 px-1.5 pb-1">
               <TrendChart values={series} usual={usual[metric]} range={range} fmt={fmt} />
             </div>
@@ -344,7 +430,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
             {load.upcoming.map((r) => {
               const d = new Date(r.date + "T00:00:00");
               return (
-                <div key={r.id} role="button" tabIndex={0} onClick={() => openNight(r.id)} onKeyDown={(e) => { if (e.key === "Enter") openNight(r.id); }} className="relative h-[112px] rounded-[16px] overflow-hidden border border-[#26262a] bg-[#1d3550] cursor-pointer"
+                <div key={r.id} role="button" tabIndex={0} onClick={() => openNight(r)} onKeyDown={(e) => { if (e.key === "Enter") openNight(r); }} className="relative h-[112px] rounded-[16px] overflow-hidden border border-[#26262a] bg-[#1d3550] cursor-pointer"
                   style={r.icon_url ? { backgroundImage: `url(${r.icon_url})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
                   <span className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(11,11,12,0.92) 0%, rgba(11,11,12,0.55) 55%, rgba(11,11,12,0.2) 100%)" }} />
                   <div className="absolute left-3 top-2.5 flex flex-col">
@@ -380,7 +466,7 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
         </div>
         <div className="px-6 pt-1 pb-4 flex flex-col gap-1">
           <h1 className="m-0 text-[36px] leading-none tracking-[0.04em] font-bold text-white" style={{ fontFamily: SCENE_FONT }}>HOW IT WENT</h1>
-          <p className="m-0 text-[15px] text-white/60">{[dateText, title].filter(Boolean).join(" · ")}</p>
+          <p className="m-0 text-[15px] text-white/60">{[dateText, title, actName].filter(Boolean).join(" · ")}</p>
         </div>
 
         {!model ? (
@@ -392,14 +478,14 @@ export default function KeepsakeSheet({ gig, onClose, onOpenSettlement }) {
         ) : (
           <div className="px-4" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => { if (touch.current == null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) goto(idx + (dx < 0 ? 1 : -1)); }}>
-            {page && <Card kicker={`${idx + 1} OF ${pages.length} · ${page.kicker}`}>{page.body}</Card>}
+            {page && <Card accent={ACC} kicker={`${idx + 1} OF ${pages.length} · ${page.kicker}`}>{page.body}</Card>}
             {pages.length > 1 && (
               <div className="flex items-center gap-3 pt-4">
                 <button type="button" onClick={() => goto(idx - 1)} disabled={idx === 0} aria-label="Previous page" className="w-12 h-12 rounded-full border border-[#333] text-white flex items-center justify-center disabled:opacity-30"><ChevronLeft className="w-5 h-5" /></button>
                 <div className="flex-1 flex items-center justify-center gap-1.5">
-                  {pages.map((p, i) => <span key={p.id} className="h-1.5 rounded-full" style={{ width: i === idx ? 18 : 6, background: i === idx ? BLUE : "#3f3f46" }} />)}
+                  {pages.map((p, i) => <span key={p.id} className="h-1.5 rounded-full" style={{ width: i === idx ? 18 : 6, background: i === idx ? ACC : "#3f3f46" }} />)}
                 </div>
-                <button type="button" onClick={() => goto(idx + 1)} disabled={idx === last} aria-label="Next page" className="h-12 px-5 rounded-full text-[15px] font-bold flex items-center gap-1 disabled:opacity-30" style={{ background: BLUE, color: "#0d0d0d" }}>Next<ChevronRight className="w-4 h-4" /></button>
+                <button type="button" onClick={() => goto(idx + 1)} disabled={idx === last} aria-label="Next page" className="h-12 px-5 rounded-full text-[15px] font-bold flex items-center gap-1 disabled:opacity-30" style={{ background: ACC, color: "#0d0d0d" }}>Next<ChevronRight className="w-4 h-4" /></button>
               </div>
             )}
           </div>

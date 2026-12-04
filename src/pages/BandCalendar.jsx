@@ -460,7 +460,7 @@ export default function BandCalendar() {
       )}
 
       {tours && <TourView gigs={gigs} onOpen={(g) => { setTours(false); setOverviewGig(g); }} onClose={() => setTours(false)} />}
-      {overviewGig && <EventOverviewSheet gig={overviewGig} onClose={() => { setOverviewGig(null); setRestoreTop(0); }} restoreTop={restoreTop} onRemoved={(g) => setGigs((list) => list.filter((x) => x.share_token !== g.share_token))} />}
+      {overviewGig && <EventOverviewSheet gig={overviewGig} gigs={gigs} onClose={() => { setOverviewGig(null); setRestoreTop(0); }} restoreTop={restoreTop} onRemoved={(g) => setGigs((list) => list.filter((x) => x.share_token !== g.share_token))} />}
 
       <BandBottomTabs />
     </div>

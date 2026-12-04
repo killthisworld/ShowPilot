@@ -49,7 +49,7 @@ const has = (v) => v != null && String(v).trim() !== "";
 // which event and how far down it was, so Back lands on the same spot (job 336).
 export const OVERVIEW_RETURN_KEY = "sp.overviewReturn";
 
-export default function EventOverviewSheet({ gig: base, onClose, onRemoved, restoreTop = 0 }) {
+export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved, restoreTop = 0 }) {
   const rootRef = useRef(null);
   const { user } = useAuth();
   const [gig, setGig] = useState(base);
@@ -201,7 +201,7 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
               // Create PDF and Documents (job 73, Jay 2026-11-12).
               ["Tasks & documents", ListChecks, () => navigate(`/gig/tasks?token=${gig.share_token}`), openTasks ? `${openTasks} open` : ""],
               ["Day sheet", ClipboardList, () => setDaySheet(true)], ["Guest list", Users, () => setGuests(true)],
-              ...(moneyOk && gig.id && accountTypeOf(preferences) === "venue" && gig.date && gig.date < localISO() ? [["How it went", BarChart3, () => setKeepsake(true)]] : []),
+              ...(moneyOk && gig.id && ["venue", "band", "manager"].includes(accountTypeOf(preferences)) && gig.date && gig.date < localISO() ? [["How it went", BarChart3, () => setKeepsake(true)]] : []),
               ...(moneyOk ? [["Settlement", DollarSign, () => setSettle(true)]] : []),
               ...(sellsMerch && gig.id ? [["Merch", Shirt, () => setMerch(true)]] : []),
               // DJ Tools on a phone (job 73): set links for this event, as on
@@ -220,7 +220,7 @@ export default function EventOverviewSheet({ gig: base, onClose, onRemoved, rest
         {guests && <GuestList gig={gig} accent={color} onClose={() => setGuests(false)} />}
         {daySheet && <DaySheet gig={gig} accent={color} onClose={() => setDaySheet(false)} />}
         {settle && <SettlementSheet gig={gig} accent={color} onClose={() => setSettle(false)} />}
-        {keepsake && <KeepsakeSheet gig={gig} onClose={() => setKeepsake(false)} onOpenSettlement={() => { setKeepsake(false); setSettle(true); }} />}
+        {keepsake && <KeepsakeSheet gig={gig} gigs={gigs} onClose={() => setKeepsake(false)} onOpenSettlement={() => { setKeepsake(false); setSettle(true); }} />}
         {merch && <MerchSheet gig={gig} accent={color} onClose={() => setMerch(false)} />}
         {lineup && <LineupEditor gig={gig} accent={color} onClose={() => setLineup(false)} onSaved={(patch) => setGig((g) => ({ ...g, ...patch }))} />}
 

@@ -29,7 +29,27 @@ export function nightNumbers(figures, capacity) {
   };
 }
 
-const KEYS = ["people", "gross", "house", "perPerson", "fill"];
+const KEYS = ["people", "gross", "house", "perPerson", "fill", "pay"];
+
+// An artist's or manager's side of a night: the turnout (what the venue entered
+// and they can already see) and their own pay. Never the house's figures.
+// A lineup settlement already arrives with only the viewer's own act lines;
+// actName narrows it to one act for a manager who runs several.
+export function artistNumbers(figures, owed, capacity, actName = "") {
+  const f = figures || {};
+  const people = peopleOf(f);
+  const cap = capacityOf(capacity);
+  let pay = null;
+  if (isLineup(f)) {
+    const key = String(actName || "").trim().toLowerCase();
+    const lines = nightMath(f).acts.filter((a) => !key || String(a.name || "").trim().toLowerCase() === key);
+    const earned = lines.reduce((t, a) => t + (a.earned || 0), 0);
+    pay = lines.length && earned > 0 ? Math.round(earned * 100) / 100 : null;
+  } else if (owed != null && Number(owed) > 0) {
+    pay = Number(owed);
+  }
+  return { people, pay, capacity: cap, fill: people && cap ? Math.round((people / cap) * 100) : null, gross: null, house: null, perPerson: null, costs: null, actsEarned: null, lineup: false };
+}
 
 // Your usual: the average of the earlier nights that have the number. Needs
 // two nights or more, otherwise null (never a guess from one).
