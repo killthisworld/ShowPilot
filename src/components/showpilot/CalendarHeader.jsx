@@ -3,6 +3,7 @@ import StatusStrip from "@/components/showpilot/StatusStrip";
 import MonthDropdown from "@/components/showpilot/MonthDropdown";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { eventTypeColor } from "@/lib/eventTypes";
+import { CalendarConnect } from "@/components/showpilot/CalendarSyncCard";
 
 // Console-style header shared by the tech and non-tech calendars: month
 // title (tap it for a month dropdown; no arrow keys), a readout
@@ -11,7 +12,8 @@ import { eventTypeColor } from "@/lib/eventTypes";
 export default function CalendarHeader({ monthLabel, onPrev, onNext, cells, types = [], monthKey, monthOptions, onPickMonth }) {
   return (
     <div className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-lg border-b border-[#1a1a1a]">
-      <div className="flex items-center justify-center px-4 py-3 max-w-lg mx-auto">
+      <div className="relative flex items-center justify-center px-4 py-3 max-w-lg mx-auto">
+        <div className="lg:hidden absolute right-4 top-1/2 -translate-y-1/2"><CalendarConnect placement="header" /></div>
         {monthOptions && onPickMonth ? (
           <MonthDropdown
             label={monthLabel}

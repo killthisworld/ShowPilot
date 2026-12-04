@@ -13,6 +13,7 @@ import useNeedsMe from "@/hooks/useNeedsMe";
 import { getAccountTypeStyle } from "@/lib/accountTypeStyle";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { openQuickAdd, visibleChats } from "@/lib/needsMe";
+import { CalendarConnect } from "@/components/showpilot/CalendarSyncCard";
 
 // Desktop rail destinations. Chats (job 129) sits between Calendar and
 // Cockpit and opens Home's ?view=chats, the desktop Chats page.
@@ -88,7 +89,8 @@ export default function BandBottomTabs() {
           );
         })}
         {/* The Show Pilot logo (same art as the app icon) opens About. */}
-        <Link to="/about" aria-label="About Show Pilot" className="mt-auto w-11 h-11 rounded-[11px] overflow-hidden shrink-0 ring-1 ring-[#8CFF3D]/40 hover:ring-[#8CFF3D] transition-shadow">
+        {pathname.startsWith("/band/calendar") && <div className="mt-auto mb-2"><CalendarConnect placement="rail" accent={dj ? DJ_COLOR : "#8CFF3D"} /></div>}
+        <Link to="/about" aria-label="About Show Pilot" className={`${pathname.startsWith("/band/calendar") ? "" : "mt-auto "}w-11 h-11 rounded-[11px] overflow-hidden shrink-0 ring-1 ring-[#8CFF3D]/40 hover:ring-[#8CFF3D] transition-shadow`}>
           <img src="/icon-192.png?v=4" alt="Show Pilot" width={44} height={44} className="w-full h-full object-cover" />
         </Link>
       </nav>

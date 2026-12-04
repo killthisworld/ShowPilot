@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { CalendarPlus } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { CalendarPlus, Plug } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { siteOrigin } from "@/lib/siteUrl";
 
@@ -12,7 +12,7 @@ import { siteOrigin } from "@/lib/siteUrl";
 // The feed: api/calendar.js; the token: supabase/calendar_feed_migration.sql.
 const isApple = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent || "");
 
-export default function CalendarSyncCard({ accent = "#8CFF3D", className = "", compact = false }) {
+export default function CalendarSyncCard({ accent = "#8CFF3D", className = "" }) {
   const [token, setToken] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -34,24 +34,6 @@ export default function CalendarSyncCard({ accent = "#8CFF3D", className = "", c
     : `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(`https://${feed}`)}&name=${encodeURIComponent("Show Pilot")}`;
   const off = token ? "" : "pointer-events-none opacity-50";
 
-  // Compact (Jay, 2026-12-04): one slim row that sits under the calendar.
-  if (compact) {
-    return (
-      <section aria-label="Connect your calendar" className={`flex items-center gap-2 flex-wrap ${className}`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
-        <span className="text-[12px] text-white/45 mr-auto">Add to your calendar</span>
-        <a href={google} target="_blank" rel="noopener noreferrer" aria-disabled={!token}
-          className={`h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-bold text-[#0d0d0d] ${off}`} style={{ background: accent }}>
-          <CalendarPlus className="w-3.5 h-3.5" /> Google
-        </a>
-        <a href={other} target={isApple() ? undefined : "_blank"} rel="noopener noreferrer" aria-disabled={!token}
-          className={`h-8 px-3 rounded-full flex items-center gap-1.5 text-[12.5px] font-bold text-white border border-[#2a2a2a] bg-[#181818] ${off}`}>
-          <CalendarPlus className="w-3.5 h-3.5" style={{ color: accent }} /> Apple / Outlook
-        </a>
-        {failed && <p className="m-0 w-full text-[12px] text-red-300/90">Couldn't reach your calendar. Try again in a moment.</p>}
-      </section>
-    );
-  }
-
   return (
     <section aria-label="Connect your calendar" className={`rounded-xl border p-3 flex flex-col gap-2 ${className}`} style={{ background: "#111", borderColor: accent + "44", fontFamily: "Inter, system-ui, sans-serif" }}>
       <a href={google} target="_blank" rel="noopener noreferrer" aria-disabled={!token}
@@ -64,5 +46,43 @@ export default function CalendarSyncCard({ accent = "#8CFF3D", className = "", c
       </a>
       {failed && <p className="m-0 text-[12px] text-red-300/90 text-center">Couldn't reach your calendar. Close Settings and try again.</p>}
     </section>
+  );
+}
+
+// A small plug icon that opens the two calendar options (Jay, 2026-12-04).
+// placement "rail": a rail tab above the Show Pilot logo (desktop, calendar
+// page only), the menu opens to its right. placement "header": a round icon at
+// the top right of the calendar header (phones), the menu drops down.
+export function CalendarConnect({ placement = "header", accent = "#8CFF3D" }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const rail = placement === "rail";
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Connect your calendar"
+        aria-expanded={open}
+        title="Connect your calendar"
+        className={rail ? "w-11 h-11 rounded-[11px] flex items-center justify-center border border-[#2a2a2a] bg-[#151515] text-white/70 hover:text-white" : "w-9 h-9 rounded-full flex items-center justify-center border border-[#2a2a2a] bg-[#151515] text-white/70 hover:text-white"}
+        style={open ? { color: accent, borderColor: accent + "88" } : undefined}
+      >
+        <Plug className="w-[18px] h-[18px]" />
+      </button>
+      {open && (
+        <div className={`absolute z-[60] w-[230px] ${rail ? "left-full bottom-0 ml-3" : "right-0 top-full mt-2"}`}>
+          <CalendarSyncCard accent={accent} />
+        </div>
+      )}
+    </div>
   );
 }

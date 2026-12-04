@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
 import { clearNewShowDraft } from "@/hooks/usePersistedState";
 import CalendarHeader from "@/components/showpilot/CalendarHeader";
-import CalendarSyncCard from "@/components/showpilot/CalendarSyncCard";
 import MonthDropdown, { calendarMonthOptions } from "@/components/showpilot/MonthDropdown";
 import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
 import { eventTypeColor } from "@/lib/eventTypes";
@@ -299,9 +298,7 @@ export default function BandCalendar() {
           )}
         </div>
         <BandBottomTabs />
-        <CalendarSyncCard compact className="px-4 pt-4 max-w-lg mx-auto" />
-
-      {tours && <TourView gigs={gigs} onOpen={(g) => { setTours(false); openGig(g); }} onClose={() => setTours(false)} />}
+        {tours && <TourView gigs={gigs} onOpen={(g) => { setTours(false); openGig(g); }} onClose={() => setTours(false)} />}
       </div>
     );
   }

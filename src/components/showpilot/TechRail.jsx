@@ -6,6 +6,7 @@ import SettingsDrawer from "@/components/showpilot/SettingsDrawer";
 import useNeedsMe from "@/hooks/useNeedsMe";
 import { visibleChats } from "@/lib/needsMe";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
+import { CalendarConnect } from "@/components/showpilot/CalendarSyncCard";
 
 // The tech desktop rail (1024px+), on every audio / lighting page:
 // profile photo (settings) on top, then Home (audio "Console", lighting
@@ -48,7 +49,8 @@ export default function TechRail({ accent = "#8CFF3D", preferences, onPreference
           <span className="text-[13px] font-bold tracking-[0.04em]">{label}</span>
         </Link>
       ))}
-      <Link to="/about" aria-label="About Show Pilot" className="mt-auto w-11 h-11 rounded-[11px] overflow-hidden shrink-0 ring-1 ring-[#8CFF3D]/40 hover:ring-[#8CFF3D] transition-shadow">
+      {pathname.startsWith("/calendar") && <div className="mt-auto mb-2"><CalendarConnect placement="rail" accent={accent} /></div>}
+      <Link to="/about" aria-label="About Show Pilot" className={`${pathname.startsWith("/calendar") ? "" : "mt-auto "}w-11 h-11 rounded-[11px] overflow-hidden shrink-0 ring-1 ring-[#8CFF3D]/40 hover:ring-[#8CFF3D] transition-shadow`}>
         <img src="/icon-192.png?v=4" alt="Show Pilot" width={44} height={44} className="w-full h-full object-cover" />
       </Link>
     </nav>

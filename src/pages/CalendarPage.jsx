@@ -13,7 +13,6 @@ import StatusBadge from "@/components/showpilot/StatusBadge";
 import moment from "moment";
 import { clearNewShowDraft } from "@/hooks/usePersistedState";
 import CalendarHeader from "@/components/showpilot/CalendarHeader";
-import CalendarSyncCard from "@/components/showpilot/CalendarSyncCard";
 import { calendarMonthOptions } from "@/components/showpilot/MonthDropdown";
 import EventTypeIcon from "@/components/showpilot/EventTypeIcon";
 import DayPhotoBands, { hasDayPhotos } from "@/components/showpilot/DayPhotoBands";
@@ -644,8 +643,6 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
-
-      <CalendarSyncCard compact className="px-4 pt-4 max-w-lg mx-auto" />
 
       <div className="px-4 pt-4 pb-2 max-w-lg mx-auto">
         <Button onClick={() => setShowLinkForm(true)} disabled={generatingLink} className="w-full font-semibold rounded-xl" style={{ backgroundColor: "#a855f7", color: "#fff" }}>
