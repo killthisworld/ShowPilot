@@ -4,7 +4,8 @@ import { useGoBack } from "@/lib/navHistory";
 import { supabase } from "@/api/supabaseClient";
 import { User, Mail, Phone, Briefcase, Check, RotateCw, Wallet, Plus, ArrowLeft, ExternalLink, X, ChevronRight } from "lucide-react";
 import { venueTypeLabel } from "@/lib/venues";
-import CardBookingBack from "@/components/showpilot/CardBookingBack";
+import CardBookingBack, { preloadPortal, SPACE_PAGE_BG } from "@/components/showpilot/CardBookingBack";
+import NightSky from "@/components/showpilot/NightSky";
 import Soundwave from "@/components/showpilot/Soundwave";
 import ColorPicker from "@/components/showpilot/ColorPicker";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,10 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
     }
   };
 
+  // Warm up the booking portal while the front shows (job 542), so flipping is instant.
+  const warmSeed = card && (card.entity_kind === "venue" || card.entity_kind === "artist" || ["venue", "manager", "band"].includes(card.account_type)) ? card.user_id || "pilot" : null;
+  useEffect(() => { if (warmSeed) preloadPortal(warmSeed); }, [warmSeed]);
+
   if (loading) {
     if (modal) return <CardPop onClose={onClose}><div className="w-6 h-6 border-2 border-[#8CFF3D]/30 border-t-[#8CFF3D] rounded-full animate-spin" /></CardPop>;
     return (
@@ -153,17 +158,19 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
 
   // Whose card this is (job 532): a venue, an act (artist / management), or
   // a tech. Venues' and acts' backs are a booking link, aimed at who'd use
-  // it: an act's card -> venues (and anyone signed out); a venue's card ->
-  // artists / managers (and anyone signed out). The owner sees it too, as
-  // others will. Everyone else, and techs' cards, keep the logbook.
+  // it: an act's card -> anyone (a venue, a promoter, another act booking
+  // support: job 542); a venue's card -> artists / managers (and anyone
+  // signed out). The owner sees it too, as others will. Techs' cards keep
+  // the logbook.
   const ownerKind = card.entity_kind === "venue" || card.account_type === "venue" ? "venue"
     : card.entity_kind === "artist" || card.account_type === "manager" || card.account_type === "band" ? "act" : "tech";
   const isOwn = !!currentUser && currentUser.id === card.user_id;
-  const viewerFits = !viewerType || (ownerKind === "act" ? viewerType === "venue" : viewerType === "manager" || viewerType === "band");
+  const viewerFits = !viewerType || ownerKind === "act" || viewerType === "manager" || viewerType === "band";
   const bookBack = ownerKind !== "tech" && (isOwn || viewerFits);
   const v = card.venue || {};
   const venueLine = [venueTypeLabel(v), v.capacity ? `cap ${v.capacity}` : "", [v.city, v.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const template = SOUNDWAVE_TEMPLATES[card.soundwave_template] || SOUNDWAVE_TEMPLATES.black;
+  const spaceBg = card.page_bg_image_url === SPACE_PAGE_BG;
 
   const body = (
     <>
@@ -364,14 +371,16 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center px-4 py-10"
-      style={{
+      className="min-h-screen flex flex-col items-center justify-center px-4 py-10 relative isolate"
+      style={spaceBg ? { backgroundColor: "#000" } : {
         backgroundColor: card.page_bg_color || "#0d0d0d",
         backgroundImage: card.page_bg_image_url ? `url(${card.page_bg_image_url})` : "url(/pilot-card-bg.png)",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
     >
+      {/* Space (job 542): the Showpilot sky, drifting stars and shooting stars. */}
+      {spaceBg && <div className="fixed inset-0 -z-10"><NightSky seed={`page-${card.user_id || "pilot"}`} dim={0.15} /></div>}
       <button
         onClick={() => goBack(backTo)}
         className="fixed top-5 left-5 z-30 p-2 rounded-full bg-black/30 backdrop-blur-sm text-white/70 hover:text-white transition-colors"

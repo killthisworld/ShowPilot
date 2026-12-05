@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hashString, seededRandom } from "@/lib/constellation";
 import portalMapUrl from "@/assets/portal-map.webp";
 import portalMap2Url from "@/assets/portal-map-2.webp";
@@ -21,6 +21,9 @@ import portalTiltUrl from "@/assets/portal-map-tilt.webp";
 // stars). Techs keep the logbook back and its three soundwave styles.
 export const PROFILE_BLUE = "#60A5FA";
 export const PROFILE_RED = "#F87171";
+// The page background behind a shared card can be Showpilot space (job 542):
+// stored as this in page_bg_image_url instead of a picture's address.
+export const SPACE_PAGE_BG = "showpilot:space";
 
 const BASE = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -71,8 +74,9 @@ const MAP = { x0: 0, x1: 330, y0: 20, y1: 220, rin: 2.5, rout: 18 };
 const RINGS = [{ slots: 22, at: 3.2, half: 0.45 }, { slots: 30, at: 5.5, half: 0.8 }, { slots: 38, at: 9, half: 1.2 }];
 const FALL_MS = 800;
 const SPIN = 0.7; // the inner gas goes round about every 8 seconds, the outer slower
-const NOISE_BINS = 96;
-const NOISE_N = 1024;
+const NOISE_BINS = 64;
+const NOISE_N = 512;
+const SKY_SCALE = 2.5; // the still sky is drawn once at this many pixels per board unit
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -185,9 +189,12 @@ function loadMap() {
 }
 
 // The owner's own disk: their key's arcs (on / off slots, as SkyKey makes
-// them) and the streaks of gas, both from the seed.
+// them) and the streaks of gas, both from the seed. Made once per seed.
+const diskCache = new Map();
 function ownerDisk(seedText) {
-  const base = hashString(seedText || "showpilot");
+  const key = seedText || "showpilot";
+  if (diskCache.has(key)) return diskCache.get(key);
+  const base = hashString(key);
   const slots = RINGS.map((ring, ri) => {
     const on = Array.from({ length: ring.slots }, (_, i) => seededRandom(base + ri * 997 + i * 31) > 0.38);
     on[0] = true;
@@ -199,21 +206,32 @@ function ownerDisk(seedText) {
   const noise = new Float32Array(NOISE_BINS * NOISE_N);
   const ease = (f) => f * f * (3 - 2 * f);
   [[6, 4, 1], [16, 10, 0.6], [40, 26, 0.35], [90, 50, 0.2]].forEach(([cu, cr, amp], o) => {
-    const lat = (j, b) => seededRandom(base + o * 104729 + b * 7919 + (j % cu) * 13);
+    const lat = new Float32Array((cr + 2) * cu);
+    for (let b = 0; b < cr + 2; b++) for (let j = 0; j < cu; j++) lat[b * cu + j] = seededRandom(base + o * 104729 + b * 7919 + j * 13);
     for (let b = 0; b < NOISE_BINS; b++) {
       const v = (b / (NOISE_BINS - 1)) * cr; const b0 = Math.floor(v); const fb = ease(v - b0);
+      const r0 = b0 * cu; const r1 = (b0 + 1) * cu;
       for (let k = 0; k < NOISE_N; k++) {
-        const u = (k / NOISE_N) * cu; const j = Math.floor(u); const fu = ease(u - j);
-        const a0 = lat(j, b0) * (1 - fu) + lat(j + 1, b0) * fu;
-        const a1 = lat(j, b0 + 1) * (1 - fu) + lat(j + 1, b0 + 1) * fu;
+        const u = (k / NOISE_N) * cu; const j = Math.floor(u); const fu = ease(u - j); const j1 = (j + 1) % cu;
+        const a0 = lat[r0 + j] * (1 - fu) + lat[r0 + j1] * fu;
+        const a1 = lat[r1 + j] * (1 - fu) + lat[r1 + j1] * fu;
         noise[b * NOISE_N + k] += amp * (a0 * (1 - fb) + a1 * fb);
       }
     }
   });
   let lo = Infinity; let hi = -Infinity;
-  noise.forEach((v) => { if (v < lo) lo = v; if (v > hi) hi = v; });
+  for (let i = 0; i < noise.length; i++) { const v = noise[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
   for (let i = 0; i < noise.length; i++) noise[i] = (noise[i] - lo) / (hi - lo || 1);
-  return { slots, noise };
+  const out = { slots, noise };
+  diskCache.set(key, out);
+  return out;
+}
+
+// Start loading the black hole before the card is flipped (the card's
+// front calls this), so the back is ready when it turns.
+export function preloadPortal(seed) {
+  const idle = typeof window !== "undefined" && window.requestIdleCallback ? window.requestIdleCallback : (f) => setTimeout(f, 200);
+  idle(() => { loadMap().catch(() => {}); if (seed) ownerDisk(seed); });
 }
 
 // Paint one frame of the disk into `px` (RGBA). t: how far it has turned.
@@ -331,45 +349,64 @@ function useSky(seedText) {
 }
 
 
-// The sky bent round the hole: the card's own sky (its SVG, drawn into a
-// canvas) seen through the traced map, so stars and clouds near the hole
-// smear into arcs. Fades out where the bending is too small to see. If the
-// browser won't let the sky be read back, the card simply goes without.
-async function bendSky(svgEl, map, cv, edge) {
+// The still sky (clouds and stars) drawn once into a picture, kept per card
+// and style: the SVG's cloud filters are slow to draw, so the card shows
+// this picture instead of the live SVG once it's ready.
+const skyPics = new Map();
+function skyPicture(svgEl, key) {
+  if (skyPics.has(key)) return skyPics.get(key);
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute("width", String(W * SKY_SCALE)); clone.setAttribute("height", String(H * SKY_SCALE));
+  clone.setAttribute("preserveAspectRatio", "none");
+  clone.removeAttribute("class"); clone.removeAttribute("style");
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
+  const p = loadImage(url).then((img) => {
+    // Rasterise now (an SVG picture can otherwise be redrawn at every paint).
+    const c = document.createElement("canvas");
+    c.width = W * SKY_SCALE; c.height = H * SKY_SCALE;
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    return c;
+  });
+  p.catch(() => { skyPics.delete(key); URL.revokeObjectURL(url); });
+  skyPics.set(key, p);
+  return p;
+}
+
+// The sky bent round the hole: the card's own sky seen through the traced
+// map, so stars and clouds near the hole smear into arcs. Fades out where
+// the bending is too small to see. Kept per card and style. If the browser
+// won't let the sky be read back, the card simply goes without.
+const bentSkies = new Map();
+function bendSky(pic, map, edge, key) {
+  if (bentSkies.has(key)) return bentSkies.get(key);
   const scale = map.w / (MAP.x1 - MAP.x0);
   const fw = Math.round(W * scale); const fh = Math.round(H * scale);
-  const clone = svgEl.cloneNode(true);
-  clone.setAttribute("width", String(fw)); clone.setAttribute("height", String(fh));
-  clone.setAttribute("preserveAspectRatio", "none");
-  clone.removeAttribute("class");
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
-  try {
-    const img = await loadImage(url);
-    const c = document.createElement("canvas");
-    c.width = fw; c.height = fh;
-    const x = c.getContext("2d", { willReadFrequently: true });
-    x.drawImage(img, 0, 0, fw, fh);
-    const src = x.getImageData(0, 0, fw, fh).data;
-    cv.width = map.w; cv.height = map.h;
-    const ctx = cv.getContext("2d");
-    const out = ctx.createImageData(map.w, map.h);
-    const d = out.data;
-    const fold = (v, n) => { v %= 2 * n; if (v < 0) v += 2 * n; return v < n ? v : 2 * n - 1 - v; };
-    for (let k = 0, n = map.skyIdx.length; k < n; k++) {
-      const i = map.skyIdx[k];
-      const sx = fold(Math.round(map.skyX[k] * scale), fw); const sy = fold(Math.round(map.skyY[k] * scale), fh);
-      const j = (sy * fw + sx) * 4; const o = i * 4;
-      // Right at the hole's edge the whole sky is squeezed into a thin band:
-      // dark on a dark card, the card's own colour on a light one (so the
-      // hole keeps a crisp edge).
-      const m = map.skyDim[k];
-      d[o] = edge[0] + (src[j] - edge[0]) * m; d[o + 1] = edge[1] + (src[j + 1] - edge[1]) * m; d[o + 2] = edge[2] + (src[j + 2] - edge[2]) * m;
-      d[o + 3] = Math.max(map.skyBend[k], 1 - m) * 255;
-    }
-    ctx.putImageData(out, 0, 0);
-  } finally {
-    URL.revokeObjectURL(url);
+  const c = document.createElement("canvas");
+  c.width = fw; c.height = fh;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(pic, 0, 0, fw, fh);
+  const src = x.getImageData(0, 0, fw, fh).data;
+  const outC = document.createElement("canvas");
+  outC.width = map.w; outC.height = map.h;
+  const ctx = outC.getContext("2d");
+  const out = ctx.createImageData(map.w, map.h);
+  const d = out.data;
+  const fold = (v, n) => { v %= 2 * n; if (v < 0) v += 2 * n; return v < n ? v : 2 * n - 1 - v; };
+  for (let k = 0, n = map.skyIdx.length; k < n; k++) {
+    const i = map.skyIdx[k];
+    const sx = fold(Math.round(map.skyX[k] * scale), fw); const sy = fold(Math.round(map.skyY[k] * scale), fh);
+    const j = (sy * fw + sx) * 4; const o = i * 4;
+    // Right at the hole's edge the whole sky is squeezed into a thin band:
+    // dark on a dark card, the card's own colour on a light one (so the
+    // hole keeps a crisp edge).
+    const m = map.skyDim[k];
+    d[o] = edge[0] + (src[j] - edge[0]) * m; d[o + 1] = edge[1] + (src[j + 1] - edge[1]) * m; d[o + 2] = edge[2] + (src[j + 2] - edge[2]) * m;
+    d[o + 3] = Math.max(map.skyBend[k], 1 - m) * 255;
   }
+  ctx.putImageData(out, 0, 0);
+  bentSkies.set(key, outC);
+  return outC;
 }
 
 // The moving sky, one frame at time t (seconds): twinkling stars (the
@@ -432,12 +469,14 @@ function drawLive(ctx, sky, L, t, still) {
 // arc pushed out from the hole, longer the closer it is to the ring, plus a
 // faint second image on the far side, inside the ring). The bending eases
 // off further out, where the card's own (unbent) stars take over.
-const STAR_SCALE = 3; // canvas pixels per board unit
+const STAR_SCALE = 2; // canvas pixels per board unit
 const STAR_OUT = 3.8; // bent out to this many hole radii
 function paintStars(sky, L, cv) {
-  cv.width = W * STAR_SCALE; cv.height = H * STAR_SCALE;
+  if (cv.width !== W * STAR_SCALE) { cv.width = W * STAR_SCALE; cv.height = H * STAR_SCALE; }
   const ctx = cv.getContext("2d");
-  ctx.scale(STAR_SCALE, STAR_SCALE);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(STAR_SCALE, 0, 0, STAR_SCALE, 0, 0);
   ctx.lineCap = "round";
   const tE = HOLE_R * 1.5; // the Einstein ring
   const all = [
@@ -481,7 +520,7 @@ function paintStars(sky, L, cv) {
 // gets out, a thin bright ring right at the hole's edge, brighter on the
 // side turning towards you. Drawn once.
 function paintRing(map, L, cv) {
-  cv.width = map.w; cv.height = map.h;
+  if (cv.width !== map.w) { cv.width = map.w; cv.height = map.h; }
   const ctx = cv.getContext("2d");
   const out = ctx.createImageData(map.w, map.h);
   const d = out.data;
@@ -501,7 +540,7 @@ function paintRing(map, L, cv) {
       const rho = Math.hypot(dx, dy) / HOLE_R;
       if (rho < 0.9 || rho > 1.6) continue;
       const side = 1 - 0.5 * (dx / (rho * HOLE_R)); // brighter on the left
-      const I = (2.4 * Math.exp(-(((rho - 1.025) / 0.025) ** 2)) + 0.12 * Math.exp(-(((rho - 1.06) / 0.06) ** 2))) * side;
+      const I = (1.8 * Math.exp(-(((rho - 1.03) / 0.035) ** 2)) + 0.12 * Math.exp(-(((rho - 1.06) / 0.06) ** 2))) * side;
       const o = (y * map.w + x) * 4;
       const a = (1 - Math.exp(-I * (L.dark ? 1.4 : 1))) * (1 - hide[y * map.w + x]);
       if (L.dark) {
@@ -550,6 +589,24 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
   const ringRef = useRef(null);
   const svgRef = useRef(null);
   const timers = useRef([]);
+  // The still sky as a picture, once it's drawn (until then the live SVG shows).
+  const skyKey = `${seed || "pilot"}|${kind}|${styleKey}`;
+  const [skyPic, setSkyPic] = useState(null);
+  const skyPicRef = useRef(null);
+  useLayoutEffect(() => {
+    let gone = false;
+    setSkyPic(null);
+    if (svgRef.current) {
+      skyPicture(svgRef.current, skyKey).then((c) => { if (!gone) setSkyPic({ key: skyKey, c }); }).catch(() => {});
+    }
+    return () => { gone = true; };
+  }, [skyKey]);
+  useLayoutEffect(() => {
+    const cv = skyPicRef.current;
+    if (!cv || !skyPic) return;
+    if (cv.width !== skyPic.c.width) { cv.width = skyPic.c.width; cv.height = skyPic.c.height; }
+    cv.getContext("2d").drawImage(skyPic.c, 0, 0);
+  }, [skyPic]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   // Paint the disk, and keep it turning while the card is on screen.
@@ -559,8 +616,11 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
     loadMap().then((map) => {
       const cv = canvasRef.current; const bl = bloomRef.current;
       if (!alive || !cv) return;
-      cv.width = map.w; cv.height = map.h;
-      if (bl) { bl.width = map.w; bl.height = map.h; }
+      if (cv.width !== map.w) { cv.width = map.w; cv.height = map.h; }
+      // The glow: the gas drawn small and stretched back up (soft, and far
+      // cheaper than blurring it every frame).
+      const bw = Math.round(map.w / 5); const bh = Math.round(map.h / 5);
+      if (bl && bl.width !== bw) { bl.width = bw; bl.height = bh; }
       const ctx = cv.getContext("2d");
       const bctx = bl?.getContext("2d");
       const frame = ctx.createImageData(map.w, map.h);
@@ -569,10 +629,24 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
       if (ringRef.current) paintRing(map, L, ringRef.current);
       if (starsRef.current) paintStars(sky, L, starsRef.current);
       const live = liveRef.current;
-      const lctx = live ? (live.width = W * STAR_SCALE, live.height = H * STAR_SCALE, live.getContext("2d")) : null;
+      if (live && live.width !== W * STAR_SCALE) { live.width = W * STAR_SCALE; live.height = H * STAR_SCALE; }
+      const lctx = live ? live.getContext("2d") : null;
       const skyStart = performance.now();
       if (lctx) drawLive(lctx, sky, L, 0, reduced);
-      if (skyRef.current && svgRef.current) bendSky(svgRef.current, map, skyRef.current, L.dark ? [0, 0, 0] : hexRgb(L.bg)).catch(() => {});
+      // The bent sky, from the still sky's picture (kept per card and style).
+      if (skyRef.current && svgRef.current) {
+        const key = skyKey;
+        skyPicture(svgRef.current, key).then((pic) => {
+          if (!alive || !skyRef.current) return;
+          let bent = null;
+          try { bent = bendSky(pic, map, L.dark ? [0, 0, 0] : hexRgb(L.bg), key); } catch { return; }
+          const sc = skyRef.current;
+          if (sc.width !== bent.width) { sc.width = bent.width; sc.height = bent.height; }
+          const sctx = sc.getContext("2d");
+          sctx.clearRect(0, 0, sc.width, sc.height);
+          sctx.drawImage(bent, 0, 0);
+        }).catch(() => {});
+      }
       let cost = 0; let frames = 0; let step = 1 / 24;
       const draw = () => {
         const t0 = performance.now();
@@ -582,7 +656,7 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
         cost += performance.now() - t0; frames++;
         if (frames === 20 && cost / frames > 12) step = 1 / 12;
         ctx.putImageData(frame, 0, 0);
-        if (bctx) { bctx.clearRect(0, 0, map.w, map.h); bctx.drawImage(cv, 0, 0); if (ringRef.current) bctx.drawImage(ringRef.current, 0, 0); }
+        if (bctx) { bctx.clearRect(0, 0, bw, bh); bctx.drawImage(cv, 0, 0, bw, bh); if (ringRef.current) bctx.drawImage(ringRef.current, 0, 0, bw, bh); }
       };
       draw();
       if (reduced) return;
@@ -605,7 +679,7 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
       }
     }).catch(() => {});
     return () => { alive = false; cancelAnimationFrame(raf); io?.disconnect(); };
-  }, [own, L, sky, reduced]);
+  }, [own, L, sky, reduced, skyKey]);
 
   const go = () => {
     if (!onClick || falling) return;
@@ -633,7 +707,9 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
       style={{ background: L.bg, borderColor: L.border }}
     >
       {/* Deep space: clouds and stars, drawn once. */}
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
+      {/* The still sky as a picture (once drawn; the SVG below shows until then). */}
+      <canvas ref={skyPicRef} aria-hidden="true" className="absolute inset-0 w-full h-full" style={{ visibility: skyPic && skyPic.key === skyKey ? "visible" : "hidden" }} />
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true" style={{ display: skyPic && skyPic.key === skyKey ? "none" : "block" }}>
         <defs>
           <filter id={`${id}n1`} x="0" y="0" width="100%" height="100%">
             <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="5" seed={sky.cloud} />
@@ -691,7 +767,7 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
         <canvas ref={skyRef} className="absolute" style={mapBox} />
         <canvas ref={starsRef} className="absolute inset-0 w-full h-full" />
         <span className="absolute rounded-full" style={{ left: pct(CX - 150, W), top: pct(CY - 70, H), width: pct(300, W), height: pct(140, H), background: `radial-gradient(closest-side, ${L.dark ? L.disk : "#000000"}${L.dark ? "22" : "10"}, transparent)` }} />
-        <canvas ref={bloomRef} className="absolute" style={{ ...mapBox, filter: "blur(1.4cqw)", opacity: L.dark ? 0.5 : 0.3, mixBlendMode: L.dark ? "screen" : "multiply" }} />
+        <canvas ref={bloomRef} className="absolute" style={{ ...mapBox, opacity: L.dark ? 0.55 : 0.3, mixBlendMode: L.dark ? "screen" : "multiply" }} />
         <canvas ref={ringRef} className="absolute" style={mapBox} />
         <canvas ref={canvasRef} className="absolute" style={mapBox} />
         {/* Falling in: a smooth black disc over the hole, so it stays round as it grows. */}
@@ -708,7 +784,7 @@ export default function CardBookingBack({ kind, style, seed, name, onClick, titl
         </span>
         <span
           className="block uppercase"
-          style={{ fontFamily: "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif", color: L.book, fontSize: "15.1cqw", lineHeight: 0.84, letterSpacing: "0.005em", marginTop: "2.6cqw", fontWeight: 800, textShadow: L.glow ? `0 0 7cqw ${L.glow}55` : `0 0 6cqw ${L.bg}` }}
+          style={{ fontFamily: "'Barlow Condensed', 'Avenir Next Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif-condensed, sans-serif", color: L.book, fontSize: "15.1cqw", lineHeight: 0.84, letterSpacing: "0.005em", marginTop: "2.6cqw", fontWeight: 800, textShadow: L.glow ? `0 0 7cqw ${L.glow}55` : `0 0 6cqw ${L.bg}` }}
         >
           <span className="block whitespace-nowrap">Book</span>
           <span className="block whitespace-nowrap">a date</span>

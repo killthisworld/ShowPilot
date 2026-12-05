@@ -16,7 +16,9 @@ import {
 } from "@/components/showpilot/OfferFields";
 import { useGoBack } from "@/lib/navHistory";
 
-// A venue sends first (job 348): it builds an offer as a web (dates with
+// A venue sends first (job 348): it builds an offer as a web. Anyone can
+// (job 542): a promoter, a manager booking support, an act's card tapped
+// from a feed; they name the venue in its centre. It (dates with
 // times, the deal, room, hospitality, logistics, files) and sends it to an
 // act. The venue itself is the centre (job 385): its picture, name, where it
 // is, about the room and its digital card; the act's name goes in Send to. The act answers with the dates that work and its own
@@ -237,13 +239,6 @@ export default function VenueOffer() {
 
   if (isLoadingAuth || !user || loading) {
     return <div className="min-h-screen bg-[#05060d] flex items-center justify-center"><div className="w-6 h-6 border-2 border-[#60A5FA]/30 border-t-[#60A5FA] rounded-full animate-spin" /></div>;
-  }
-  if (me && me.account_type && me.account_type !== "venue") {
-    return (
-      <IntakeSent seed="offer" title="Offers are for venues" line="A venue builds an offer for an act. Acts and managers book a date from Bookings.">
-        <a href="/bookings" className={`mt-6 ${btn}`} style={{ background: BLUE, color: "#0d0d0d" }}>Go to Bookings</a>
-      </IntakeSent>
-    );
   }
 
   // Offer dates with offer templates saved: pick one, or start fresh (job 432; named, job 434).

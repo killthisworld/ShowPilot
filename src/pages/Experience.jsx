@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { User, Mail, Phone, Briefcase, Check, Star, LogOut, Users, Trash2, RotateCw, Share2, Wallet, Plus, Music, Building2, MapPin, CalendarDays, Pencil, ArrowLeft, Upload, X, ChevronLeft, ChevronRight, Eye, ExternalLink } from "lucide-react";
+import { User, Mail, Phone, Briefcase, Check, Star, LogOut, Users, Trash2, RotateCw, Share2, Wallet, Plus, Music, Building2, MapPin, CalendarDays, Pencil, ArrowLeft, Upload, X, ChevronLeft, ChevronRight, Eye, ExternalLink, Sparkles } from "lucide-react";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import BandBottomTabs from "@/components/showpilot/BandBottomTabs";
 import ColorPicker from "@/components/showpilot/ColorPicker";
@@ -23,7 +23,7 @@ import StarSummary from "@/components/showpilot/StarSummary";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import { useVenues, venueTypeLabel } from "@/lib/venues";
-import CardBookingBack, { waveStyles, waveStyleKey, HorizonSwatch } from "@/components/showpilot/CardBookingBack";
+import CardBookingBack, { waveStyles, waveStyleKey, HorizonSwatch, SPACE_PAGE_BG, preloadPortal } from "@/components/showpilot/CardBookingBack";
 import { useActs } from "@/lib/acts";
 import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
@@ -184,6 +184,9 @@ export default function Cockpit({ embedded = false } = {}) {
     setSavedToast(msg);
     setTimeout(() => setSavedToast(""), 1000);
   };
+
+  // Warm up the booking portal so flipping the card to its back is instant (job 542).
+  useEffect(() => { preloadPortal(user?.id || "pilot"); }, [user?.id]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUser(data?.user || null));
@@ -965,15 +968,24 @@ export default function Cockpit({ embedded = false } = {}) {
                   <div className="flex items-center gap-2 mb-2">
                     <ColorPicker value={draft.page_bg_color || "#0d0d0d"} onChange={(c) => update("page_bg_color", c)} label="Color" />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {/* Space (job 542): the Showpilot sky with drifting and shooting stars. */}
+                    <button
+                      type="button"
+                      onClick={() => update("page_bg_image_url", draft.page_bg_image_url === SPACE_PAGE_BG ? "" : SPACE_PAGE_BG)}
+                      aria-pressed={draft.page_bg_image_url === SPACE_PAGE_BG}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg border flex items-center gap-1.5 ${draft.page_bg_image_url === SPACE_PAGE_BG ? "bg-white text-black border-white" : "text-white/80 border-white/25 hover:bg-white/10"}`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />Space
+                    </button>
                     <button
                       type="button"
                       onClick={() => pageBgInputRef.current?.click()}
                       className="text-xs font-semibold text-[#8CFF3D] hover:bg-[#8CFF3D]/10 px-3 py-1.5 rounded-lg border border-[#8CFF3D]/30"
                     >
-                      {draft.page_bg_image_url ? "Change Image" : "Upload Image"}
+                      {draft.page_bg_image_url && draft.page_bg_image_url !== SPACE_PAGE_BG ? "Change Image" : "Upload Image"}
                     </button>
-                    {draft.page_bg_image_url && (
+                    {draft.page_bg_image_url && draft.page_bg_image_url !== SPACE_PAGE_BG && (
                       <button
                         type="button"
                         onClick={() => update("page_bg_image_url", "")}

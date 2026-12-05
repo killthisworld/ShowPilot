@@ -1,7 +1,7 @@
 """Ray-trace a Schwarzschild black hole with a thin disk, once (job 537).
 
 Makes src/assets/portal-map.webp (and -2.webp), the shape of the black hole on the back of
-a venue's or an act's card (CardBookingBack). Run: python3 scripts/trace-portal-map.py 4 src/assets/portal-map.webp
+a venue's or an act's card (CardBookingBack). Run: python3 scripts/trace-portal-map.py 2 src/assets/portal-map.webp 4
 (about 6 minutes)
 
 Output: five maps (portal-map.webp, -2.webp, -sky.webp, -back.webp and -tilt.webp) for the hole's
