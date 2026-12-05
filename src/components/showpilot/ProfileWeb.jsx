@@ -107,7 +107,7 @@ const CORNERS = [[9, 9], [91, 9], [9, 91], [91, 91]];
 
 export default function ProfileWeb({
   color, title, sub, tabs = [], activeKey, onPick, dcas = [], onBack, leaving = false, home = null,
-  imageUrl = "", photoControl = null,
+  imageUrl = "", photoControl = null, emptySlots = true,
 }) {
   // imageUrl: the profile's own picture on this event (job 147), behind its
   // title in the center. photoControl: a button to change it, pinned to the
@@ -220,6 +220,9 @@ export default function ProfileWeb({
             );
           }
           const d = at[i];
+          // emptySlots: false (job 549) - no "+ Feature" boxes for someone
+          // who can only view this web.
+          if (!d && !emptySlots) return null;
           if (!d) {
             return (
               <span

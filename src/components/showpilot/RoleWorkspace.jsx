@@ -58,7 +58,7 @@ const ROLE_COLOR = { venue: "#60A5FA", manager: "#F87171", band: "#F87171", engi
 // An icon for each page of a profile (job 168), by page key.
 const PAGE_ICONS = {
   address: MapPin, load_in: Truck, schedule: Clock, wifi_power: Wifi, house_gear: Speaker,
-  hospitality: Coffee, documents: FileText, deal: Handshake, link_email: Mail, replies: MessagesSquare, task_presets: ListChecks, advance: CalendarClock, advance_sched: CalendarClock, requests: MessageSquare, paperwork: FileSignature,
+  hospitality: Coffee, documents: FileText, deal: Handshake, link_email: Mail, replies: MessagesSquare, task_presets: ListChecks, advance: CalendarClock, advance_sched: CalendarClock, requests: MessageSquare, contact: UserRound, paperwork: FileSignature,
   contact: UserRound, lineup: ListOrdered, advance: ListChecks, travel: Plane, guests: Ticket,
   merch: Shirt, audio: SlidersHorizontal, lighting: Lightbulb, event_link: Link2, setlist: ListMusic,
 };
@@ -301,6 +301,12 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     return { ...(info || {}), contact_name: t.name, contact_phone: t.phone || "", contact_email: t.email || "", photo: t.photo || "" };
   };
   const eiRaw = gig.engineer_info || {};
+  // A venue / artist / manager looking at the Audio / Lighting web (job 549):
+  // they get Contact and Requests, not the tech's own pages.
+  const TECH_ROLES = ["engineer", "lighting"];
+  const viewerIsTech = (p.permissions?.my_roles || []).some((r) => TECH_ROLES.includes(r))
+    || (!!p.permissions?.is_owner && TECH_ROLES.includes(p.permissions?.owner_account_type));
+  const outsideTech = role === "engineer" && !template && !!p.permissions && !viewerIsTech;
   const ei = { ...eiRaw, audio: withTech(eiRaw.audio, tp.audio), lighting: eiRaw.lighting?.same_as_audio ? eiRaw.lighting : withTech(eiRaw.lighting, tp.lighting) };
 
   // Business page (job 104, 116): Paperwork, with the deal inside it. Only
@@ -649,14 +655,106 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
         ),
       };
     };
+    if (outsideTech) return [contactTab(canAssign), answerRequestsTab()];
     return [
       crewTab("audio", "Audio engineer", "Who is on sound"),
       crewTab("lighting", "Lighting tech", "Who is on lights"),
       requestsTab("engineer"),
     ];
   };
+  // Contact (job 549): who's on sound / lights, as their digital card when
+  // they connected it, else their name with call, text and email.
+  const contactTab = (canAssign) => {
+    const same = !!ei.lighting?.same_as_audio;
+    const slots = [["audio", same ? "Sound + lights" : "Sound"], ...(same ? [] : [["lighting", "Lights"]])];
+    const filled = slots.filter(([k]) => ei[k]?.contact_name || ei[k]?.contact_phone || ei[k]?.contact_email);
+    return {
+      key: "contact", label: "Contact",
+      summary: filled.length ? filled.map(([k]) => ei[k].contact_name).filter(Boolean).join(" · ") || "On the event" : "No one yet",
+      state: filled.length ? "done" : "empty",
+      render: () => (
+        <div className="flex flex-col gap-4">
+          {slots.map(([k, label]) => {
+            const info = ei[k] || {};
+            const who = info.contact_name || info.contact_phone || info.contact_email;
+            const cardOn = !!info.card_user_id && (!!info.card_share_token || info.card_user_id === p.user?.id);
+            const tel = String(info.contact_phone || "").replace(/[^0-9+]/g, "");
+            return (
+              <div key={k} className="flex flex-col gap-2">
+                <span className="text-[11px] tracking-[0.12em] text-white/45" style={{ fontFamily: SCENE_MONO }}>{label.toUpperCase()}</span>
+                {!who ? (
+                  <p className="m-0 text-[14px] text-white/40">No one on {k === "audio" ? "sound" : "lights"} yet.</p>
+                ) : cardOn ? (
+                  <TechDigitalCard token={info.card_share_token} userId={info.card_user_id} me={p.user?.id} />
+                ) : (
+                  <div className="flex items-center gap-3 rounded-[12px] bg-[#0b0b0b] border border-[#232323] p-2.5">
+                    <span className="w-11 h-11 shrink-0 rounded-full overflow-hidden bg-[#1a1a1a] flex items-center justify-center" style={{ border: `2px solid ${color}` }}>
+                      {info.photo ? <img src={info.photo} alt="" className="w-full h-full object-cover" /> : <UserRound className="w-5 h-5" style={{ color }} />}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[15.5px] font-semibold text-white truncate">{info.contact_name || "On the event"}</span>
+                      <span className="block text-[12.5px] text-white/50 truncate">{[info.contact_phone, info.contact_email].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span className="shrink-0 flex gap-1.5">
+                      {tel && <a href={`tel:${tel}`} aria-label={`Call ${info.contact_name || ""}`} className="w-10 h-10 rounded-full border flex items-center justify-center" style={{ borderColor: color + "66", color }}><Phone className="w-4 h-4" /></a>}
+                      {tel && <a href={`sms:${tel}`} aria-label={`Text ${info.contact_name || ""}`} className="w-10 h-10 rounded-full border flex items-center justify-center" style={{ borderColor: color + "66", color }}><MessageSquare className="w-4 h-4" /></a>}
+                      {info.contact_email && <a href={`mailto:${info.contact_email}`} aria-label={`Email ${info.contact_name || ""}`} className="w-10 h-10 rounded-full border flex items-center justify-center" style={{ borderColor: color + "66", color }}><Mail className="w-4 h-4" /></a>}
+                    </span>
+                  </div>
+                )}
+                {canAssign && !who && (
+                  <TechAssign role={k} info={info} token={p.token} editable={false} color={color}
+                    onSaved={(next) => Object.entries((next || {})[k] || {}).forEach(([kk, v]) => p.updateEngineerRole(k, kk, v))} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ),
+    };
+  };
+  // Requests (job 549): what the techs asked for, answered in one tap.
+  const [answered, setAnswered] = useState({});
+  const answer = async (id, status) => {
+    setAnswered((a) => ({ ...a, [id]: status }));
+    const { error } = await supabase.rpc("answer_show_requirement", { p_token: p.token, p_requirement_id: id, p_status: status });
+    if (error) { console.error(error); setAnswered((a) => { const n = { ...a }; delete n[id]; return n; }); }
+  };
+  const answerRequestsTab = () => {
+    const list = reqs("engineer").map((r) => (answered[r.id] ? { ...r, status: answered[r.id] } : r));
+    const open = list.filter((r) => r.status !== "confirmed").length;
+    return {
+      key: "requests", label: "Requests",
+      summary: list.length ? `${open} open · ${list.length - open} settled` : "Nothing asked yet",
+      state: list.length === 0 ? "empty" : open ? "partial" : "done",
+      render: () => (
+        <div className="flex flex-col gap-2">
+          {list.length === 0 && <p className="m-0 text-[14px] text-white/40">Sound and lights haven't asked for anything yet.</p>}
+          {list.map((r) => (
+            <div key={r.id} className="flex items-center gap-2 rounded-[12px] bg-[#0b0b0b] border border-[#232323] px-3 py-2.5">
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] text-white">{r.name}</span>
+                {r.value && <span className="block text-[12.5px] text-white/50">{r.value}</span>}
+              </span>
+              {r.status === "confirmed" ? (
+                <span className="shrink-0 h-8 px-3 rounded-full border text-[12.5px] font-bold inline-flex items-center gap-1" style={{ borderColor: G + "66", color: G }}><Check className="w-3.5 h-3.5" />Settled</span>
+              ) : (
+                <>
+                  {r.status === "conflict" && <span className="shrink-0 text-[12px] font-semibold text-[#F87171]">Can't</span>}
+                  <button type="button" onClick={() => answer(r.id, "confirmed")} className="shrink-0 h-8 px-3 rounded-full text-[12.5px] font-bold" style={{ background: G, color: "#0d0d0d" }}>Got it</button>
+                  {r.status !== "conflict" && <button type="button" onClick={() => answer(r.id, "conflict")} className="shrink-0 h-8 px-3 rounded-full border border-[#333] text-[12.5px] font-bold text-white/75">Can't</button>}
+                </>
+              )}
+            </div>
+          ))}
+          {list.length > 0 && <p className="m-0 mt-1 text-[12.5px] text-white/45">Anything to talk through goes to the event chat.</p>}
+        </div>
+      ),
+    };
+  };
   const engineerTabsFor = (which) => {
     const all = engineerTabs();
+    if (outsideTech) return all; // Contact + Requests (job 549)
     return all.filter((t) => t.key === which || t.key === "requests");
   };
   const engineerSide = () => {
@@ -1085,7 +1183,9 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       // Schedule is a feature box in the web's corner on every profile (job
       // 212): the venue's own Schedule & curfew page moves there; everyone
       // else gets the event's run of show, read-only.
-      if (list.some((t) => t.key === "schedule")) {
+      if (outsideTech) {
+        // No Schedule on the Audio / Lighting web for venues and acts (job 549).
+      } else if (list.some((t) => t.key === "schedule")) {
         list = list.map((t) => (t.key === "schedule" ? { ...t, feature: true } : t));
       } else {
         const run = buildRunOfShow(gig);
@@ -1102,7 +1202,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     // The pages' render() reads p (e.g. which acts are expanded), so the
     // list is rebuilt when those change too (job 148: the Members dropdown).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [role, combined, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable]
+    [role, combined, gig, ed, p.canEdit, lineupEd, biz, p.expandedBands, p.iemMonitorColors, advRows, advKey, stageEditable, answered, outsideTech]
   );
   const [active, setActiveRaw] = useState(initialTab || null);
   // Several acts (job 494): the Artist / Management web opens a web of the
@@ -1430,7 +1530,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     // Stage plot (job 278): the Audio web's bottom right corner opens the
     // acts' full stage plot page.
     role === "engineer" && !template && (stageEditable || (gig.bands || []).some(hasStagePlot))
-      ? { key: "stage", label: "Stage plot", color: G, corner: 3, icon: <StageIcon className="w-full h-full" />, onClick: () => setStageAt(0) } : null,
+      ? { key: "stage", label: "Stage plot", color: G, corner: outsideTech ? 1 : 3, icon: <StageIcon className="w-full h-full" />, onClick: () => setStageAt(0) } : null,
   ].filter(Boolean);
 
   // Mark as done (job 148): on every page you can edit. Done pages light up
@@ -1509,6 +1609,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             home={{ title: gig.event_name || gig.band_name, imageUrl: homeIcon || gig.icon_url, eventType: gig.event_type, onClick: onBack }}
             imageUrl={webImage}
             photoControl={webPhotoCtl}
+            emptySlots={!outsideTech}
           />,
           webSlot
         )
@@ -1603,7 +1704,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
               </button>
             )}
           </div>
-          {blockOpen && role === "engineer" && !ed && !template ? (
+          {blockOpen && role === "engineer" && !ed && !template && !outsideTech ? (
             // Everyone else on the event sees the techs as their cards (or
             // their name and number when no card is connected); the tech's
             // own work stays on the tech's page (Jay, Dec 4, job 539).
@@ -1630,7 +1731,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                     </button>
                     {on && (
                       <div className="px-3.5 pb-3.5 flex flex-col gap-4 min-w-0 overflow-x-auto pt-2 -mt-2">
-                        {t.key === "tasks" || t.key === "house_gear" ? t.render() : <fieldset disabled={!ed} className="contents">{t.render()}</fieldset>}
+                        {t.key === "tasks" || t.key === "house_gear" || outsideTech ? t.render() : <fieldset disabled={!ed} className="contents">{t.render()}</fieldset>}
                       </div>
                     )}
                   </div>
@@ -1666,6 +1767,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             home={{ title: gig.event_name || gig.band_name, imageUrl: homeIcon || gig.icon_url, eventType: gig.event_type, onClick: onBack }}
             imageUrl={webImage}
             photoControl={webPhotoCtl}
+            emptySlots={!outsideTech}
           />,
           webSlot
         )

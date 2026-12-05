@@ -936,7 +936,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
             <>
               <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: selectedNode.style.color }} />
               <span className="text-white font-semibold text-base truncate">{SECTION_LABELS[selectedRole]}</span>
-              <SideSwitch node={selectedNode} selectedRole={selectedRole} selectRole={selectRole} />
+              <SideSwitch node={selectedNode} selectedRole={selectedRole} selectRole={selectRole} permissions={permissions} />
               <span className="text-white/30 text-xs shrink-0 ml-auto">
                 {selectedNode.claimed ? "Claimed" : selectedNode.invited ? "Invited" : "Not invited"} · {selectedNode.percent}%
               </span>
@@ -1847,8 +1847,13 @@ function RoleTaskList({ tasks, editable, onComplete, onOpen, userId }) {
 
 // Audio | Lighting, or Artist | Management, at the top of an opened circle
 // (job 340). Only drawn when the circle has more than one side.
-function SideSwitch({ node, selectedRole, selectRole }) {
+function SideSwitch({ node, selectedRole, selectRole, permissions = null }) {
   if (!node || node.sides.length < 2) return null;
+  // No Audio / Lighting swap for venues and acts (job 549): both are in one
+  // web for them (Contact, Requests).
+  const tech = (permissions?.my_roles || []).some((r) => r === "engineer" || r === "lighting")
+    || (!!permissions?.is_owner && ["engineer", "lighting"].includes(permissions?.owner_account_type));
+  if (permissions && !tech && node.sides.includes("lighting")) return null;
   return (
     <div role="tablist" aria-label={`${node.label} sides`} className="flex items-center gap-1 shrink-0 p-0.5 rounded-lg bg-[#0d0d0d] border border-[#262626]">
       {node.sides.map((r) => {
@@ -2201,7 +2206,7 @@ function DesktopGigWeb({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: selectedNode.style.color }} />
                     <span className="flex-1 min-w-0 text-white font-bold text-2xl leading-tight truncate">{SECTION_LABELS[selectedRole]}</span>
-                    <SideSwitch node={selectedNode} selectedRole={selectedRole} selectRole={selectRole} />
+                    <SideSwitch node={selectedNode} selectedRole={selectedRole} selectRole={selectRole} permissions={permissions} />
                     {/* The open profile's page status, Mark as done and SAVE land here (job 169). */}
                     <div ref={setHeadSlot} className="shrink-0 flex items-center gap-2.5" />
                   </div>
