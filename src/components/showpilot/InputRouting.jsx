@@ -101,9 +101,69 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
       .filter((p) => p.color && !seen.has(p.color.toUpperCase()) && seen.add(p.color.toUpperCase()));
   }, [colors, custom]);
   const paintPicked = (c) => { put({ ...r, rows: r.rows.map((x) => (picked.includes(x.id) ? { ...x, color: c } : x)) }); setPicked([]); };
-  // Channel numbers are given when adding an input (job 565): a tap on the
-  // number only selects it; no holding or dragging.
-  const shownRows = r?.rows || [];
+  // Hold a channel's number (job 566): a dotted outline appears and the
+  // channel can be dragged to a new place; tapping it again, or anywhere
+  // outside it, ends that. A plain tap still selects it for a color.
+  const [moving, setMoving] = useState(null); // the channel in move mode
+  const [drag, setDrag] = useState(null); // { id, from, to } while dragging
+  const holdRef = useRef(null);
+  const dragFrom = (e, id, from) => {
+    const rows = [...listRef.current.querySelectorAll("[data-row]")];
+    const tops = rows.map((el) => el.getBoundingClientRect());
+    const y0 = e.clientY;
+    let moved = false;
+    const move = (ev) => {
+      if (!moved && Math.abs(ev.clientY - y0) < 6) return;
+      moved = true;
+      let to = tops.findIndex((b) => ev.clientY < b.top + b.height / 2);
+      if (to < 0) to = tops.length - 1;
+      setDrag({ id, from, to });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setDrag((d) => {
+        if (d && d.to !== d.from) { const list = [...r.rows]; const [it] = list.splice(d.from, 1); const { ch, ...m } = it; list.splice(d.to, 0, m); put({ ...r, rows: list }); }
+        return null;
+      });
+      if (!moved) setMoving(null); // tapped it again: done moving
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+  const numDown = (e, id, from) => {
+    e.stopPropagation();
+    if (moving === id) { e.preventDefault(); dragFrom(e, id, from); return; }
+    const held = { done: false };
+    holdRef.current = held;
+    const t = setTimeout(() => {
+      held.done = true;
+      setPicked((l) => l.filter((x) => x !== id));
+      setMoving(id);
+      try { navigator.vibrate?.(15); } catch { /* fine */ }
+      dragFrom(e, id, from);
+    }, 380);
+    const cancel = () => { clearTimeout(t); window.removeEventListener("pointerup", cancel); window.removeEventListener("pointercancel", cancel); };
+    window.addEventListener("pointerup", cancel);
+    window.addEventListener("pointercancel", cancel);
+  };
+  const numClick = (id) => {
+    if (holdRef.current?.done) { holdRef.current = null; return; } // that was a hold
+    if (moving) { setMoving(null); return; }
+    togglePick(id);
+  };
+  // A tap anywhere outside the moving channel ends move mode.
+  useEffect(() => {
+    if (!moving) return undefined;
+    const off = (e) => { if (!e.target.closest?.(`[data-row-id="${moving}"]`)) setMoving(null); };
+    window.addEventListener("pointerdown", off, true);
+    return () => window.removeEventListener("pointerdown", off, true);
+  }, [moving]);
+  const shownRows = r?.rows ? (drag ? (() => { const l = [...r.rows]; const [it] = l.splice(drag.from, 1); l.splice(drag.to, 0, it); return l; })() : r.rows) : [];
+  // While typing (the keyboard is up), the color bar steps aside (job 566).
+  const [typing, setTyping] = useState(false);
 
   // Who hears what, by name; tap a name to move them to the other side.
   const people = members.map((m, i) => ({ m, name: (m.name || "").trim() || `Member ${i + 1}`, look: memberLook(m, getInstruments, colors) }));
@@ -178,12 +238,13 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
               const soft = ink === "#ffffff" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.14)";
               const mic = x.mic || "";
               return (
-                <div key={x.id} data-row>
+                <div key={x.id} data-row data-row-id={x.id} onFocus={(e) => setTyping(e.target.tagName === "INPUT")} onBlur={() => setTyping(false)}>
                   <SwipeRemove onRemove={() => removeRow(x.id)} label={`channel ${n}`} actionLabel="Delete">
                     <div className="grid items-stretch min-h-[46px] rounded-xl overflow-hidden"
-                      style={{ gridTemplateColumns: "58px minmax(0,1fr) 96px 46px", background: col, color: ink }}>
-                      <button type="button" onClick={() => togglePick(x.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Channel ${n}: tap to select`} aria-pressed={picked.includes(x.id)}
-                        className="flex items-center justify-center text-[16px] font-bold select-none bg-[#0d0d0d] rounded-l-xl"
+                      style={{ gridTemplateColumns: "58px minmax(0,1fr) 96px 46px", background: col, color: ink, outline: moving === x.id ? "2.5px dashed #fff" : "none", outlineOffset: -3, opacity: drag && drag.id !== x.id ? 0.8 : 1 }}>
+                      <button type="button" onClick={() => numClick(x.id)} onPointerDown={(e) => numDown(e, x.id, i)} onContextMenu={(e) => e.preventDefault()}
+                        aria-label={moving === x.id ? `Channel ${n}: drag to move, tap when done` : `Channel ${n}: tap to select, hold to move`} aria-pressed={picked.includes(x.id)}
+                        className="flex items-center justify-center text-[16px] font-bold select-none touch-none bg-[#0d0d0d] rounded-l-xl"
                         style={{ ...mono, color: col === "#3F3F46" ? "#fff" : col, boxShadow: picked.includes(x.id) ? `inset 0 0 0 2.5px ${G}` : "none" }}>{n}</button>
                       <input value={x.input} onChange={(e) => setRow(x.id, { input: e.target.value.slice(0, 40) })} placeholder="Input" aria-label={`Channel ${n} input`}
                         className="min-w-0 bg-transparent px-2.5 text-[15px] font-bold focus:outline-none" style={{ color: ink, caretColor: ink }} />
@@ -200,7 +261,7 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
             }); })()}
             {!shownRows.length && <p className="p-3 text-[13px] text-white/45">No inputs yet. Add one below.</p>}
           </div>
-          {picked.length > 0 && createPortal(
+          {picked.length > 0 && !typing && createPortal(
             <div className="fixed inset-x-0 bottom-0 z-[85] bg-[#141414] border-t border-[#2a2a2a] px-3 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] flex flex-col gap-2.5" style={{ boxShadow: "0 -12px 30px rgba(0,0,0,0.6)" }} role="group" aria-label="Color for the selected channels">
               <div className="flex items-center gap-2 max-w-[640px] mx-auto w-full">
                 <span className="text-[13.5px] font-semibold" style={{ color: G }}>{picked.length} channel{picked.length === 1 ? "" : "s"} selected</span>
