@@ -2,9 +2,8 @@
 <!-- The showpilot.space link-preview picture (public/og-card.jpg, 1200x630).
      Rebuild: python3 scripts/build-og-card.py (renders this page with Playwright).
      Jay, Dec 4: the icon itself (no app-icon box) on dark space with
-     SHOWPILOT under it, a black hole peeking in from the side, like the back
-     of the non-tech digital cards, and "We're on the horizon of a new
-     industry standard." -->
+     SHOWPILOT under it, and a black hole's event horizon peeking in from
+     the side, like the back of the non-tech digital cards. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -14,7 +13,7 @@
   html, body { margin: 0; background: #020309; }
   #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #020309; }
   canvas { position: absolute; inset: 0; }
-  .brand { position: absolute; left: 0; width: 820px; top: 62px; display: flex; flex-direction: column; align-items: center; }
+  .brand { position: absolute; left: 0; width: 800px; top: 92px; display: flex; flex-direction: column; align-items: center; }
   .icon { position: static; width: 300px; height: 300px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
   .name { margin-top: -46px; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
   .name b { color: #8CFF3D; font-weight: 700; }
@@ -27,7 +26,6 @@
   <div class="brand">
     <canvas id="icon" class="icon" width="512" height="512"></canvas>
     <div class="name">SHOW<b>PILOT</b></div>
-    <div class="line">We're on the horizon of a new industry standard.</div>
   </div>
 </div>
 <script>
@@ -39,35 +37,55 @@
     c.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.6})`;
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   }
-  // The black hole, past the right edge: only its left side shows, like the
-  // horizon of something bigger.
-  const cx = 1300, cy = 315, R = 230, tilt = -0.14;
-  // Wide soft glow.
-  let g = c.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 2.6);
-  g.addColorStop(0, "rgba(140,255,61,0.32)"); g.addColorStop(0.3, "rgba(140,255,61,0.12)"); g.addColorStop(1, "rgba(140,255,61,0)");
+  // The black hole, past the right edge: an event horizon like the famous
+  // renders: a black shadow, a thin photon ring hugging it, the accretion
+  // disk crossing in front, and the far side of the disk bent up over the
+  // top (and a thinner image under the bottom) by the gravity.
+  const cx = 1160, cy = 318, R = 172;
+  const T = (a) => `rgba(255,252,240,${a})`, W = (a) => `rgba(255,232,190,${a})`, L = (a) => `rgba(140,255,61,${a})`;
+  // Soft glow all round.
+  let g = c.createRadialGradient(cx, cy, R, cx, cy, R * 3.2);
+  g.addColorStop(0, L(0.22)); g.addColorStop(0.35, L(0.08)); g.addColorStop(1, L(0));
   c.fillStyle = g; c.fillRect(0, 0, 1200, 630);
-  // The disk, far side (behind the hole): a soft bright band.
-  const band = (front) => {
-    c.save(); c.translate(cx, cy); c.rotate(tilt); c.scale(1, 0.17);
-    const bg = c.createRadialGradient(0, 0, R * 1.02, 0, 0, R * 2.5);
-    bg.addColorStop(0, "rgba(245,255,230,0.95)"); bg.addColorStop(0.18, "rgba(200,255,150,0.7)");
-    bg.addColorStop(0.5, "rgba(140,255,61,0.25)"); bg.addColorStop(1, "rgba(140,255,61,0)");
-    c.fillStyle = bg;
-    c.beginPath();
-    if (front) { c.rect(-R * 3, -2, R * 6, R * 3); } else { c.rect(-R * 3, -R * 3, R * 6, R * 3 + 2); }
-    c.clip();
-    c.beginPath(); c.arc(0, 0, R * 2.5, 0, Math.PI * 2); c.arc(0, 0, R * 1.0, 0, Math.PI * 2, true); c.fill();
+  // A ring of light with soft edges between two radii, from angle a0 to a1.
+  const ring = (r0, r1, a0, a1, inner, mid, outer, sy = 1) => {
+    c.save(); c.translate(cx, cy); c.scale(1, sy);
+    const rg = c.createRadialGradient(0, 0, r0, 0, 0, r1);
+    rg.addColorStop(0, inner); rg.addColorStop(0.35, mid); rg.addColorStop(1, outer);
+    c.fillStyle = rg;
+    c.beginPath(); c.arc(0, 0, r1, a0, a1); c.arc(0, 0, r0, a1, a0, true); c.closePath(); c.fill();
     c.restore();
   };
-  band(false);
-  // Lensed light: a glowing ring hugging the hole.
-  g = c.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 1.22);
-  g.addColorStop(0, "rgba(240,255,225,0.95)"); g.addColorStop(0.25, "rgba(190,255,140,0.55)"); g.addColorStop(1, "rgba(140,255,61,0)");
-  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.22, 0, Math.PI * 2); c.fill();
-  // The hole.
+  // The disk: a flat band. Far half first (behind), near half last (in front).
+  const disk = (front) => {
+    c.save(); c.translate(cx, cy); c.rotate(-0.06); c.scale(1, 0.22);
+    const dg = c.createRadialGradient(0, 0, R * 1.05, 0, 0, R * 3.4);
+    dg.addColorStop(0, T(1)); dg.addColorStop(0.1, T(0.95)); dg.addColorStop(0.25, W(0.75)); dg.addColorStop(0.55, L(0.35)); dg.addColorStop(1, L(0));
+    c.fillStyle = dg;
+    c.beginPath(); c.rect(-R * 4, front ? -1 : -R * 4, R * 8, R * 4 + 1); c.clip();
+    c.beginPath(); c.arc(0, 0, R * 3.4, 0, Math.PI * 2); c.arc(0, 0, R * 1.05, 0, Math.PI * 2, true); c.fill();
+    c.restore();
+  };
+  disk(false);
+  // The far side of the disk, lensed into an arch over the top...
+  ring(R * 1.05, R * 1.7, Math.PI, Math.PI * 2, T(1), W(0.7), L(0), 0.97);
+  // ...and a thinner one under the bottom.
+  ring(R * 1.03, R * 1.22, 0, Math.PI, T(0.7), W(0.3), L(0));
+  // The photon ring.
+  c.strokeStyle = T(0.95); c.lineWidth = 2.5; c.shadowColor = W(1); c.shadowBlur = 12;
+  c.beginPath(); c.arc(cx, cy, R * 1.025, 0, Math.PI * 2); c.stroke(); c.shadowBlur = 0;
+  // The shadow: nothing comes back from inside.
   c.fillStyle = "#000"; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
-  // The near side of the disk, in front of the hole.
-  band(true);
+  // The near side of the disk, in front of the shadow; brighter on the left,
+  // the side turning toward us.
+  disk(true);
+  // Its bright inner edge, a thin hot line across the front.
+  c.save(); c.translate(cx, cy); c.rotate(-0.06);
+  const lg = c.createLinearGradient(-R * 3.2, 0, R * 1.6, 0);
+  lg.addColorStop(0, T(0)); lg.addColorStop(0.45, T(0.75)); lg.addColorStop(0.7, T(1)); lg.addColorStop(1, T(0.6));
+  c.strokeStyle = lg; c.lineWidth = 3; c.shadowColor = W(1); c.shadowBlur = 14;
+  c.beginPath(); c.ellipse(0, 0, R * 1.55, R * 0.22, 0, 0.02, Math.PI - 0.02); c.stroke();
+  c.restore();
   // The icon itself, no app-icon box: the PNG's black becomes see-through.
   const img = new Image();
   img.onload = () => {
