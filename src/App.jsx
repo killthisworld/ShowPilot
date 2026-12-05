@@ -33,6 +33,7 @@ import PackagePreviewFrame from "@/pages/PreviewFrame";
 import BookingPackage from '@/pages/BookingPackage';
 import PackageView from '@/pages/PackageView';
 import VenueOffer from '@/pages/VenueOffer';
+import BookAct from '@/pages/BookAct';
 import VenuePackageView from '@/pages/VenuePackageView';
 import DayPackage from '@/pages/DayPackage';
 import TechAskView from '@/pages/TechAskView';
@@ -119,6 +120,7 @@ const AuthenticatedApp = () => {
       {/* Booking package (job 246): the artist / manager builds and sends it. */}
       <Route path="/book" element={<BookingPackage />} />
       <Route path="/book/:id" element={<BookingPackage />} />
+      <Route path="/book-act" element={<BookAct />} />
       <Route path="/offer" element={<VenueOffer />} />
       <Route path="/offer/:id" element={<VenueOffer />} />
       {/* The venue opens a package; a tech opens an "are you free?" ask. */}

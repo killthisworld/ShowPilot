@@ -251,7 +251,8 @@ export default function PilotCardView({ token: tokenProp, onClose } = {}) {
             name={card.display_name}
             onClick={() => {
               if (modal) { try { sessionStorage.setItem("sp_reopen_card", token); } catch {} }
-              navigate(ownerKind === "act" ? `/offer?to=${token}` : `/book?to=${token}`);
+              // An act's card: first, where you want them (Jay, Dec 4: BookAct).
+              navigate(ownerKind === "act" ? `/book-act?to=${token}` : `/book?to=${token}`);
             }}
           />
         </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Send, MessageSquare, Mail, Copy, Check, CalendarDays, DollarSign, Utensils, Truck, Paperclip } from "lucide-react";
+import { Send, MessageSquare, Mail, Copy, Check, CalendarDays, DollarSign, Utensils, Truck, Paperclip, Clock } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { saveOffer, sendPackage, counterPackage, loadPackage, packageUrl, OFFER_BLUE } from "@/lib/bookingPackage";
@@ -10,6 +10,8 @@ import { snapshotOf, offerTemplateLine } from "@/lib/offerTemplate";
 import { loadNamed, saveNamed } from "@/lib/namedTemplates";
 import { TemplateChooser, SaveAsTemplate } from "@/components/showpilot/TemplateChooser";
 import OfferDates from "@/components/showpilot/OfferDates";
+import TimeSelect from "@/components/showpilot/TimeSelect";
+import { eventTitle } from "@/lib/eventTitle";
 import {
   OfferDatesBody, offerDatesDone, OfferDealBody, offerDealDone, OfferHospBody, offerHospDone,
   OfferLogiBody, offerLogiDone, OfferFilesBody, offerFilesDone, counterHas, counterLine, OfferVenueCard, offerProfileDone, offerProfile,
@@ -168,6 +170,21 @@ export default function VenueOffer() {
             navigate(`/book/${routeId}`, { replace: true });
           }
         } catch (e) { console.error(e); }
+      } else if (new URLSearchParams(window.location.search).get("on")) {
+        // Onto a show you're already on (Jay, Dec 4; from BookAct): the show
+        // is the centre, its date the one date; their slot, the deal, a note.
+        try {
+          const onTok = new URLSearchParams(window.location.search).get("on");
+          const { data: g } = await supabase.rpc("get_shared_gig", { p_token: onTok });
+          if (!gone && g?.id) {
+            const day = String(g.date || "").slice(0, 10);
+            setData({ target_show_id: g.id,
+              show: { title: eventTitle(g), date: day, venue: [g.venue, g.city].filter(has).join(" · "), share_token: onTok },
+              profile: pick({ name: eventTitle(g), where: [g.venue, g.city].filter(has).join(" · "), photo_url: g.icon_url || "" }),
+              deal: {}, room: {}, hosp: {}, logi: {} });
+            setWants({ dates: day ? [{ date: day, set_time: "", billing: "Support" }] : [] });
+          }
+        } catch (e) { console.error(e); }
       } else {
         // A new offer starts from the venue's offer template when it has one
         // (job 429), else from what its venue template already has.
@@ -252,6 +269,31 @@ export default function VenueOffer() {
     { key: "hosp", label: "Hospitality and lodging", short: "Hospitality", hint: "Meals, drinks, green room, guest list, lodging", required: false, icon: <Utensils />, done: offerHospDone(data), body: () => <OfferHospBody data={data} setData={setDataD} /> },
     { key: "logi", label: "Load-in and logistics", short: "Logistics", hint: "Load-in, soundcheck, curfew, merch table", required: false, icon: <Truck />, done: offerLogiDone(data), body: () => <OfferLogiBody data={data} setData={setDataD} me={me ? { name: me.display_name || "", phone: me.contact_phone || "" } : null} /> },
     { key: "files", label: "Documents", short: "Documents", hint: "Agreements and anything they should know first", required: false, icon: <Paperclip />, done: offerFilesDone(data), body: () => <OfferFilesBody data={data} setData={setDataD} uploadFile={uploadFile} /> },
+  ];
+
+  // Onto a show (Jay, Dec 4): their slot, the deal, a note. No hospitality,
+  // logistics or documents: they see the event once they say yes.
+  const onShow = !!data.target_show_id;
+  const slot = (wants.dates || [])[0] || {};
+  const setSlot = (patch) => setWantsD({ ...wants, dates: [{ ...slot, ...patch }] });
+  const showCircles = [
+    { key: "slot", label: "Their slot", short: "Their slot", hint: "Set time and billing", required: false, icon: <Clock />, done: has(slot.set_time), body: () => (
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5"><span className="text-[11px] tracking-[0.12em] text-white/55">SET TIME</span><TimeSelect value={slot.set_time || ""} onChange={(v) => setSlot({ set_time: v })} color={BLUE} label="Set time" /></label>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] tracking-[0.12em] text-white/55">BILLING</span>
+          <div className="grid grid-cols-3 gap-2">
+            {["Opener", "Support", "Headliner"].map((b) => {
+              const on = (slot.billing || "Support") === b;
+              return <button key={b} type="button" aria-pressed={on} onClick={() => setSlot({ billing: b })} className="min-h-[46px] rounded-[12px] border text-[14px] font-semibold" style={on ? { borderColor: BLUE, background: `${BLUE}22`, color: "#BFDBFE" } : { borderColor: "#333", color: "rgba(255,255,255,0.7)" }}>{b}</button>;
+            })}
+          </div>
+        </div>
+      </div>) },
+    circles.find((c) => c.key === "deal"),
+    { key: "note", label: "Note", short: "Note", hint: "Anything they should know (optional)", required: false, icon: <MessageSquare />, done: has(wants.note), body: () => (
+      <textarea rows={3} value={wants.note || ""} onChange={(e) => setWantsD({ ...wants, note: e.target.value })} placeholder="Bring your own DI, 30-minute set"
+        className="w-full px-3 py-2.5 rounded-lg bg-[#0b0b0b] border border-[#2a2a2a] text-white text-base placeholder:text-white/30 outline-none focus:border-white/40 resize-none" />) },
   ];
 
   const onSend = async () => {
@@ -403,10 +445,22 @@ export default function VenueOffer() {
       startOpen
       color={BLUE}
       seed={pkgId || "offer"}
-      title="Make an offer"
+      title={onShow ? "Add to show" : "Make an offer"}
       dateLine={actName || to.name ? `To ${actName || to.name}${wl ? ` · ${wl}` : ""}` : "Pick who it goes to"}
       actName={actName || to.name}
-      center={{
+      center={onShow ? {
+        name: data.show?.title || profile.name || "Your show", photo: profile.photo_url || "", label: "Show",
+        pane: {
+          label: "Your show", hint: "When they say yes, they're added to its lineup", required: false, done: true,
+          body: () => (
+            <div className="flex flex-col gap-2 text-center items-center">
+              <div className="text-[22px] font-bold leading-tight">{data.show?.title || profile.name}</div>
+              <div className="text-[14px] text-white/70">{[data.show?.date ? fmtDate(data.show.date) : "", data.show?.venue].filter(Boolean).join(" · ")}</div>
+              <p className="m-0 mt-2 text-[13.5px] text-white/60">When {actLabel} says yes, they're added to this show's lineup and invited to the event.</p>
+            </div>),
+        },
+        openLabel: "your show",
+      } : {
         // The venue in the middle (job 385): its profile and digital card.
         // The venue, from its template (Jay, Dec 4): never the signed-in
         // account's own picture unless it is the venue.
@@ -421,13 +475,13 @@ export default function VenueOffer() {
         openLabel: "your venue",
       }}
       onBack={goBack}
-      circles={circles}
+      circles={onShow ? showCircles : circles}
       corner={{ label: "Send to", icon: Send, required: true, done: toDone, body: () => <SendToAct to={to} setTo={setToD} formatPhone={formatPhone} actName={actName} setActName={(v) => { dirty.current = true; setActName(v); }} /> }}
       onSend={onSend}
       canSend={canSend}
       sending={sending}
       sendLabel="Send offer"
-      belowSend={belowSend}
+      belowSend={onShow ? null : belowSend}
       error={error}
       sent={sent}
       onSentOff={() => setSentOff(true)}
