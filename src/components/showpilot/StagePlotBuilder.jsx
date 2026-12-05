@@ -7,6 +7,7 @@ import { positionOfMember, positionColor, positionLabel } from "@/lib/stagePosit
 import { stageIconSvg, stageIconPng } from "@/lib/stageIcons";
 import { memberLook } from "@/lib/customPositions";
 import { isVocalInput, memberSings } from "@/components/showpilot/VocalsQuestion";
+import { instrumentRows } from "@/lib/inputRouting";
 
 // Make a stage plot right on the intake form (job 249): every member from
 // "Members and inputs" is a token the act drags onto the stage (audience at
@@ -90,7 +91,7 @@ export async function stagePlotPdf({ actName, members, getInstruments, colors, b
   if (!rows) {
     rows = [];
     list.forEach(({ m, insts }) => {
-      insts.forEach((x) => rows.push({ input: x.name, mic: x.mic_di || "", p48: !!x.phantom_power }));
+      insts.forEach((x) => instrumentRows(x).forEach((r) => rows.push({ input: r.input, mic: r.mic, p48: r.p48 })));
       if (memberSings(m, insts) && !insts.some(isVocalInput)) rows.push({ input: "Vocals", mic: "Mic", p48: false });
     });
   }

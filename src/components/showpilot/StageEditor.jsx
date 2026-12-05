@@ -6,6 +6,7 @@ import { STAGE_POSITIONS, positionOfMember, positionColor, positionLabel, starte
 import { stageIconSvg, ICON_CHOICES } from "@/lib/stageIcons";
 import { useCustomPositions, memberLook, withCustomPosition } from "@/lib/customPositions";
 import VocalsQuestion, { isVocalInput, memberSings, setMemberVocals } from "@/components/showpilot/VocalsQuestion";
+import { isDrumKit, drumNote } from "@/lib/inputRouting";
 
 // "Build your stage" (job 252): the intake's Members and inputs as a stage.
 // + Add -> pick their position -> name, instruments (Mic / DI, +48V), vocals,
@@ -395,6 +396,7 @@ function MemberLine({ member, insts, busColors, lighting = false }) {
       {played.length > 1 ? <span className="text-white/65 flex items-center gap-1.5">Multi Track{tag48}</span> : (
         <span className="text-white/65 flex items-center gap-1">
           {played[0]?.name}
+          {!lighting && played[0] && drumNote(played[0]) && <span className="text-white/45 text-[13px]">{drumNote(played[0])}</span>}
           {tag48}
           {sings && <Mic className="w-4 h-4 text-white/65" aria-label="Sings" />}
           {tag(vox48)}
@@ -451,7 +453,8 @@ function MemberForm({ draft, setDraft, getInstruments, colors, isNew, onSave, on
         </div>}
       </div>
       {insts.map((inst, ii) => (isVocalInput(inst) ? null : (
-        <div key={ii} className="flex items-center gap-1.5">
+        <React.Fragment key={ii}>
+        <div className="flex items-center gap-1.5">
           <input value={inst.name || ""} onChange={(e) => upd(ii, "name", e.target.value)} placeholder="e.g. Guitar" aria-label="Instrument" className={`${inputCls} !min-h-[40px]`} />
           {!lighting && ["Mic", "DI"].map((type) => {
             // Tap again to turn it off: neither Mic nor DI (job 264).
@@ -461,6 +464,20 @@ function MemberForm({ draft, setDraft, getInstruments, colors, isNew, onSave, on
           {!lighting && <button type="button" onClick={() => upd(ii, "phantom_power", !inst.phantom_power)} aria-pressed={!!inst.phantom_power} className="min-h-[40px] px-2.5 rounded-lg text-[12px] font-bold border shrink-0" style={toggle(!!inst.phantom_power, "#FBBF24")}>+48V</button>}
           <button type="button" onClick={() => setInsts(insts.filter((_, k) => k !== ii))} aria-label="Remove instrument" className="min-h-[40px] w-[32px] shrink-0 flex items-center justify-center text-white/35 hover:text-red-400"><X className="w-4 h-4" /></button>
         </div>
+        {/* A drum kit (job 561): how many toms, and a drum pad. */}
+        {!lighting && isDrumKit(inst) && (
+          <div className="flex items-center gap-2 flex-wrap pl-1 -mt-1">
+            <span className="flex items-center gap-1.5 text-[13px] text-white/65">Toms
+              <span className="flex items-center rounded-lg overflow-hidden border border-[#333]">
+                <button type="button" onClick={() => upd(ii, "toms", Math.max(0, (Number(inst.toms) || 0) - 1))} aria-label="One less tom" className="w-9 h-9 flex items-center justify-center bg-[#1a1a1a] text-white/60">−</button>
+                <span className="w-8 text-center text-[14px] font-bold text-white" style={{ fontFamily: SCENE_MONO }}>{Number(inst.toms) || 0}</span>
+                <button type="button" onClick={() => upd(ii, "toms", Math.min(8, (Number(inst.toms) || 0) + 1))} aria-label="One more tom" className="w-9 h-9 flex items-center justify-center bg-[#1a1a1a] text-white/60">+</button>
+              </span>
+            </span>
+            <button type="button" onClick={() => upd(ii, "pad", !inst.pad)} aria-pressed={!!inst.pad} className="min-h-[36px] px-3 rounded-lg text-[12.5px] font-semibold border" style={toggle(!!inst.pad, "#93C5FD")}>Drum pad</button>
+          </div>
+        )}
+        </React.Fragment>
       )))}
       <button type="button" onClick={() => setInsts([...insts, { name: "", phantom_power: false, mic_di: "" }])} className="self-start min-h-[38px] px-3 rounded-full border border-dashed border-[#444] text-[13px] font-semibold flex items-center gap-1" style={{ color: G }}><Plus className="w-3.5 h-3.5" />Instrument</button>
       {busColors && !lighting && (

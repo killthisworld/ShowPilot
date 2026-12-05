@@ -18,13 +18,26 @@ const routingKeyOf = (actName) => `routing:${norm(actName) || "act"}`;
 const CONSOLE_KEY = "routing:_console";
 const newId = () => Math.random().toString(36).slice(2, 10);
 
+// Drums (job 561): a kit can say how many toms and whether there's a drum
+// pad. The toms ride on the drum line ("Drums (3 toms)"); a pad is its own
+// DI line, since it needs its own channels.
+export const isDrumKit = (x) => /\bdrums?\b|drum ?kit|\bkit\b/i.test(String(x?.name || "")) && !/\bpad\b|machine/i.test(String(x?.name || ""));
+export const drumNote = (x) => (isDrumKit(x) ? [Number(x.toms) > 0 && `${Number(x.toms)} tom${Number(x.toms) === 1 ? "" : "s"}`, x.pad && "pad"].filter(Boolean).join(" · ") : "");
+// The input lines one instrument makes.
+export function instrumentRows(x) {
+  const toms = isDrumKit(x) && Number(x.toms) > 0 ? Number(x.toms) : 0;
+  const out = [{ name: x.name, input: toms ? `${x.name} (${toms} tom${toms === 1 ? "" : "s"})` : x.name, mic: x.mic_di || "", p48: !!x.phantom_power }];
+  if (isDrumKit(x) && x.pad) out.push({ name: "Drum pad", input: "Drum pad", mic: "DI", p48: false });
+  return out;
+}
+
 // The act's own list, one row per input.
 export function actInputRows(members = [], getInstruments) {
   const rows = [];
   members.forEach((m, i) => {
     const who = (m?.name || "").trim() || `Member ${i + 1}`;
     const insts = (getInstruments(m) || []).filter((x) => String(x?.name || "").trim());
-    insts.forEach((x) => rows.push({ key: rowKey(who, x.name), input: x.name, mic: x.mic_di || "", p48: !!x.phantom_power, member: who }));
+    insts.forEach((x) => instrumentRows(x).forEach((r) => rows.push({ key: rowKey(who, r.name), input: r.input, mic: r.mic, p48: r.p48, member: who })));
     if (memberSings(m, insts) && !insts.some(isVocalInput)) rows.push({ key: rowKey(who, "Vocals"), input: "Vocals", mic: "Mic", p48: false, member: who });
   });
   return rows;

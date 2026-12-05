@@ -15,7 +15,7 @@ import { normalizeRig, rigHasItems } from "@/lib/lightingRig";
 import { StagePdfButton } from "@/components/showpilot/StagePlotBuilder";
 import { ActNotesButton } from "@/components/showpilot/FxNotesWindow";
 import InputRouting from "@/components/showpilot/InputRouting";
-import { useInputRouting } from "@/lib/inputRouting";
+import { isDrumKit, useInputRouting } from "@/lib/inputRouting";
 
 const Stage3D = lazy(() => import("@/components/showpilot/Stage3D"));
 
@@ -161,6 +161,8 @@ function PersonCard({ m, i, colors, onClose }) {
             <span className="flex items-center gap-1.5 shrink-0">
               {(x.mic_di ?? "Mic") && tag(x.mic_di ?? "Mic", x.mic_di === "DI" ? "#93C5FD" : "#E5E7EB")}
               {x.phantom_power && tag("+48V", "#FBBF24")}
+              {isDrumKit(x) && Number(x.toms) > 0 && tag(`${Number(x.toms)} tom${Number(x.toms) === 1 ? "" : "s"}`, "#E5E7EB")}
+              {isDrumKit(x) && x.pad && tag("Drum pad", "#93C5FD")}
             </span>
           </div>
         ))}
