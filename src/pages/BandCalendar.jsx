@@ -304,7 +304,7 @@ export default function BandCalendar() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0d0d] pb-24" style={{ fontFamily: SCENE_FONT }}>
+    <div className="min-h-screen bg-[#0d0d0d] pb-[calc(9rem+env(safe-area-inset-bottom))]" style={{ fontFamily: SCENE_FONT }}>
       <CalendarHeader
         monthLabel={currentMonth.format("MMMM YYYY")}
         monthKey={currentMonth.format("YYYY-MM")}
@@ -353,6 +353,9 @@ export default function BandCalendar() {
                       else newShowOnDate(key);
                     } else {
                       setSelectedDate(key);
+                      // Bring the day's events (and their Overview) up above the
+                      // bottom tabs (job 547).
+                      if (hasGigs) setTimeout(() => document.getElementById("day-events")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
                     }
                   }}
                   className={`relative rounded-xl overflow-hidden transition-all duration-150 ${isCurrentMonth ? "bg-[#111111] border border-[#1f1f1f] cursor-pointer hover:bg-[#161616]" : "bg-transparent"} ${isToday && isCurrentMonth ? "!border-[#8CFF3D]/70" : ""} ${selectedDate === key ? "!bg-[#1b2a0e] !border-[#D2FF85] ring-[3px] ring-[#D2FF85] shadow-[0_0_26px_6px_#C6FF6BAA] scale-[1.05] z-10" : ""}`}
@@ -390,7 +393,7 @@ export default function BandCalendar() {
               page ticket. No event web or chat from here on a phone (job 73);
               the web lives on desktop, chats on the Chats tab. */}
           {selectedDate && (gigsByDate[selectedDate] || []).length > 0 && (
-            <div className="mt-4 space-y-2" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+            <div id="day-events" className="mt-4 space-y-2 scroll-mb-[calc(9rem+env(safe-area-inset-bottom))]" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
               <p className="text-[11px] tracking-[0.12em] text-white/50 px-1" style={{ fontFamily: SCENE_MONO }}>{moment(selectedDate).format("ddd MMM D").toUpperCase()}</p>
               {(gigsByDate[selectedDate] || []).map((g) => {
                 const color = getGigColor(g);

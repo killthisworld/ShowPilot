@@ -1621,8 +1621,10 @@ function OverviewBoard({ nodes, onSelectRole, permissions, token, gig, onChanged
       {permissions?.is_owner && gig && (!foldEditor || detailsOpen) && (
         <EventDetailsEditor token={token} gig={gig} onChanged={onChanged} onIconChanged={onGigChanged} compact={!!foldDetails} />
       )}
+      {/* Your own icon for this gig: not on a phone (job 548, Jay): there
+          the event's look is the creator's to set (Event details). */}
       {canPersonalIcon && gig && (
-        <MyIconControl gig={gig} myIcon={myIcon} onChanged={onMyIconChanged} />
+        <div className="hidden lg:block"><MyIconControl gig={gig} myIcon={myIcon} onChanged={onMyIconChanged} /></div>
       )}
       {!hideStrips && <ProfileStrips nodes={nodes} tasks={gig?.tasks || []} onSelectRole={onSelectRole} />}
 
