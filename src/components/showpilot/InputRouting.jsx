@@ -18,7 +18,7 @@ const generic = (m) => /^(mic|di)$/i.test(String(m || "").trim());
 
 // The input list on the stage plot page (job 516), for the audio engineer:
 // "What they sent" (the act's own, read only) or "My routing" (his copy:
-// drag rows to the channel he patched, every name and mic his to type, add
+// channel numbers set as he adds inputs, every name and mic his to type, add
 // his own inputs, the console, who's on monitors or IEM). Saved on his
 // account by act name, so the next time they play it's already here.
 export default function InputRouting({ act, members, getInstruments, colors }) {
@@ -88,9 +88,7 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
   const takeAdded = () => put({ ...r, rows: [...r.rows, ...added.map((a) => ({ ...blankRow(), input: a.input, mic: generic(a.mic) ? "" : a.mic, p48: a.p48, member: a.member, key: a.key }))], seen: [...new Set([...(r.seen || []), ...added.map((a) => a.key)])] });
   const skipAdded = () => put({ ...r, seen: [...new Set([...(r.seen || []), ...added.map((a) => a.key)])] });
 
-  // Drag a row by its handle to the channel it's patched on.
   const listRef = useRef(null);
-  const [drag, setDrag] = useState(null); // { id, from, to }
   // Channels picked by their numbers (job 564): green outline; a color then
   // goes on all of them. The colors are the engineer's own instrument colors
   // from the stage plot ("What do they play?"), plus any color.
@@ -103,43 +101,16 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
       .filter((p) => p.color && !seen.has(p.color.toUpperCase()) && seen.add(p.color.toUpperCase()));
   }, [colors, custom]);
   const paintPicked = (c) => { put({ ...r, rows: r.rows.map((x) => (picked.includes(x.id) ? { ...x, color: c } : x)) }); setPicked([]); };
-  // Press the channel number: a tap opens its colors, a drag moves it to the
-  // channel it's patched on (job 563: no separate handle).
-  const onGrab = (e, id, from) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rows = [...listRef.current.querySelectorAll("[data-row]")];
-    const tops = rows.map((el) => el.getBoundingClientRect());
-    const y0 = e.clientY;
-    let moved = false;
-    const move = (ev) => {
-      const y = ev.clientY;
-      if (!moved && Math.abs(y - y0) < 6) return;
-      moved = true;
-      let to = tops.findIndex((b) => y < b.top + b.height / 2);
-      if (to < 0) to = tops.length - 1;
-      setDrag({ id, from, to });
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      if (!moved) { setDrag(null); togglePick(id); return; }
-      setDrag((d) => {
-        if (d && d.to !== d.from) { const list = [...r.rows]; const [it] = list.splice(d.from, 1); const { ch, ...moved } = it; list.splice(d.to, 0, moved); put({ ...r, rows: list }); }
-        return null;
-      });
-    };
-    setDrag({ id, from, to: from });
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-  const shownRows = r?.rows ? (drag ? (() => { const l = [...r.rows]; const [it] = l.splice(drag.from, 1); l.splice(drag.to, 0, it); return l; })() : r.rows) : [];
+  // Channel numbers are given when adding an input (job 565): a tap on the
+  // number only selects it; no holding or dragging.
+  const shownRows = r?.rows || [];
 
   // Who hears what, by name; tap a name to move them to the other side.
   const people = members.map((m, i) => ({ m, name: (m.name || "").trim() || `Member ${i + 1}`, look: memberLook(m, getInstruments, colors) }));
   const buses = r?.buses || {};
-  const sideOf = (p) => busOf(p.m, p.name, view === "mine" ? buses : null);
-  const flip = (p) => { if (view !== "mine" || !r) return; const now = sideOf(p); put({ ...r, buses: { ...buses, [p.name]: now === "IEM" ? "Monitor" : "IEM" } }); };
+  // Monitors / IEM just follow the stage plot (job 565): read only here, set
+  // on each member's IEM / Monitor in the stage plot.
+  const sideOf = (p) => busOf(p.m, p.name, null);
   const colorOf = (member) => people.find((p) => p.name === member)?.look.color || "#CBD5E1";
 
   const cell = "min-h-[40px] bg-transparent text-white text-[14px] px-1.5 rounded-[6px] focus:outline-none focus:bg-[#0b0b0b] focus:ring-1 focus:ring-[#8CFF3D]/60 min-w-0";
@@ -197,7 +168,7 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
           <ListHead edit />
           {/* Channel strips (job 563): each channel a colored strip, like a
               console's scribble strips laid on their side. Tap its number for
-              colors, drag the number to move it, swipe it left to delete. */}
+              selecting (several at once for one color), swipe left to delete. */}
           <div ref={listRef} className="flex flex-col gap-1">
             {(() => { const chs = channelNumbers(shownRows); return shownRows.map((x, i) => {
               const n = chs[i];
@@ -210,9 +181,9 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
                 <div key={x.id} data-row>
                   <SwipeRemove onRemove={() => removeRow(x.id)} label={`channel ${n}`} actionLabel="Delete">
                     <div className="grid items-stretch min-h-[46px] rounded-xl overflow-hidden"
-                      style={{ gridTemplateColumns: "58px minmax(0,1fr) 96px 46px", background: col, color: ink, outline: drag?.id === x.id ? "2px dashed #fff" : "none", outlineOffset: -2, opacity: drag && drag.id !== x.id ? 0.85 : 1 }}>
-                      <button type="button" onPointerDown={(e) => onGrab(e, x.id, i)} aria-label={`Channel ${n}: tap to select, drag to move`} aria-pressed={picked.includes(x.id)}
-                        className="flex items-center justify-center text-[16px] font-bold touch-none cursor-grab bg-[#0d0d0d] rounded-l-xl"
+                      style={{ gridTemplateColumns: "58px minmax(0,1fr) 96px 46px", background: col, color: ink }}>
+                      <button type="button" onClick={() => togglePick(x.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Channel ${n}: tap to select`} aria-pressed={picked.includes(x.id)}
+                        className="flex items-center justify-center text-[16px] font-bold select-none bg-[#0d0d0d] rounded-l-xl"
                         style={{ ...mono, color: col === "#3F3F46" ? "#fff" : col, boxShadow: picked.includes(x.id) ? `inset 0 0 0 2.5px ${G}` : "none" }}>{n}</button>
                       <input value={x.input} onChange={(e) => setRow(x.id, { input: e.target.value.slice(0, 40) })} placeholder="Input" aria-label={`Channel ${n} input`}
                         className="min-w-0 bg-transparent px-2.5 text-[15px] font-bold focus:outline-none" style={{ color: ink, caretColor: ink }} />
@@ -273,19 +244,19 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
             <div key={side} className="p-3 flex flex-col gap-1.5" style={{ background: bg, borderRight: c === 0 ? "1px solid #262626" : "none" }}>
               <span className="text-[11.5px] font-bold tracking-[0.14em] pb-1.5 border-b border-[#333]" style={{ ...mono, color: col }}>{label}</span>
               {people.filter((p) => sideOf(p) === side).map((p) => (
-                <button key={p.name} type="button" onClick={() => flip(p)} disabled={view !== "mine"} className="min-h-[34px] flex items-center gap-2 text-left text-[14px] font-semibold disabled:cursor-default" style={{ color: p.look.color }}>
+                <span key={p.name} className="min-h-[34px] flex items-center gap-2 text-[14px] font-semibold" style={{ color: p.look.color }}>
                   <span aria-hidden="true" className="block [&>svg]:w-full [&>svg]:h-full shrink-0" style={{ width: 18, height: 18 }} dangerouslySetInnerHTML={{ __html: stageIconSvg(p.look.icon, p.look.color, 18) }} />
                   {p.name}
-                </button>
+                </span>
               ))}
               {!people.some((p) => sideOf(p) === side) && <span className="text-[12.5px] text-white/30">No one</span>}
             </div>
           ))}
         </div>
       )}
-      {view === "mine" && people.some((p) => !sideOf(p)) && (
-        <p className="text-[12px] text-white/45 -mt-1">Not said yet: {people.filter((p) => !sideOf(p)).map((p) => (
-          <button key={p.name} type="button" onClick={() => put({ ...r, buses: { ...buses, [p.name]: "Monitor" } })} className="underline underline-offset-2 mr-2" style={{ color: p.look.color }}>{p.name}</button>
+      {people.some((p) => !sideOf(p)) && (
+        <p className="text-[12px] text-white/45 -mt-1">Not set on the stage plot yet: {people.filter((p) => !sideOf(p)).map((p) => (
+          <span key={p.name} className="mr-2 font-semibold" style={{ color: p.look.color }}>{p.name}</span>
         ))}</p>
       )}
       {view === "mine" && r && (

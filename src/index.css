@@ -52,6 +52,28 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Phones (job 565): holding something never highlights it. No grey / dark
+     tap flash, no text selection or copy menu on a long press, except where
+     you type (fields) or text that's marked .selectable. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input,
+    textarea,
+    select,
+    [contenteditable="true"],
+    .selectable {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+  }
   body {
     @apply bg-background text-foreground font-body;
   }

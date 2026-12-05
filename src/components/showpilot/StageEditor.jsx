@@ -366,10 +366,10 @@ export function SwipeRemove({ children, onRemove, label = "member", actionLabel 
   const swallow = useRef(false);
   return (
     <div className="relative w-full shrink-0 rounded-xl overflow-hidden">
-      <button type="button" onClick={onRemove} tabIndex={open ? 0 : -1} aria-hidden={!open} aria-label={`${actionLabel} ${label}`}
+      {(open || dx !== 0) && <button type="button" onClick={onRemove} tabIndex={open ? 0 : -1} aria-hidden={!open} aria-label={`${actionLabel} ${label}`}
         className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 font-semibold text-[14px] text-white" style={{ width: W, background: "#DC2626" }}>
         <Trash2 className="w-4 h-4" />{actionLabel}
-      </button>
+      </button>}
       <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { g.current = null; setDx(open ? -W : 0); }}
         onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); return; } if (open) { e.stopPropagation(); e.preventDefault(); setOpen(false); setDx(0); } }}
         className="relative" style={{ transform: `translateX(${dx}px)`, transition: g.current?.moved ? "none" : "transform 160ms ease", touchAction: "pan-y" }}>

@@ -355,7 +355,7 @@ export function StagePdfButton({ actName, members = [], getInstruments, colors =
         inputRows: mine ? routing.rows : null,
         routingLabel: mine ? (routingName ? `${routingName}'s routing` : "My routing") : "Band's routing",
         consoleName: mine ? routing.console || "" : "",
-        buses: mine ? routing.buses || null : null,
+        buses: null, // Monitors / IEM follow the stage plot (job 565)
       });
       await saveFileToDevice(new File([doc.output("blob")], stagePlotFileName(actName), { type: "application/pdf" }));
       setOpen(false);
