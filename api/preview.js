@@ -7,7 +7,7 @@
 // this returns the normal index.html with the event's name, the invitation
 // type, the overview-card picture (api/card.js) and the profile's color filled
 // in. People opening the link never come through here.
-import { lookup, colorFor, typeLabel, prettyDate } from "./_preview.js";
+import { lookup, colorFor, typeLabel, prettyDate, lookupCard, resolveShort, routeOf } from "./_preview.js";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -16,7 +16,13 @@ export default async function handler(req, res) {
   const rawHost = req.headers["x-forwarded-host"] || req.headers.host || "showpilot.space";
   const host = /\.vercel\.app$/i.test(rawHost) ? "showpilot.space" : rawHost;
   const origin = `https://${host}`;
-  const { kind, key } = req.query || {};
+  let { kind, key } = req.query || {};
+  // A short link (/l/<code>): preview whatever it stands for (Jay, Dec 4).
+  if (kind === "short") {
+    const to = routeOf(await resolveShort(key));
+    kind = to?.kind || null;
+    key = to?.key || null;
+  }
 
   let html;
   try {
@@ -27,8 +33,27 @@ export default async function handler(req, res) {
     return res.end();
   }
 
-  const info = await lookup(kind, key);
-  if (info) {
+  // A digital card: its own card front is the picture (Jay, Dec 4).
+  const card = kind === "card" ? await lookupCard(key) : null;
+  const info = card ? null : await lookup(kind, key);
+  if (card) {
+    const img = `${origin}/api/card?kind=card&key=${encodeURIComponent(key)}`;
+    const tags = [
+      `<meta property="og:type" content="profile" />`,
+      `<meta property="og:image" content="${img}" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+      `<meta property="og:image:alt" content="${esc(card.display_name || "Digital card")}" />`,
+      `<meta name="twitter:card" content="summary_large_image" />`,
+      `<meta name="twitter:image" content="${img}" />`,
+    ].join("\n    ");
+    html = html
+      .replace(/\s*<!-- Link preview card[\s\S]*?-->/i, "")
+      .replace(/\s*<meta (?:property="og:[^"]*"|name="twitter:[^"]*"|name="description")[^>]*>/gi, "")
+      // No title under the picture: the card already has the name on it.
+      .replace(/<title>[^<]*<\/title>\s*/i, "")
+      .replace(/<\/head>/i, `    ${tags}\n  </head>`);
+  } else if (info) {
     const color = colorFor(info.role);
     const type = typeLabel(kind, info);
     const desc = [type, prettyDate(info.date), info.venue].filter(Boolean).join(" · ");

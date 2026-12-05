@@ -41,6 +41,28 @@
       "destination": "/api/calendar?t=:token"
     },
     {
+      "source": "/pilot/:token",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|twitterbot|slackbot|slack-imgproxy|discordbot|whatsapp|telegrambot|linkedinbot|applebot|skypeuripreview|mastodon|redditbot|pinterest|googlebot|bingbot|embedly|vkshare|iframely|signal|imessage).*"
+        }
+      ],
+      "destination": "/api/preview?kind=card&key=:token"
+    },
+    {
+      "source": "/l/:code",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|twitterbot|slackbot|slack-imgproxy|discordbot|whatsapp|telegrambot|linkedinbot|applebot|skypeuripreview|mastodon|redditbot|pinterest|googlebot|bingbot|embedly|vkshare|iframely|signal|imessage).*"
+        }
+      ],
+      "destination": "/api/preview?kind=short&key=:code"
+    },
+    {
       "source": "/v/:code",
       "has": [
         {

@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- The showpilot.space link-preview picture (public/og-card.jpg, 1200x630).
+     Rebuild: python3 scripts/build-og-card.py (renders this page with Playwright).
+     Jay, Dec 4: the icon itself (no app-icon box) on dark space with
+     SHOWPILOT under it, a black hole peeking in from the side, like the back
+     of the non-tech digital cards, and "We're on the horizon of a new
+     industry standard." -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("../api/_fonts/barlow-condensed-latin-700-normal.woff") format("woff"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("../api/_fonts/barlow-condensed-latin-600-normal.woff") format("woff"); }
+  html, body { margin: 0; background: #020309; }
+  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #020309; }
+  canvas { position: absolute; inset: 0; }
+  .brand { position: absolute; left: 0; width: 820px; top: 62px; display: flex; flex-direction: column; align-items: center; }
+  .icon { position: static; width: 300px; height: 300px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
+  .name { margin-top: -46px; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
+  .name b { color: #8CFF3D; font-weight: 700; }
+  .line { margin-top: 22px; font-family: "Barlow Condensed"; font-weight: 600; font-size: 40px; letter-spacing: 1.5px; color: rgba(255,255,255,0.82); }
+</style>
+</head>
+<body>
+<div id="card">
+  <canvas id="sky" width="1200" height="630"></canvas>
+  <div class="brand">
+    <canvas id="icon" class="icon" width="512" height="512"></canvas>
+    <div class="name">SHOW<b>PILOT</b></div>
+    <div class="line">We're on the horizon of a new industry standard.</div>
+  </div>
+</div>
+<script>
+  const c = document.getElementById("sky").getContext("2d");
+  // Seeded stars.
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * 1200, y = rnd() * 630, r = rnd() < 0.08 ? 1.6 : rnd() * 0.9 + 0.3;
+    c.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.6})`;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  }
+  // The black hole, past the right edge: only its left side shows, like the
+  // horizon of something bigger.
+  const cx = 1300, cy = 315, R = 230, tilt = -0.14;
+  // Wide soft glow.
+  let g = c.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 2.6);
+  g.addColorStop(0, "rgba(140,255,61,0.32)"); g.addColorStop(0.3, "rgba(140,255,61,0.12)"); g.addColorStop(1, "rgba(140,255,61,0)");
+  c.fillStyle = g; c.fillRect(0, 0, 1200, 630);
+  // The disk, far side (behind the hole): a soft bright band.
+  const band = (front) => {
+    c.save(); c.translate(cx, cy); c.rotate(tilt); c.scale(1, 0.17);
+    const bg = c.createRadialGradient(0, 0, R * 1.02, 0, 0, R * 2.5);
+    bg.addColorStop(0, "rgba(245,255,230,0.95)"); bg.addColorStop(0.18, "rgba(200,255,150,0.7)");
+    bg.addColorStop(0.5, "rgba(140,255,61,0.25)"); bg.addColorStop(1, "rgba(140,255,61,0)");
+    c.fillStyle = bg;
+    c.beginPath();
+    if (front) { c.rect(-R * 3, -2, R * 6, R * 3); } else { c.rect(-R * 3, -R * 3, R * 6, R * 3 + 2); }
+    c.clip();
+    c.beginPath(); c.arc(0, 0, R * 2.5, 0, Math.PI * 2); c.arc(0, 0, R * 1.0, 0, Math.PI * 2, true); c.fill();
+    c.restore();
+  };
+  band(false);
+  // Lensed light: a glowing ring hugging the hole.
+  g = c.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 1.22);
+  g.addColorStop(0, "rgba(240,255,225,0.95)"); g.addColorStop(0.25, "rgba(190,255,140,0.55)"); g.addColorStop(1, "rgba(140,255,61,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.22, 0, Math.PI * 2); c.fill();
+  // The hole.
+  c.fillStyle = "#000"; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+  // The near side of the disk, in front of the hole.
+  band(true);
+  // The icon itself, no app-icon box: the PNG's black becomes see-through.
+  const img = new Image();
+  img.onload = () => {
+    const ic = document.getElementById("icon").getContext("2d");
+    ic.drawImage(img, 0, 0, 512, 512);
+    const d = ic.getImageData(0, 0, 512, 512);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const a = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]);
+      d.data[i] = 140; d.data[i + 1] = 255; d.data[i + 2] = 61; d.data[i + 3] = a;
+    }
+    ic.putImageData(d, 0, 0);
+    document.fonts.ready.then(() => { document.body.dataset.ready = "1"; });
+  };
+  // The build script hands the icon in as data (a local file can't be read back).
+  img.src = window.ICON_SRC || "../public/icon-512.png";
+</script>
+</body>
+</html>

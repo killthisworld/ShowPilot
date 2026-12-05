@@ -54,3 +54,48 @@ export function extraAccess(kind, info) {
 }
 // The icon beside the invitation type: the profile the link is for.
 export const typeIcon = (kind, info) => (kind === "v" ? "venue" : kind === "intake" ? "band" : kind === "invite" ? info?.role : kind === "rsvp" ? "fan" : null);
+
+// ---- Digital cards and short links (Bugs chat, Jay Dec 4) ----
+async function rpc(fn, body) {
+  const url = process.env.VITE_SUPABASE_URL;
+  const anon = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !anon) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(4000),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// A person's (or a venue's / act's) digital card, by its share token.
+export async function lookupCard(token) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(token || ""))) return null;
+  const data = await rpc("get_pilot_card_by_token", { p_token: token });
+  const c = Array.isArray(data) ? data[0] : data;
+  return c && (c.display_name || c.user_id) ? c : null;
+}
+
+// /l/<code>: the full address it stands for, then which preview that is.
+export async function resolveShort(code) {
+  const path = await rpc("resolve_short_link", { p_code: String(code || "").slice(0, 40) });
+  return typeof path === "string" && path.startsWith("/") ? path : null;
+}
+export function routeOf(path) {
+  let u;
+  try { u = new URL(path, "https://showpilot.space"); } catch { return null; }
+  const p = u.pathname, q = u.searchParams;
+  let m;
+  if ((m = p.match(/^\/pilot\/([^/]+)\/?$/))) return { kind: "card", key: m[1] };
+  if ((m = p.match(/^\/v\/([^/]+)\/?$/))) return { kind: "v", key: m[1] };
+  if ((m = p.match(/^\/intake\/([^/]+)\/?$/))) return { kind: "intake", key: m[1] };
+  if ((m = p.match(/^\/(?:rsvp|e)\/([^/]+)\/?$/))) return { kind: "rsvp", key: m[1] };
+  if (p === "/gig/shared" && q.get("invite")) return { kind: "invite", key: q.get("invite") };
+  if ((p === "/gig/shared" || p === "/gig/web") && q.get("token")) return { kind: "share", key: q.get("token") };
+  return null;
+}

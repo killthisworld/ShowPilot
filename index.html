@@ -22,24 +22,23 @@
     <!-- Link preview card for the main site (Instagram, iMessage, etc.).
          Event links swap these for their own card in api/preview.js.
          No page title or og:title on purpose (job 526): the card picture says
-         ShowPilot, so the strip under it shows only showpilot.space. The
+         ShowPilot, so the strip under it shows only showpilot.space (no
+         og:site_name or og:description either, Jay Dec 4). The
          app sets the tab title in src/main.jsx. -->
-    <meta name="description" content="Every show, one link. The whole team on it." />
+    <meta name="description" content="We're on the horizon of a new industry standard." />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="ShowPilot" />
-    <meta property="og:description" content="Every show, one link. The whole team on it." />
     <meta property="og:url" content="https://showpilot.space/" />
     <!-- The one address search engines should list (job 523); the app keeps
          it in step with the page (src/App.jsx). -->
     <link rel="canonical" href="https://showpilot.space/" />
-    <meta property="og:image" content="https://showpilot.space/og-card.jpg" />
-    <meta property="og:image:secure_url" content="https://showpilot.space/og-card.jpg" />
+    <meta property="og:image" content="https://showpilot.space/og-card.jpg?v=2" />
+    <meta property="og:image:secure_url" content="https://showpilot.space/og-card.jpg?v=2" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="ShowPilot" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://showpilot.space/og-card.jpg" />
+    <meta name="twitter:image" content="https://showpilot.space/og-card.jpg?v=2" />
   </head>
   <body>
     <div id="root"></div>
