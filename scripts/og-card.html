@@ -10,6 +10,7 @@
 <style>
   @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("../api/_fonts/barlow-condensed-latin-700-normal.woff") format("woff"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("../api/_fonts/barlow-condensed-latin-600-normal.woff") format("woff"); }
+  @font-face { font-family: "Orbitron"; font-weight: 500; src: url("fonts/orbitron-latin-500-normal.woff2") format("woff2"); }
   html, body { margin: 0; background: #020309; }
   #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #020309; }
   canvas { position: absolute; inset: 0; }
@@ -18,7 +19,8 @@
   .icon { position: static; width: 330px; height: 330px; margin-left: -40px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
   .name { margin-top: 0; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
   .name b { color: #8CFF3D; font-weight: 700; }
-  .line { margin-top: 10px; font-family: "Barlow Condensed"; font-weight: 600; font-size: 40px; letter-spacing: 1.5px; color: rgba(255,255,255,0.82); }
+  .rule { height: 2px; margin: 16px 0 18px; background: linear-gradient(90deg, #8CFF3D 0%, rgba(140,255,61,0.55) 45%, rgba(140,255,61,0) 100%); box-shadow: 0 0 10px rgba(140,255,61,0.45); }
+  .line { font-family: "Orbitron"; font-weight: 500; font-size: 22px; letter-spacing: 4.5px; text-transform: uppercase; color: rgba(255,255,255,0.82); }
 </style>
 </head>
 <body>
@@ -28,6 +30,7 @@
     <canvas id="icon" class="icon" width="512" height="512"></canvas>
     <div class="words">
       <div class="name">SHOW<b>PILOT</b></div>
+      <div class="rule"></div>
       <div class="line">A new world for live event coordination</div>
     </div>
   </div>

@@ -41,7 +41,7 @@ async function sendPng(res, tree) {
   } catch (e) {
     console.error(e);
     res.statusCode = 302;
-    res.setHeader("Location", "/og-card.jpg?v=6");
+    res.setHeader("Location", "/og-card.jpg?v=7");
     res.end();
   }
 }
@@ -51,7 +51,7 @@ async function sendPng(res, tree) {
 // Venue / Artist tag, title and contact lines, in the card's text color.
 async function cardPicture(res, key) {
   const c = await lookupCard(key);
-  if (!c) { res.statusCode = 302; res.setHeader("Location", "/og-card.jpg?v=6"); return res.end(); }
+  if (!c) { res.statusCode = 302; res.setHeader("Location", "/og-card.jpg?v=7"); return res.end(); }
   const [bgPic, photo] = await Promise.all([pictureData(c.card_bg_image_url), pictureData(c.profile_photo_url)]);
   const text = c.card_text_color || "#FFFFFF";
   const shadow = "0 2px 6px rgba(0,0,0,0.85)";
