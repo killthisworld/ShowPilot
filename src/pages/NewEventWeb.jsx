@@ -351,22 +351,40 @@ export default function NewEventWeb({ side = "manager" }) {
   );
 
   // Side by side on a computer, so the window doesn't scroll (job 434).
+  // "One person runs both" (Jay, 2026-12-04): sound and lights share a card, so
+  // their details are entered once.
+  const crewSame = f.crew.same === true;
+  const setMode = (k, mode) => {
+    const clear = (kk) => { const pk = `${kk === "sound" ? "sound" : "lights"}Pilot`; return venueSide ? (mode === "venue" ? {} : { [pk]: "" }) : (mode === "ours" ? {} : { [pk]: "" }); };
+    setCrew(crewSame ? { sound: mode, lights: mode, ...clear("sound"), ...clear("lights") } : { [k]: mode, ...clear(k) });
+  };
+  const bringing = venueSide ? "venue" : "ours";
+  const crewCols = (crewSame ? [["sound", "SOUND & LIGHTS", "soundPilot", "engineer / LD"]] : [["sound", "SOUND", "soundPilot", "engineer"], ["lights", "LIGHTS", "lightsPilot", "LD"]]);
   const crewBody = () => (
-    <div className={desktop ? "grid grid-cols-2 gap-5 items-start" : "flex flex-col gap-5"}>
-      {[["sound", "SOUND", "soundPilot", "engineer"], ["lights", "LIGHTS", "lightsPilot", "LD"]].map(([k, title, pk, who]) => (
-        <div key={k} className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
+    <div className={desktop && !crewSame ? "grid grid-cols-2 gap-5 items-start" : "flex flex-col gap-5 max-w-[520px]"}>
+      {crewCols.map(([k, title, pk, who]) => (
+        <div key={k} className="flex flex-col gap-2 min-w-0">
           <span className={lab + " mb-0"}>{title}</span>
           <div className="grid grid-cols-2 gap-2">
-            <Choice on={f.crew[k] === "ours"} color={GREEN} onClick={() => setCrew({ [k]: "ours", ...(venueSide ? { [pk]: "" } : {}) })}>{venueSide ? "The act brings theirs" : "We bring ours"}</Choice>
-            <Choice on={f.crew[k] === "venue"} color={BLUE} onClick={() => setCrew({ [k]: "venue", ...(venueSide ? {} : { [pk]: "" }) })}>{venueSide ? "House provides" : "Venue provides"}</Choice>
+            {(venueSide
+              ? [["venue", "House provides", BLUE], ["ours", "The act brings theirs", GREEN]]
+              : [["ours", "We bring ours", GREEN], ["venue", "Venue provides", BLUE]]
+            ).map(([mode, text, col]) => (
+              <Choice key={mode} on={f.crew[k] === mode} color={col} onClick={() => setMode(k, mode)}>{text}</Choice>
+            ))}
           </div>
-          {f.crew[k] === (venueSide ? "venue" : "ours") ? (
+          {f.crew[k] === bringing ? (
             <div className="flex flex-col gap-2">
               {sources.pilots.length > 0 && (
-                <select value={f.crew[pk]} onChange={(e) => setCrew({ [pk]: e.target.value })} aria-label={`Your ${who}`} className={selectCls}>
-                  <option value="">{`Pick your ${who}'s card`}</option>
-                  {sources.pilots.map((p) => <option key={p.id} value={p.id}>{p.display_name}{p.job_title ? ` · ${p.job_title}` : ""}</option>)}
-                </select>
+                <div className="flex flex-col gap-1.5">
+                  <span className={lab + " mb-0"}>FROM YOUR WALLET</span>
+                  <div className="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto">
+                    {sources.pilots.slice(0, 30).map((p) => (
+                      <PilotRow key={p.id} p={p} color={GREEN} on={f.crew[pk] === p.id} onClick={() => setCrew({ [pk]: f.crew[pk] === p.id ? "" : p.id })} />
+                    ))}
+                  </div>
+                </div>
               )}
               {!f.crew[pk] && (() => {
                 const tk = `${k}Tech`;
@@ -374,11 +392,11 @@ export default function NewEventWeb({ side = "manager" }) {
                 const setT = (patch) => setCrew({ [tk]: { ...t, ...patch } });
                 return (
                   <div className="flex flex-col gap-2">
-                    <span className={lab + " mb-0"}>{sources.pilots.length ? "OR TYPE THEM IN" : `YOUR ${who.toUpperCase()}`}</span>
-                    <input value={t.name || ""} onChange={(e) => setT({ name: e.target.value })} placeholder="Name" aria-label={`Your ${who}'s name`} className={inputCls} />
+                    <span className={lab + " mb-0"}>{sources.pilots.length ? "OR TYPE THEM IN" : `TYPE IN YOUR ${who.toUpperCase()}`}</span>
+                    <input value={t.name || ""} onChange={(e) => setT({ name: e.target.value })} placeholder="Name" aria-label={`The ${who}'s name`} className={inputCls} />
                     <div className="grid grid-cols-2 gap-2">
-                      <input value={t.phone || ""} onChange={(e) => setT({ phone: e.target.value })} placeholder="Phone" type="tel" inputMode="tel" aria-label={`Your ${who}'s phone`} className={inputCls} />
-                      <input value={t.email || ""} onChange={(e) => setT({ email: e.target.value })} placeholder="Email" type="email" inputMode="email" autoCapitalize="none" aria-label={`Your ${who}'s email`} className={inputCls} />
+                      <input value={t.phone || ""} onChange={(e) => setT({ phone: e.target.value })} placeholder="Phone" type="tel" inputMode="tel" aria-label={`The ${who}'s phone`} className={inputCls} />
+                      <input value={t.email || ""} onChange={(e) => setT({ email: e.target.value })} placeholder="Email" type="email" inputMode="email" autoCapitalize="none" aria-label={`The ${who}'s email`} className={inputCls} />
                     </div>
                   </div>
                 );
@@ -389,6 +407,14 @@ export default function NewEventWeb({ side = "manager" }) {
           {!venueSide && k === "sound" && f.crew.sound === "venue" && stagePlotPart()}
         </div>
       ))}
+    </div>
+    <div className="flex items-center gap-3 rounded-[12px] border border-[#2a2a2a] bg-[#101010] pl-3 max-w-[520px]">
+      <span className="flex-1 min-w-0 py-2">
+        <span className="block text-[14.5px] font-semibold">One person runs sound and lights</span>
+        <span className="block text-[12.5px] text-white/55">Enter them once. They cover both.</span>
+      </span>
+      <Toggle on={crewSame} color={GREEN} label="One person runs sound and lights" onClick={() => setCrew(crewSame ? { same: false } : { same: true, lights: f.crew.sound, lightsPilot: f.crew.soundPilot, lightsTech: f.crew.soundTech })} />
+    </div>
     </div>
   );
 
@@ -460,9 +486,11 @@ export default function NewEventWeb({ side = "manager" }) {
   const setLink = (i, patch) => setPromo({ links: promoLinks.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const promoBody = () => (
     // Graphics left, links right on a computer (job 434).
+    <div className="flex flex-col gap-4">
+    {venueSide && <p className={note + " max-w-[760px]"}>This is promo you made for this show: your flyer, posters, ticket link. It goes on the event so the acts, your team and anyone invited can post and share it. It doesn\'t ask the acts for anything.</p>}
     <div className={desktop ? "grid grid-cols-2 gap-6 items-start" : "flex flex-col gap-4"}>
       <div className="flex flex-col gap-4 min-w-0">
-      <span className={lab + " mb-0"}>WHAT SIZES DID YOU MAKE?</span>
+      <span className={lab + " mb-0"}>{venueSide ? "GRAPHICS YOU MADE" : "WHAT SIZES DID YOU MAKE?"}</span>
       <div className="flex flex-wrap gap-2">
         {PROMO_FORMATS.map((p) => {
           const on = f.promo.picked.includes(p.id);
@@ -523,21 +551,24 @@ export default function NewEventWeb({ side = "manager" }) {
       <p className={note}>Skip any of it now and add it later. Everyone on the event sees the update.</p>
       </div>
     </div>
+    </div>
   );
 
   const filesBody = () => (
     fileItems.length ? (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col rounded-[12px] border border-[#262626] bg-[#101010] overflow-hidden">
+        <div className={desktop ? "grid grid-cols-2 gap-2.5" : "flex flex-col gap-2"}>
           {fileItems.map((it) => {
-            const on = f.onFile[it.key] !== false;
+            const on = !it.empty && f.onFile[it.key] !== false;
             return (
-              <div key={it.key} className="min-h-[58px] pl-3 flex items-center gap-2 border-b border-[#1f1f1f] last:border-0">
-                <span className="flex-1 min-w-0" style={{ opacity: on ? 1 : 0.5 }}>
-                  <span className="block text-[14.5px] font-semibold">{it.label}</span>
-                  <span className="block text-[12.5px] text-white/55 truncate">{on ? it.sub : "Not on this event"}</span>
+              <div key={it.key} className="min-h-[48px] pl-3 pr-1 rounded-[10px] border border-[#262626] bg-[#101010] flex items-center gap-2 min-w-0">
+                <span className="flex-1 min-w-0 py-1.5" style={{ opacity: it.empty || !on ? 0.55 : 1 }}>
+                  <span className="block text-[13.5px] font-semibold leading-tight">{it.label}</span>
+                  <span className="block text-[12px] text-white/55 truncate">{it.empty ? "Not in My Template yet" : on ? it.sub : "Not on this event"}</span>
                 </span>
-                <Toggle on={on} color={ACCENT} label={`${it.label} on this event`} onClick={() => set((cur) => ({ onFile: { ...cur.onFile, [it.key]: !on } }))} />
+                {it.empty
+                  ? <button type="button" onClick={() => navigate("/my-templates")} className="shrink-0 h-8 px-3 mr-1.5 rounded-full border border-[#3a3a3a] text-[12px] font-semibold text-white/80">Add</button>
+                  : <Toggle on={on} color={ACCENT} label={`${it.label} on this event`} onClick={() => set((cur) => ({ onFile: { ...cur.onFile, [it.key]: !on } }))} />}
               </div>
             );
           })}
@@ -555,30 +586,30 @@ export default function NewEventWeb({ side = "manager" }) {
   const paperRow = (slot, label) => {
     const file = f.paper[slot];
     return (
-      <div key={slot} className="min-h-[58px] pl-3 pr-1.5 flex items-center gap-2 border-b border-[#1f1f1f]">
+      <div key={slot} className="min-h-[54px] pl-3 pr-1.5 rounded-[10px] border border-[#262626] bg-[#101010] flex items-center gap-2 min-w-0">
         <span className="flex-1 min-w-0">
-          <span className="block text-[14.5px] font-semibold">{label}</span>
-          <span className="block text-[12.5px] text-white/55 truncate">{file ? file.name : "Not added"}</span>
+          <span className="block text-[14px] font-semibold">{label}</span>
+          <span className="block text-[12px] text-white/55 truncate">{file ? file.name : "Not added"}</span>
         </span>
-        <button type="button" onClick={() => pickPaper(slot)} className="min-h-[40px] px-3 rounded-[9px] border border-[#3a3a3a] text-[13px] font-semibold">{file ? "Replace" : "Add"}</button>
-        {file && <button type="button" onClick={() => setPaper({ [slot]: null })} aria-label={`Remove ${label}`} className="w-10 h-10 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>}
+        <button type="button" onClick={() => pickPaper(slot)} className="min-h-[36px] px-3 rounded-[9px] border border-[#3a3a3a] text-[13px] font-semibold">{file ? "Replace" : "Add"}</button>
+        {file && <button type="button" onClick={() => setPaper({ [slot]: null })} aria-label={`Remove ${label}`} className="w-9 h-9 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>}
       </div>
     );
   };
   const paperBody = () => (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col rounded-[12px] border border-[#262626] bg-[#101010] overflow-hidden [&>*:last-child]:border-0">
+      <div className={desktop ? "grid grid-cols-2 gap-2.5" : "flex flex-col gap-2"}>
         {!venueSide && paperRow("w9", "W9")}
         {paperRow("agreement", venueSide ? "Contract" : "Performance agreement")}
         {paperRow("coi", "Certificate of insurance")}
         {f.paper.other.map((file, i) => (
-          <div key={`${file.name}${i}`} className="min-h-[52px] pl-3 pr-1.5 flex items-center gap-2 border-b border-[#1f1f1f]">
-            <span className="flex-1 min-w-0 text-[14.5px] truncate">{file.name}</span>
-            <button type="button" onClick={() => setPaper({ other: f.paper.other.filter((_, k) => k !== i) })} aria-label={`Remove ${file.name}`} className="w-10 h-10 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>
+          <div key={`${file.name}${i}`} className="min-h-[54px] pl-3 pr-1.5 rounded-[10px] border border-[#262626] bg-[#101010] flex items-center gap-2 min-w-0">
+            <span className="flex-1 min-w-0 text-[14px] truncate">{file.name}</span>
+            <button type="button" onClick={() => setPaper({ other: f.paper.other.filter((_, k) => k !== i) })} aria-label={`Remove ${file.name}`} className="w-9 h-9 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>
           </div>
         ))}
+        <button type="button" onClick={() => pickPaper("other")} className="min-h-[54px] rounded-[10px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold text-white/80 flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />Another file</button>
       </div>
-      <button type="button" onClick={() => pickPaper("other")} className="min-h-[46px] rounded-[12px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold text-white/80 flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />Another file</button>
       <p className={note}>Only you and the {venueSide ? "act" : "venue"} see these. Never techs or fans. They go in the event's Paperwork.</p>
     </div>
   );
@@ -615,10 +646,11 @@ export default function NewEventWeb({ side = "manager" }) {
   // The venue's acts (job 323): a name, or a Fellow Pilot, and an invite each.
   const newRow = () => ({ id: Math.random().toString(36).slice(2, 9), name: "", pilotId: "", invite: true });
   const setActAt = (i, patch) => set((cur) => ({ acts: cur.acts.map((a, k) => (k === i ? { ...a, ...patch } : a)) }));
+  const LENGTHS = [15, 20, 30, 45, 60, 75, 90, 120];
   const actBodyVenue = () => (
-    <div className="flex flex-col gap-3">
+    <div className={desktop ? "grid grid-cols-2 gap-3 items-start" : "flex flex-col gap-3"}>
       {f.acts.map((a, i) => (
-        <div key={a.id || i} className="flex flex-col gap-2 rounded-[12px] border border-[#262626] bg-[#101010] p-3">
+        <div key={a.id || i} className="flex flex-col gap-2 rounded-[12px] border border-[#262626] bg-[#101010] p-3 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-[10.5px] tracking-[0.1em]" style={{ fontFamily: "'JetBrains Mono', monospace", color: RED }}>{i === 0 ? "HEADLINER" : "OPENER"}</span>
             <span className="flex-1" />
@@ -627,19 +659,35 @@ export default function NewEventWeb({ side = "manager" }) {
           </div>
           <input value={a.name} onChange={(e) => setActAt(i, { name: e.target.value })} placeholder="The act's name" aria-label="The act's name" className={inputCls} />
           {sources.pilots.length > 0 && (
-            <select value={a.pilotId || ""} onChange={(e) => { const p = pilotById(e.target.value); const prev = pilotById(a.pilotId); setActAt(i, { pilotId: e.target.value, ...(p && (!a.name || a.name === prev?.display_name) ? { name: p.display_name } : {}) }); }} aria-label="From your Fellow Pilots" className={selectCls}>
-              <option value="">Or pick a Fellow Pilot</option>
+            <select value={a.pilotId || ""} onChange={(e) => { const p = pilotById(e.target.value); const prev = pilotById(a.pilotId); setActAt(i, { pilotId: e.target.value, ...(p && (!a.name || a.name === prev?.display_name) ? { name: p.display_name } : {}) }); }} aria-label="From your wallet" className={selectCls}>
+              <option value="">Or pick a card from your wallet</option>
               {sources.pilots.map((p) => <option key={p.id} value={p.id}>{p.display_name}{p.job_title ? ` · ${p.job_title}` : ""}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-3 pl-1">
-            <span className="flex-1 text-[13.5px] text-white/75">Send them an invite</span>
-            <Toggle on={a.invite !== false} color={BLUE} label={`Invite ${a.name || "this act"}`} onClick={() => setActAt(i, { invite: a.invite === false })} />
+          <label className="flex items-center gap-3">
+            <span className={lab + " mb-0 w-[84px] shrink-0 whitespace-nowrap"}>SET LENGTH</span>
+            <select value={a.length || ""} onChange={(e) => setActAt(i, { length: e.target.value })} aria-label="Set length" className={`${selectCls} !w-[130px]`}>
+              <option value="">Not sure</option>
+              {LENGTHS.map((m) => <option key={m} value={m}>{m} min</option>)}
+            </select>
+          </label>
+          <div className="flex items-center gap-3 pt-1 border-t border-[#1d1d1d]">
+            <span className="flex-1 min-w-0">
+              <span className="block text-[14px] font-semibold text-white/90">Get an invite link for them</span>
+              <span className="block text-[12px] text-white/55 leading-snug">Made when you create the event. You text or email it to them.</span>
+            </span>
+            <Toggle on={a.invite !== false} color={BLUE} label={`Invite link for ${a.name || "this act"}`} onClick={() => setActAt(i, { invite: a.invite === false })} />
           </div>
+          {a.invite !== false && !a.pilotId && (
+            <div className="grid grid-cols-2 gap-2">
+              <input value={a.phone || ""} onChange={(e) => setActAt(i, { phone: e.target.value })} placeholder="Their phone (optional)" type="tel" inputMode="tel" aria-label="Their phone" className={inputCls} />
+              <input value={a.email || ""} onChange={(e) => setActAt(i, { email: e.target.value })} placeholder="Their email (optional)" type="email" inputMode="email" autoCapitalize="none" aria-label="Their email" className={inputCls} />
+            </div>
+          )}
         </div>
       ))}
-      <button type="button" onClick={() => set((cur) => ({ acts: [...cur.acts, newRow()] }))} className="min-h-[46px] rounded-[12px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold text-white/85 flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{f.acts.length ? "Another act" : "Add the act"}</button>
-      <p className={note}>Each act gets an invite link. When they join, their stage plot, photo and contact come with them.</p>
+      <button type="button" onClick={() => set((cur) => ({ acts: [...cur.acts, newRow()] }))} className={`min-h-[46px] rounded-[12px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold text-white/85 flex items-center justify-center gap-1.5 ${desktop && f.acts.length ? "self-stretch" : ""}`}><Plus className="w-4 h-4" />{f.acts.length ? "Another act" : "Add the act"}</button>
+      <p className={note + (desktop ? " col-span-2" : "")}>When you create the event, each act with an invite switched on gets a link. When they open it and join, their stage plot, photo and contact come with them. The phone and email are optional and only fill in the text or email you send.</p>
     </div>
   );
 
@@ -715,8 +763,8 @@ export default function NewEventWeb({ side = "manager" }) {
     { key: "act", label: firstNamed ? firstNamed.name + (namedActs.length > 1 ? ` +${namedActs.length - 1}` : "") : "The act", short: firstNamed ? firstNamed.name : "The act", done: namedActs.length > 0, hint: "Who's playing, and their invites",
       ...(firstNamed ? { photo: firstPilot?.profile_photo_url || "", initials: initialsOf(firstNamed.name), ring: RED } : { icon: <Music /> }), body: actBodyVenue },
     { key: "crew", label: "Sound / Lights", short: "Sound / Lights", done: crewDone, hint: "Who covers sound and lights", icon: <SlidersHorizontal />, body: crewBody },
-    { key: "promo", label: "Promo", short: "Promo", done: uploads.length > 0 || (f.promo.links || []).some((l) => has(l.url)), hint: "This show only", icon: <Megaphone />, body: promoBody },
-    { key: "files", label: "House info", short: "House info", done: fileItems.some((it) => f.onFile[it.key] !== false), hint: "From My Template, on every event", icon: <Building2 />, body: filesBody },
+    { key: "promo", label: "Promo", short: "Promo", done: uploads.length > 0 || (f.promo.links || []).some((l) => has(l.url)), hint: venueSide ? "Your flyer and links" : "This show only", icon: <Megaphone />, body: promoBody },
+    { key: "files", label: "House info", short: "House info", done: fileItems.some((it) => !it.empty && f.onFile[it.key] !== false), hint: "From My Template, on every event", icon: <Building2 />, body: filesBody },
     { key: "paper", label: "Paperwork", short: "Paperwork", done: paperCount > 0, hint: "Contract, insurance", icon: <FileText />, body: paperBody },
     ...typeCircles,
     { key: "people", label: "Co-hosts", short: "Co-hosts", done: f.people.length > 0, hint: "A co-host or promoter", icon: <UserPlus />, body: peopleBody },

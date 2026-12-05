@@ -89,7 +89,7 @@ export const emptyForm = () => ({
   venue: { name: "", city: "", state: "", pilotId: null, invite: true },
   acts: [], // [{ name, pilotId?, invite? }] in billing order, the first is the headliner (venues invite each)
   // soundTech / lightsTech: typed in when they aren't a Fellow Pilot (job 326).
-  crew: { sound: "venue", lights: "venue", soundPilot: "", lightsPilot: "", soundTech: { name: "", phone: "", email: "" }, lightsTech: { name: "", phone: "", email: "" } },
+  crew: { sound: "venue", lights: "venue", same: false, soundPilot: "", lightsPilot: "", soundTech: { name: "", phone: "", email: "" }, lightsTech: { name: "", phone: "", email: "" } },
   promo: { picked: [], files: {}, links: [{ kind: "", url: "" }] }, // files: format -> { url, name }; links: [{ kind, url }] (job 429)
   onFile: {}, // item key -> false when switched off for this event
   paper: { w9: null, agreement: null, coi: null, other: [] }, // File objects, filed on create
@@ -160,11 +160,22 @@ export function venueFileItems(sources) {
   const data = t.data || {};
   const gig = gigFromTemplate("venue", t.name, data);
   const sec = gig.venue_info || {};
-  return VENUE_FILE_PARTS.filter((part) => {
-    if (modeOf("venue", data, part) === "off") return false;
+  // A short look at what the template holds for a part, so the row says more than "From My Template".
+  const preview = (part) => {
     const f = VENUE_PART_FIELDS[part] || {};
-    return (f.gig || []).some((k) => filled(gig[k])) || (f.section || []).some((k) => filled(sec[k]));
-  }).map((part) => ({ key: `v_${part}`, label: venuePartLabel(part), sub: "From My Template" }));
+    const vals = [...(f.gig || []).map((k) => gig[k]), ...(f.section || []).map((k) => sec[k])].filter(filled);
+    const first = vals[0];
+    if (first == null) return "";
+    if (Array.isArray(first)) return `${first.length} item${first.length === 1 ? "" : "s"}${vals.length > 1 ? ` and more` : ""}`;
+    if (typeof first === "object") return "On file";
+    const txt = String(first).replace(/\s+/g, " ").trim();
+    return txt.length > 46 ? `${txt.slice(0, 44)}…` : txt;
+  };
+  return VENUE_FILE_PARTS.filter((part) => modeOf("venue", data, part) !== "off").map((part) => {
+    const f = VENUE_PART_FIELDS[part] || {};
+    const has_ = (f.gig || []).some((k) => filled(gig[k])) || (f.section || []).some((k) => filled(sec[k]));
+    return { key: `v_${part}`, label: venuePartLabel(part), sub: preview(part) || "From My Template", empty: !has_ };
+  });
 }
 
 // The things on file for this event, from their templates: each can be
@@ -212,6 +223,8 @@ const inviteUrl = (token) => `${siteOrigin()}/gig/shared?invite=${token}`;
 // follow, and a failure there is a warning, not a lost event.
 // side: "manager" (manager / artist accounts) or "venue" (job 323).
 export async function createEventFromWeb(userId, sources, f, side = "manager") {
+  // One person runs sound and lights: the lights spot takes the sound details.
+  if (f.crew?.same) f = { ...f, crew: { ...f.crew, lights: f.crew.sound, lightsPilot: f.crew.soundPilot, lightsTech: f.crew.soundTech } };
   // A requested date has no times yet; the event gets the stand-in date and keeps the request (lib/dateRequest.js).
   const requesting = f.dateMode === "request";
   if (requesting) f = { ...f, loadIn: "", doors: "", onStage: "", curfew: "" };
@@ -327,7 +340,7 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
     const rows = acts.map((a, i) => {
       const t = venueSide ? null : actTemplate(sources, a.name);
       const row = t ? artistFromTemplate(a.name, t.data) : { band_name: a.name };
-      if (venueSide) { const p = pilot(a.pilotId); if (p?.profile_photo_url) row.photo_url = p.profile_photo_url; }
+      if (venueSide) { const p = pilot(a.pilotId); if (p?.profile_photo_url) row.photo_url = p.profile_photo_url; if (Number(a.length) > 0) row.set_length_minutes = Number(a.length); }
       if (!venueSide && f.onFile.plot === false) { row.band_members = []; row.stage_plot_url = ""; row.stage_plot_files = []; }
       if (!venueSide && i === 0 && f.stagePlot?.url) row.stage_plot_files = [...(row.stage_plot_files || []), f.stagePlot];
       if (!venueSide && !photoOn) delete row.photo_url;
@@ -359,11 +372,11 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
   // Venue side: each act, a house tech, co-hosts.
   const asks = [];
   if (venueSide) {
-    for (const a of acts) if (a.invite !== false) { const p = pilot(a.pilotId); asks.push({ role: "band", label: a.name, p }); }
+    for (const a of acts) if (a.invite !== false) { const p = pilot(a.pilotId); asks.push({ role: "band", label: a.name, p, phone: (a.phone || "").trim(), email: (a.email || "").trim() }); }
   } else if (has(f.venue.name) && f.venue.invite) asks.push({ role: "venue", label: f.venue.name.trim(), p: pilot(f.venue.pilotId) });
   const bring = venueSide ? "venue" : "ours";
   if (f.crew.sound === bring && f.crew.soundPilot) { const p = pilot(f.crew.soundPilot); if (p) asks.push({ role: "engineer", label: p.display_name || "Sound", p }); }
-  if (f.crew.lights === bring && f.crew.lightsPilot) { const p = pilot(f.crew.lightsPilot); if (p) asks.push({ role: "lighting", label: p.display_name || "Lights", p }); }
+  if (f.crew.lights === bring && f.crew.lightsPilot && !f.crew.same) { const p = pilot(f.crew.lightsPilot); if (p) asks.push({ role: "lighting", label: p.display_name || "Lights", p }); }
   for (const x of f.people) { const p = pilot(x.pilotId); asks.push({ role: x.role, label: (x.label || "").trim() || p?.display_name || (x.role === "band" ? "Opening act" : "Co-host"), p }); }
   let invites = [];
   if (asks.length) {
@@ -371,7 +384,7 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
       show_id: show.id, invited_role: a.role, label: a.label, created_by: userId, granted_sections: [],
     }))).select("id, invite_token, invited_role, label");
     if (e) { console.error(e); warnings.push("The invite links didn't make. Use Invite on the event."); }
-    else invites = (made || []).map((m, i) => ({ id: m.id, label: m.label, role: m.invited_role, url: inviteUrl(m.invite_token), phone: asks[i]?.p?.contact_phone || "", email: asks[i]?.p?.contact_email || "" }));
+    else invites = (made || []).map((m, i) => ({ id: m.id, label: m.label, role: m.invited_role, url: inviteUrl(m.invite_token), phone: asks[i]?.p?.contact_phone || asks[i]?.phone || "", email: asks[i]?.p?.contact_email || asks[i]?.email || "" }));
   }
 
   // Paperwork, filed for the owner, the venue side and the manager side.
