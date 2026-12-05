@@ -49,7 +49,8 @@ Jay runs several Claude chats on Show Pilot at once, each on its own task, and m
 3. **Re-check right before pushing.** Once you have approval, `git fetch origin main` again. If `main` moved, rebase your commit onto it, read the incoming changes to any file you touched, and rebuild (`npx vite build`). If the build fails, or someone else changed the same lines, stop and tell Jay. Don't force-push and don't quietly drop anyone's work.
 4. **Mention what moved.** If `main` changed under you, say so when you report the push, including whether your change had to be adapted to fit.
 5. **Jay's local folder is not the source of truth.** It can be behind GitHub. After pushing from the cloud, remind Jay to `git pull` locally. Never overwrite a local file with an older or newer version of it without saying so.
-6. **Big features can use a branch.** For large or risky work, offer a feature branch (`feature/<name>`) instead of pushing straight to `main`, and let Jay decide.
+6. **Vercel's daily limit.** The account can make 100 deployments a day, shared by every chat; past that, pushes don't go live for up to 24 hours ("Deployment rate limited" on the commit). Only `main` deploys (`git.deploymentEnabled` in `vercel.json`) and the marketing site (`site/`) only by hand. So batch related fixes into one push where you can, and check the commit's Vercel status after pushing (`gh api repos/killthisworld/ShowPilot/commits/<sha>/status`) before saying it's live.
+7. **Big features can use a branch.** For large or risky work, offer a feature branch (`feature/<name>`) instead of pushing straight to `main`, and let Jay decide.
 
 ## Self-check before building
 
