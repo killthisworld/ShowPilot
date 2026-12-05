@@ -436,9 +436,9 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
       },
       {
         key: "house_gear", label: "House gear",
-        // Counts and switches, read at a glance by the engineer and the band
-        // (job 544). Power lives here now; Wi-Fi moved to Hospitality.
-        summary: (() => { const l = gearLines(houseGearOf(gig.venue_info || {}, gig), gig); return [gig.console, l.pa, l.mics].filter(Boolean).join(" · ") || "Console, PA, mics, backline, lights"; })(),
+        // Console, the PA and wedges drawn, plain lists of mics and gear, and
+        // Before load-in (jobs 544, 545). Power is here; Wi-Fi in Hospitality.
+        summary: (() => { const l = gearLines(houseGearOf(gig.venue_info || {}, gig), gig); return [gig.console, l.pa, l.mics].filter(Boolean).join(" · ") || "Console, PA, mics, cables, backline"; })(),
         state: (() => { const l = gearLines(houseGearOf(gig.venue_info || {}, gig), gig); return stateOf(countFilled([gig.console || l.console, l.pa, l.mons, l.mics]), 4); })(),
         render: () => (
           <HouseGear
@@ -449,6 +449,8 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
             onSave={(hg) => p.update("venue_info", { ...(gig.venue_info || {}), house_gear: hg, ...gearText(hg, gig) })}
             onConsole={(v) => p.update("console", v)}
             onPower={(v) => p.update("power_notes", v)}
+            token={template ? null : p.token}
+            engineerCanEdit={!template && !!(p.canEditSection?.("engineer") || p.canEditSection?.("lighting"))}
           />
         ),
       },
@@ -1547,7 +1549,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                 )}
                 <h2 className="text-[26px] font-bold leading-none">{page.label}</h2>
                 <div className="flex flex-col gap-4 min-w-0 overflow-x-auto pt-2 -mt-2">
-                  {page.key === "tasks" ? page.render() : <fieldset disabled={!ed} className="contents">{page.render()}</fieldset>}
+                  {page.key === "tasks" || page.key === "house_gear" ? page.render() : <fieldset disabled={!ed} className="contents">{page.render()}</fieldset>}
                 </div>
               </>
             ) : (
@@ -1628,7 +1630,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                     </button>
                     {on && (
                       <div className="px-3.5 pb-3.5 flex flex-col gap-4 min-w-0 overflow-x-auto pt-2 -mt-2">
-                        {t.key === "tasks" ? t.render() : <fieldset disabled={!ed} className="contents">{t.render()}</fieldset>}
+                        {t.key === "tasks" || t.key === "house_gear" ? t.render() : <fieldset disabled={!ed} className="contents">{t.render()}</fieldset>}
                       </div>
                     )}
                   </div>

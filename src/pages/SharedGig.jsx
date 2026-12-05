@@ -1626,7 +1626,7 @@ export default function SharedGig() {
             )}
           </div>}
           {/* The venue's House gear at a glance (job 544). */}
-          {gig.venue_info?.house_gear && <HouseGear gig={gig} vi={gig.venue_info} editable={false} color={SECTION_COLORS.venue} />}
+          {gig.venue_info?.house_gear && <HouseGear gig={gig} vi={gig.venue_info} editable={false} color={SECTION_COLORS.venue} token={resolvedToken} engineerCanEdit={canEditSection("engineer") || canEditSection("lighting")} />}
           <DocumentsUploader documents={gig.venue_documents} onChange={(docs) => update("venue_documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/venue`} editable={canEditSection("venue") && !guest} />
           {!techView && (
           <RequirementsList
