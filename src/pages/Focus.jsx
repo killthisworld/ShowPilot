@@ -17,6 +17,15 @@ const ago = (t) => {
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 };
 
+// The task line takes the colour of where the job stands: orange while it is
+// being worked on, yellow once it is waiting for a push, green once shipped.
+const STATUS_COLOR = {
+  working: "#FF8A1F",
+  "waiting for push": "#FFD426",
+  shipped: "#4ADE80",
+};
+const colorOf = (status) => STATUS_COLOR[String(status || "").trim().toLowerCase()] || "rgba(255,255,255,0.45)";
+
 export default function Focus() {
   const [ok, setOk] = useState(null);
   const [rows, setRows] = useState([]);
@@ -89,13 +98,13 @@ export default function Focus() {
       ) : (
         <div className="flex flex-col gap-1">
           {rows.map((r, i) => (
-            <div key={r.chat_key} className="group relative flex items-center gap-2 rounded-[10px] pl-3 pr-2 py-2" style={{ background: "#121214", border: "1px solid #26262a" }}>
+            <div key={r.chat_key} className="group relative flex items-center gap-2 rounded-[10px] pl-3 pr-2 py-2" style={{ background: "#121214", border: "1px solid #26262a", borderLeft: `3px solid ${colorOf(r.status)}` }}>
               <div className="flex-1 min-w-0 flex flex-col">
                 <div className="flex items-baseline gap-2">
                   <span className="flex-1 min-w-0 truncate text-[15px] leading-tight font-bold text-white">{r.chat_name || "Chat"}</span>
                   <span className="text-[10.5px] text-white/30 whitespace-nowrap">{ago(r.updated_at)}</span>
                 </div>
-                <div className="text-[13px] leading-snug text-white/65 break-words">{r.title}</div>
+                <div className="text-[13px] leading-snug font-semibold break-words" style={{ color: colorOf(r.status) }}>{r.title}</div>
               </div>
               <div className="flex flex-col shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                 <button type="button" disabled={i === 0} onClick={() => move(r.chat_key, -1)} aria-label="Move up" className="w-6 h-4 flex items-center justify-center text-white/45 hover:text-white disabled:opacity-20"><ChevronUp className="w-4 h-4" /></button>
