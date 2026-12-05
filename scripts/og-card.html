@@ -14,9 +14,10 @@
   html, body { margin: 0; background: #020309; }
   #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #020309; }
   canvas { position: absolute; inset: 0; }
-  .brand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 18px; }
-  .words { display: flex; flex-direction: column; }
-  .icon { position: static; width: 330px; height: 330px; margin-left: -40px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
+  .brand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0; }
+  .words { display: flex; flex-direction: column; align-items: stretch; flex: none; }
+  .line { white-space: nowrap; }
+  .icon { position: static; width: 300px; height: 300px; margin: 0 -6px 0 -30px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
   .name { margin-top: 0; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
   .name b { color: #8CFF3D; font-weight: 700; }
   .rule { height: 2px; margin: 16px 0 18px; background: linear-gradient(90deg, #8CFF3D 0%, rgba(140,255,61,0.55) 45%, rgba(140,255,61,0) 100%); box-shadow: 0 0 10px rgba(140,255,61,0.45); }
@@ -87,7 +88,26 @@
       d.data[i] = 140; d.data[i + 1] = 255; d.data[i + 2] = 61; d.data[i + 3] = a;
     }
     ic.putImageData(d, 0, 0);
-    document.fonts.ready.then(() => { document.body.dataset.ready = "1"; });
+    document.fonts.ready.then(() => {
+      // The tagline as wide as SHOWPILOT, edge to edge (Jay, Dec 4): shrink
+      // the type until it fits, then spread the letters to fill the width.
+      const name = document.querySelector(".name"), line = document.querySelector(".line");
+      const r = document.createRange(); r.selectNodeContents(name);
+      const want = r.getBoundingClientRect().width - 6; // the letters of SHOWPILOT, less the 6px after the last one
+      document.querySelector(".words").style.width = want + "px";
+      // Size the type so the letters plus roomy spacing (about a fifth of the
+      // type size) fill exactly the name's width.
+      const textW = (el) => { const rr = document.createRange(); rr.selectNodeContents(el); return rr.getBoundingClientRect().width; };
+      const n = line.textContent.length, S0 = 20;
+      line.style.fontSize = S0 + "px"; line.style.letterSpacing = "0px";
+      const w0 = textW(line);
+      const size = want / (w0 / S0 + 0.2 * (n - 1));
+      line.style.fontSize = size + "px";
+      const ls = (want - textW(line)) / (n - 1);
+      line.style.letterSpacing = ls + "px";
+      line.style.marginRight = -ls + "px"; // no trailing space after the last letter
+      document.body.dataset.ready = "1";
+    });
   };
   // The build script hands the icon in as data (a local file can't be read back).
   img.src = window.ICON_SRC || "../public/icon-512.png";
