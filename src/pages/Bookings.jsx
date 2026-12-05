@@ -12,6 +12,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import { useIsDesktop } from "@/components/showpilot/IntakeKeyWeb";
+import GuestRequests from "@/components/showpilot/GuestRequests";
 
 // Every booking package in one place (job 246): Incoming / Dates offered /
 // Booked. Side by side on a laptop, stacked on a phone. A venue sees what's
@@ -252,6 +253,9 @@ export default function Bookings() {
         </div>
 
         {tabs("grid lg:hidden mb-5")}
+
+        {/* Requests from the act's card by people with no account (job 552). */}
+        {canSend && view !== "sent" && <GuestRequests onBooked={() => reload()} />}
 
         {loading ? (
           <div className="flex justify-center py-16"><div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" /></div>

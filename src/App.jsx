@@ -34,6 +34,7 @@ import BookingPackage from '@/pages/BookingPackage';
 import PackageView from '@/pages/PackageView';
 import VenueOffer from '@/pages/VenueOffer';
 import BookAct from '@/pages/BookAct';
+import GuestBookingStatus from '@/pages/GuestBookingStatus';
 import VenuePackageView from '@/pages/VenuePackageView';
 import DayPackage from '@/pages/DayPackage';
 import TechAskView from '@/pages/TechAskView';
@@ -121,6 +122,8 @@ const AuthenticatedApp = () => {
       <Route path="/book" element={<BookingPackage />} />
       <Route path="/book/:id" element={<BookingPackage />} />
       <Route path="/book-act" element={<BookAct />} />
+      {/* A guest's booking request, from an act's card (job 552). */}
+      <Route path="/gb/:key" element={<GuestBookingStatus />} />
       <Route path="/offer" element={<VenueOffer />} />
       <Route path="/offer/:id" element={<VenueOffer />} />
       {/* The venue opens a package; a tech opens an "are you free?" ask. */}

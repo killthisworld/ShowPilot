@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { localISO } from "@/lib/needsMe";
 import { eventTitle } from "@/lib/eventTitle";
 import { useGoBack } from "@/lib/navHistory";
+import GuestBookAct from "@/components/showpilot/GuestBookAct";
 
 // Booking an act from its card (Jay, Dec 4): first, where you want them.
 //   At my venue              -> Make an offer (/offer?to=...), the venue web.
@@ -29,12 +30,8 @@ export default function BookAct() {
   const [step, setStep] = useState("choose"); // choose | shows
   const [shows, setShows] = useState(null);
 
-  useEffect(() => {
-    if (isLoadingAuth || user) return;
-    const path = window.location.pathname + window.location.search;
-    try { sessionStorage.setItem("post_auth_redirect", path); } catch { /* ignore */ }
-    window.location.href = "/login?redirect=" + encodeURIComponent(path);
-  }, [isLoadingAuth, user]);
+  // Signed out (job 552): no sign-up wall. A guest books from the card in
+  // the guest look (GuestBookAct, below); signing in is a quiet link there.
 
   useEffect(() => {
     if (!user) return undefined;
@@ -82,7 +79,8 @@ export default function BookAct() {
   const toShow = (g) => navigate(`/offer?to=${encodeURIComponent(tok)}&on=${encodeURIComponent(g.share_token)}`);
   const venueFirst = type === "venue";
 
-  if (isLoadingAuth || !user) {
+  if (!isLoadingAuth && !user) return <GuestBookAct token={tok} />;
+  if (isLoadingAuth) {
     return <div className="min-h-screen bg-[#05060d] flex items-center justify-center"><div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" /></div>;
   }
 
