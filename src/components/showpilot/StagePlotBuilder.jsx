@@ -7,7 +7,7 @@ import { positionOfMember, positionColor, positionLabel } from "@/lib/stagePosit
 import { stageIconSvg, stageIconPng } from "@/lib/stageIcons";
 import { memberLook } from "@/lib/customPositions";
 import { isVocalInput, memberSings } from "@/components/showpilot/VocalsQuestion";
-import { instrumentRows } from "@/lib/inputRouting";
+import { instrumentRows, channelNumbers } from "@/lib/inputRouting";
 
 // Make a stage plot right on the intake form (job 249): every member from
 // "Members and inputs" is a token the act drags onto the stage (audience at
@@ -166,12 +166,13 @@ export async function stagePlotPdf({ actName, members, getInstruments, colors, b
     const per = Math.ceil(rows.length / cols);
     for (let c = 0; c < cols && c * per < rows.length; c++) { const k = at(M + c * (cw + gap)); doc.text("CH", k.n, y); doc.text("INPUT", k.input, y); doc.text("MIC/DI", k.mic, y); doc.text("48V", k.p48, y); }
     y += 12;
+    const chs = channelNumbers(rows);
     rows.forEach((r, k) => {
       const c = Math.floor(k / per), j = k % per;
       const x0 = M + c * (cw + gap), p = at(x0), ry = y + j * RH;
       if (j % 2 === 0) { doc.setFillColor(20, 20, 20); doc.rect(x0, ry - RH + 4, cw, RH, "F"); }
       doc.setFontSize(FS); doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255);
-      doc.text(String(k + 1), p.n, ry);
+      doc.text(String(chs[k]), p.n, ry);
       doc.setFont("helvetica", "normal");
       doc.text(doc.splitTextToSize(String(r.input || "-"), p.mic - p.input - 6)[0], p.input, ry);
       doc.setTextColor(190);

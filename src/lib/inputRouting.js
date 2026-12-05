@@ -55,6 +55,13 @@ export function routingFrom(actRows, consoleName = "") {
   };
 }
 export const blankRow = () => ({ id: newId(), input: "", mic: "", p48: false, member: "", key: "" });
+// Channel numbers (job 564): a row can be given its own number (ch), so an
+// input can sit on ch 24 without blanks before it; the rows after it count on
+// from there.
+export function channelNumbers(rows = []) {
+  let n = 0;
+  return rows.map((x) => { n = Number(x?.ch) > 0 ? Number(x.ch) : n + 1; return n; });
+}
 
 // Inputs the act has added since the routing was made.
 export function addedSince(routing, actRows) {

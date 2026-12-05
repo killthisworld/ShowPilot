@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, AlertTriangle, Check } from "lucide-react";
 import { SwipeRemove } from "@/components/showpilot/StageEditor";
-import { inkOn } from "@/lib/stagePositions";
+import { inkOn, positionColor, STAGE_POSITIONS } from "@/lib/stagePositions";
+import { useCustomPositions } from "@/lib/customPositions";
 import { SCENE_MONO } from "@/lib/sceneStyle";
 import { memberLook } from "@/lib/customPositions";
 import { stageIconSvg } from "@/lib/stageIcons";
-import { actInputRows, routingFrom, blankRow, addedSince, busOf, useInputRouting, saveInputRouting, rowKey } from "@/lib/inputRouting";
+import { actInputRows, routingFrom, blankRow, addedSince, busOf, useInputRouting, saveInputRouting, rowKey, channelNumbers } from "@/lib/inputRouting";
 
 const G = "#8CFF3D";
 const RED = "#F05252";
 const mono = { fontFamily: SCENE_MONO };
-// Channel colors, like a console's scribble strips (job 563).
-// (Jay, Dec 5: no in-between blue; a truer blue, purple, pink and yellow.)
-const STRIP_COLORS = ["#EF4444", "#F97316", "#FFE600", "#8CFF3D", "#2563EB", "#7C3AED", "#EC4899", "#F5F5F5", "#3F3F46"];
 // "Mic" / "DI" alone says nothing an engineer would type: a channel starts
 // empty, his to fill in (job 563).
 const generic = (m) => /^(mic|di)$/i.test(String(m || "").trim());
@@ -71,7 +70,20 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
   const startOver = () => { const n = blankMics(routingFrom(theirs, r?.console || lastConsole)); put({ ...n, buses: r?.buses || {} }); };
   const setRow = (id, patch) => put({ ...r, rows: r.rows.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
   const removeRow = (id) => put({ ...r, rows: r.rows.filter((x) => x.id !== id) });
-  const addRow = () => put({ ...r, rows: [...r.rows, blankRow()] });
+  // Add an input on any channel number (job 564): it goes in order, with that
+  // number, so there's no need for blanks to reach ch 24.
+  const [addCh, setAddCh] = useState("");
+  const addRow = () => {
+    const want = Number(addCh) > 0 ? Math.min(Number(addCh), 256) : 0;
+    const nums = channelNumbers(r.rows);
+    const next = (nums[nums.length - 1] || 0) + 1;
+    const row = want && want !== next ? { ...blankRow(), ch: want } : blankRow();
+    const at = want ? nums.findIndex((n) => n > want) : -1;
+    const rows = [...r.rows];
+    if (at < 0) rows.push(row); else rows.splice(at, 0, row);
+    put({ ...r, rows });
+    setAddCh("");
+  };
   const added = r ? addedSince(r, theirs) : [];
   const takeAdded = () => put({ ...r, rows: [...r.rows, ...added.map((a) => ({ ...blankRow(), input: a.input, mic: generic(a.mic) ? "" : a.mic, p48: a.p48, member: a.member, key: a.key }))], seen: [...new Set([...(r.seen || []), ...added.map((a) => a.key)])] });
   const skipAdded = () => put({ ...r, seen: [...new Set([...(r.seen || []), ...added.map((a) => a.key)])] });
@@ -79,7 +91,18 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
   // Drag a row by its handle to the channel it's patched on.
   const listRef = useRef(null);
   const [drag, setDrag] = useState(null); // { id, from, to }
-  const [paint, setPaint] = useState(null); // the channel whose colors are open
+  // Channels picked by their numbers (job 564): green outline; a color then
+  // goes on all of them. The colors are the engineer's own instrument colors
+  // from the stage plot ("What do they play?"), plus any color.
+  const [picked, setPicked] = useState([]);
+  const togglePick = (id) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const custom = useCustomPositions();
+  const palette = useMemo(() => {
+    const seen = new Set();
+    return [...STAGE_POSITIONS.map((p) => ({ label: p.label, color: positionColor(p.key, colors) })), ...(custom || []).map((p) => ({ label: p.label, color: p.color }))]
+      .filter((p) => p.color && !seen.has(p.color.toUpperCase()) && seen.add(p.color.toUpperCase()));
+  }, [colors, custom]);
+  const paintPicked = (c) => { put({ ...r, rows: r.rows.map((x) => (picked.includes(x.id) ? { ...x, color: c } : x)) }); setPicked([]); };
   // Press the channel number: a tap opens its colors, a drag moves it to the
   // channel it's patched on (job 563: no separate handle).
   const onGrab = (e, id, from) => {
@@ -100,9 +123,9 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (!moved) { setDrag(null); setPaint((p) => (p === id ? null : id)); return; }
+      if (!moved) { setDrag(null); togglePick(id); return; }
       setDrag((d) => {
-        if (d && d.to !== d.from) { const list = [...r.rows]; const [it] = list.splice(d.from, 1); list.splice(d.to, 0, it); put({ ...r, rows: list }); }
+        if (d && d.to !== d.from) { const list = [...r.rows]; const [it] = list.splice(d.from, 1); const { ch, ...moved } = it; list.splice(d.to, 0, moved); put({ ...r, rows: list }); }
         return null;
       });
     };
@@ -176,7 +199,8 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
               console's scribble strips laid on their side. Tap its number for
               colors, drag the number to move it, swipe it left to delete. */}
           <div ref={listRef} className="flex flex-col gap-1">
-            {shownRows.map((x, i) => {
+            {(() => { const chs = channelNumbers(shownRows); return shownRows.map((x, i) => {
+              const n = chs[i];
               const mineRow = !x.key;
               const col = x.color || (mineRow ? "#3F3F46" : colorOf(x.member));
               const ink = inkOn(col);
@@ -184,58 +208,59 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
               const mic = x.mic || "";
               return (
                 <div key={x.id} data-row>
-                  <SwipeRemove onRemove={() => removeRow(x.id)} label={`channel ${i + 1}`} actionLabel="Delete">
+                  <SwipeRemove onRemove={() => removeRow(x.id)} label={`channel ${n}`} actionLabel="Delete">
                     <div className="grid items-stretch min-h-[46px] rounded-xl overflow-hidden"
-                      style={{ gridTemplateColumns: "40px minmax(0,1fr) 96px 46px", background: col, color: ink, outline: drag?.id === x.id ? "2px dashed #fff" : "none", outlineOffset: -2, opacity: drag && drag.id !== x.id ? 0.85 : 1 }}>
-                      <button type="button" onPointerDown={(e) => onGrab(e, x.id, i)} aria-label={`Channel ${i + 1}: tap for colors, drag to move`} aria-expanded={paint === x.id}
-                        className="flex items-center justify-center text-[15px] font-bold touch-none cursor-grab bg-[#0d0d0d]" style={{ ...mono, color: col === "#3F3F46" ? "#fff" : col }}>{i + 1}</button>
-                      <input value={x.input} onChange={(e) => setRow(x.id, { input: e.target.value.slice(0, 40) })} placeholder="Input" aria-label={`Channel ${i + 1} input`}
+                      style={{ gridTemplateColumns: "58px minmax(0,1fr) 96px 46px", background: col, color: ink, outline: drag?.id === x.id ? "2px dashed #fff" : "none", outlineOffset: -2, opacity: drag && drag.id !== x.id ? 0.85 : 1 }}>
+                      <button type="button" onPointerDown={(e) => onGrab(e, x.id, i)} aria-label={`Channel ${n}: tap to select, drag to move`} aria-pressed={picked.includes(x.id)}
+                        className="flex items-center justify-center text-[16px] font-bold touch-none cursor-grab bg-[#0d0d0d] rounded-l-xl"
+                        style={{ ...mono, color: col === "#3F3F46" ? "#fff" : col, boxShadow: picked.includes(x.id) ? `inset 0 0 0 2.5px ${G}` : "none" }}>{n}</button>
+                      <input value={x.input} onChange={(e) => setRow(x.id, { input: e.target.value.slice(0, 40) })} placeholder="Input" aria-label={`Channel ${n} input`}
                         className="min-w-0 bg-transparent px-2.5 text-[15px] font-bold focus:outline-none" style={{ color: ink, caretColor: ink }} />
-                      <input value={mic} onChange={(e) => setRow(x.id, { mic: e.target.value.slice(0, 30) })} aria-label={`Channel ${i + 1} mic or DI`}
+                      <input value={mic} onChange={(e) => setRow(x.id, { mic: e.target.value.slice(0, 30) })} aria-label={`Channel ${n} mic or DI`}
                         className="min-w-0 my-1.5 mr-1 rounded-md px-2 text-[13.5px] font-semibold focus:outline-none" style={{ background: soft, color: ink, caretColor: ink }} />
-                      <button type="button" onClick={() => setRow(x.id, { p48: !x.p48 })} aria-pressed={!!x.p48} aria-label={`Channel ${i + 1} phantom power`}
+                      <button type="button" onClick={() => setRow(x.id, { p48: !x.p48 })} aria-pressed={!!x.p48} aria-label={`Channel ${n} phantom power`}
                         className="my-1.5 mr-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1" style={{ ...mono, background: "#0d0d0d", color: x.p48 ? "#FBBF24" : "rgba(255,255,255,0.35)" }}>
                         <span className="w-1.5 h-1.5 rounded-full" style={{ background: x.p48 ? "#FBBF24" : "#3a3a3a", boxShadow: x.p48 ? "0 0 6px #FBBF24" : "none" }} />48V
                       </button>
                     </div>
                   </SwipeRemove>
-                  {paint === x.id && (
-                    <div className="flex flex-wrap items-center gap-1 px-1 py-2" role="group" aria-label={`Channel ${i + 1} color`}>
-                      {/* Same as their stage color: a circle like the others, first (Jay, Dec 5). */}
-                      {(() => {
-                        const stage = mineRow ? "#3F3F46" : colorOf(x.member);
-                        const on = !x.color;
-                        return (
-                          <button type="button" onClick={() => { setRow(x.id, { color: undefined }); setPaint(null); }} aria-label="Same as stage color" aria-pressed={on} title="Same as stage color"
-                            className="w-[26px] h-[26px] rounded-full border-2 flex items-center justify-center mr-1" style={{ background: stage, borderColor: on ? "#fff" : "transparent" }}>
-                            <span className="text-[7.5px] font-bold leading-none" style={{ ...mono, color: inkOn(stage) }}>STG</span>
-                          </button>
-                        );
-                      })()}
-                      {STRIP_COLORS.map((c) => (
-                        <button key={c} type="button" onClick={() => { setRow(x.id, { color: c }); setPaint(null); }} aria-label={`Color ${c}`} aria-pressed={x.color === c}
-                          className="w-[26px] h-[26px] rounded-full border-2" style={{ background: c, borderColor: x.color === c ? "#fff" : "transparent" }} />
-                      ))}
-                      {/* Any color: the rainbow circle opens a color picker; once picked it shows that color. */}
-                      {(() => {
-                        const custom = x.color && !STRIP_COLORS.includes(x.color) ? x.color : null;
-                        return (
-                          <label className="relative w-[26px] h-[26px] rounded-full border-2 cursor-pointer overflow-hidden" title="Pick any color" aria-label="Pick any color"
-                            style={{ borderColor: custom ? "#fff" : "transparent", background: custom || "conic-gradient(#ef4444, #f97316, #ffe600, #8cff3d, #22d3ee, #2563eb, #7c3aed, #ec4899, #ef4444)" }}>
-                            {!custom && <span className="absolute inset-[7px] rounded-full bg-[#0d0d0d]" aria-hidden="true" />}
-                            <input type="color" value={custom || col} onChange={(e) => setRow(x.id, { color: e.target.value.toUpperCase() })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pick any color" />
-                          </label>
-                        );
-                      })()}
-                    </div>
-                  )}
                 </div>
               );
-            })}
+            }); })()}
             {!shownRows.length && <p className="p-3 text-[13px] text-white/45">No inputs yet. Add one below.</p>}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={addRow} className="min-h-[44px] rounded-[10px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />Add input</button>
+          {picked.length > 0 && createPortal(
+            <div className="fixed inset-x-0 bottom-0 z-[85] bg-[#141414] border-t border-[#2a2a2a] px-3 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] flex flex-col gap-2.5" style={{ boxShadow: "0 -12px 30px rgba(0,0,0,0.6)" }} role="group" aria-label="Color for the selected channels">
+              <div className="flex items-center gap-2 max-w-[640px] mx-auto w-full">
+                <span className="text-[13.5px] font-semibold" style={{ color: G }}>{picked.length} channel{picked.length === 1 ? "" : "s"} selected</span>
+                <button type="button" onClick={() => setPicked([])} className="ml-auto min-h-[34px] px-3 rounded-lg border border-[#333] text-[13px] text-white/70">Clear</button>
+              </div>
+              <div className="flex flex-wrap gap-x-2 gap-y-2 max-w-[640px] mx-auto w-full">
+                {palette.map((p) => (
+                  <button key={p.color + p.label} type="button" onClick={() => paintPicked(p.color)} aria-label={`${p.label} color`} className="w-[52px] flex flex-col items-center gap-1">
+                    <span className="w-8 h-8 rounded-full border border-white/20" style={{ background: p.color }} />
+                    <span className="text-[10px] leading-tight text-white/65 text-center truncate w-full">{p.label}</span>
+                  </button>
+                ))}
+                <label className="w-[52px] flex flex-col items-center gap-1 cursor-pointer" title="Pick any color">
+                  <span className="relative w-8 h-8 rounded-full overflow-hidden" style={{ background: "conic-gradient(#ef4444, #f97316, #ffe600, #8cff3d, #22d3ee, #2563eb, #7c3aed, #ec4899, #ef4444)" }}>
+                    <span className="absolute inset-[9px] rounded-full bg-[#141414]" aria-hidden="true" />
+                  </span>
+                  <span className="text-[10px] leading-tight text-white/65">Custom</span>
+                  <input type="color" defaultValue="#60A5FA" onChange={(e) => paintPicked(e.target.value.toUpperCase())} className="sr-only" aria-label="Pick any color" />
+                </label>
+              </div>
+            </div>,
+            document.body
+          )}
+          <div className="grid grid-cols-2 gap-2" style={{ marginBottom: picked.length ? 150 : 0 }}>
+            <div className="flex min-h-[44px] rounded-[10px] border border-dashed border-[#3a3a3a] overflow-hidden">
+              <label className="flex items-center gap-1 pl-2.5 pr-1 border-r border-dashed border-[#3a3a3a] text-[11px] text-white/45" style={mono}>CH
+                <input value={addCh} onChange={(e) => setAddCh(e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" placeholder={String((channelNumbers(r.rows).slice(-1)[0] || 0) + 1)} aria-label="Channel number for the new input"
+                  className="w-9 bg-transparent text-center text-[16px] font-bold text-white placeholder:text-white/35 focus:outline-none" style={mono} />
+              </label>
+              <button type="button" onClick={addRow} className="flex-1 text-[14px] font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />Add input</button>
+            </div>
             <button type="button" onClick={startOver} className="min-h-[44px] rounded-[10px] border border-[#333] text-[13.5px] font-semibold text-white/70">Start over from theirs</button>
           </div>
         </>
