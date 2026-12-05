@@ -14,10 +14,10 @@
   html, body { margin: 0; background: #020309; }
   #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #020309; }
   canvas { position: absolute; inset: 0; }
-  .brand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0; }
-  .words { display: flex; flex-direction: column; align-items: stretch; flex: none; }
+  .brand { position: absolute; inset: 0; }
+  .words { position: absolute; display: flex; flex-direction: column; align-items: stretch; }
   .line { white-space: nowrap; }
-  .icon { position: static; width: 345px; height: 345px; margin: 0 20px 0 -30px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
+  .icon { position: absolute; width: 345px; height: 345px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
   .name { margin-top: 0; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
   .name b { color: #8CFF3D; font-weight: 700; }
   .rule { height: 2px; margin: 16px 0 18px; background: linear-gradient(90deg, #8CFF3D 0%, rgba(140,255,61,0.55) 45%, rgba(140,255,61,0) 100%); box-shadow: 0 0 10px rgba(140,255,61,0.45); }
@@ -78,6 +78,7 @@
     c.fillStyle = g; c.fillRect(x - 4, y - 4, 8, 8);
   }
   // The icon itself, no app-icon box: the PNG's black becomes see-through.
+  const box = { x0: 512, y0: 512, x1: 0, y1: 0 };
   const img = new Image();
   img.onload = () => {
     const ic = document.getElementById("icon").getContext("2d");
@@ -88,6 +89,13 @@
       d.data[i] = 140; d.data[i + 1] = 255; d.data[i + 2] = 61; d.data[i + 3] = a;
     }
     ic.putImageData(d, 0, 0);
+    // The glyph's visible box, for centring it by what you see.
+    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+      if (d.data[(y * 512 + x) * 4 + 3] > 40) {
+        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x + 1);
+        box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y + 1);
+      }
+    }
     document.fonts.ready.then(() => {
       // The tagline as wide as SHOWPILOT, edge to edge (Jay, Dec 4): shrink
       // the type until it fits, then spread the letters to fill the width.
@@ -106,6 +114,19 @@
       const ls = (want - textW(line)) / (n - 1);
       line.style.letterSpacing = ls + "px";
       line.style.marginRight = -ls + "px"; // no trailing space after the last letter
+
+      // Place it (Jay, Dec 4): the icon's visible shape exactly halfway
+      // between the card's left edge and the S, and halfway top to bottom;
+      // the same gap left of the icon, between icon and name, and right of
+      // the name. The words are centred top to bottom too.
+      const words = document.querySelector(".words"), icon = document.getElementById("icon");
+      const k = 345 / 512;
+      const gW = (box.x1 - box.x0) * k, gH = (box.y1 - box.y0) * k;
+      const m = (1200 - gW - want) / 3;
+      words.style.left = (2 * m + gW) + "px";
+      words.style.top = (315 - words.getBoundingClientRect().height / 2) + "px";
+      icon.style.left = (m - box.x0 * k) + "px";
+      icon.style.top = (315 - gH / 2 - box.y0 * k) + "px";
       document.body.dataset.ready = "1";
     });
   };
