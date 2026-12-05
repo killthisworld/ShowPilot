@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { techsFirst } from "@/lib/assignTech";
 import { DatesBody } from "@/components/showpilot/BookingFields";
 import { isDateTbd, requestLine } from "@/lib/dateRequest";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -114,6 +116,10 @@ export default function NewEventWeb({ side = "manager" }) {
   const [newAct, setNewAct] = useState("");
   // A digital card pasted by link, per crew spot (sound / lights): { text, busy, err }.
   const [cardIn, setCardIn] = useState({});
+  // The wallet window (Jay, 2026-12-04): { k, pk } while open, and its search.
+  const [walletFor, setWalletFor] = useState(null);
+  const [walletQuery, setWalletQuery] = useState("");
+  const [linkOpen, setLinkOpen] = useState(false);
   const [copied, setCopied] = useState("");
   // Event templates (job 434): { items } once looked up; choosing shows the
   // pick-a-template screen first; fromTpl is the name of the one in use.
@@ -412,20 +418,14 @@ export default function NewEventWeb({ side = "manager" }) {
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-1.5">
                 <span className={lab + " mb-0"}>DIGITAL BUSINESS CARD</span>
-                {sources.pilots.length > 0 && (
-                  <div className="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto">
-                    {sources.pilots.slice(0, 30).map((p) => (
-                      <PilotRow key={p.id} p={p} color={GREEN} on={f.crew[pk] === p.id} onClick={() => setCrew({ [pk]: f.crew[pk] === p.id ? "" : p.id })} />
-                    ))}
+                {pilotById(f.crew[pk]) ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0"><PilotRow p={pilotById(f.crew[pk])} color={GREEN} on onClick={() => setWalletFor({ k, pk })} /></div>
+                    <button type="button" onClick={() => setCrew({ [pk]: "" })} aria-label="Take this card off" className="w-10 h-10 shrink-0 flex items-center justify-center text-white/45"><X className="w-4 h-4" /></button>
                   </div>
+                ) : (
+                  <button type="button" onClick={() => { setWalletQuery(""); setLinkOpen(false); setWalletFor({ k, pk }); }} className="min-h-[46px] rounded-[10px] border border-dashed border-[#3a3a3a] text-[14px] font-semibold flex items-center justify-center gap-1.5" style={{ color: GREEN }}><Plus className="w-4 h-4" />Add from wallet</button>
                 )}
-                <div className="flex gap-2">
-                  <input value={cardIn[k]?.text || ""} onChange={(e) => setCardIn((cur) => ({ ...cur, [k]: { ...(cur[k] || {}), text: e.target.value, err: "" } }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCard(k, pk); } }}
-                    placeholder={sources.pilots.length ? "Or paste a card link to add one" : "Paste their digital card link"} aria-label="Digital card link" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={inputCls} />
-                  <button type="button" onClick={() => addCard(k, pk)} disabled={!(cardIn[k]?.text || "").trim() || cardIn[k]?.busy} className="shrink-0 min-h-[46px] px-4 rounded-lg text-[14px] font-bold disabled:opacity-40" style={{ background: GREEN, color: "#0d0d0d" }}>{cardIn[k]?.busy ? "Adding..." : "Add card"}</button>
-                </div>
-                {cardIn[k]?.err && <p className="m-0 text-[12.5px] text-red-300">{cardIn[k].err}</p>}
-                {!sources.pilots.length && <p className={note}>It's saved to your wallet, so you can pick it any time.</p>}
               </div>
               {!f.crew[pk] && (() => {
                 const tk = `${k}Tech`;
@@ -841,6 +841,46 @@ export default function NewEventWeb({ side = "manager" }) {
     setSending(false);
   };
 
+  // The wallet window: your saved digital cards, tap one to attach it.
+  const walletModal = walletFor ? (() => {
+    const { k, pk } = walletFor;
+    const q = walletQuery.trim().toLowerCase();
+    const list = techsFirst(sources.pilots).filter((p) => !q || `${p.display_name} ${p.job_title}`.toLowerCase().includes(q));
+    const close = () => setWalletFor(null);
+    return createPortal(
+      <div className="fixed inset-0 z-[90] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Your wallet" onClick={close}>
+        <div className="w-full sm:max-w-md max-h-[80vh] bg-[#0d0d0d] border border-[#26262a] rounded-t-[20px] sm:rounded-[20px] p-4 flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between">
+            <h2 className="m-0 text-[18px] font-bold text-white">Your wallet</h2>
+            <button type="button" onClick={close} aria-label="Close" className="w-9 h-9 flex items-center justify-center text-white/60"><X className="w-5 h-5" /></button>
+          </div>
+          {sources.pilots.length > 5 && <input value={walletQuery} onChange={(e) => setWalletQuery(e.target.value)} placeholder="Search" aria-label="Search your wallet" className={inputCls} />}
+          <div className="flex flex-col gap-1.5 overflow-y-auto min-h-0">
+            {list.length === 0 && <p className={note}>{sources.pilots.length ? "No one matches that." : "Your wallet is empty. Save a digital card to your wallet from the Fellow Pilots page, or paste a card link below."}</p>}
+            {list.slice(0, 60).map((p) => (
+              <PilotRow key={p.id} p={p} color={GREEN} on={f.crew[pk] === p.id} onClick={() => { setCrew({ [pk]: p.id }); close(); }} />
+            ))}
+          </div>
+          <div className="border-t border-[#1f1f1f] pt-2.5 flex flex-col gap-2">
+            {linkOpen || !sources.pilots.length ? (
+              <>
+                <div className="flex gap-2">
+                  <input value={cardIn[k]?.text || ""} onChange={(e) => setCardIn((cur) => ({ ...cur, [k]: { ...(cur[k] || {}), text: e.target.value, err: "" } }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCard(k, pk).then(() => setWalletFor(null)); } }}
+                    placeholder="Paste their digital card link" aria-label="Digital card link" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={inputCls} />
+                  <button type="button" onClick={() => addCard(k, pk).then(() => setWalletFor(null))} disabled={!(cardIn[k]?.text || "").trim() || cardIn[k]?.busy} className="shrink-0 min-h-[46px] px-4 rounded-lg text-[14px] font-bold disabled:opacity-40" style={{ background: GREEN, color: "#0d0d0d" }}>{cardIn[k]?.busy ? "Adding..." : "Add"}</button>
+                </div>
+                {cardIn[k]?.err && <p className="m-0 text-[12.5px] text-red-300">{cardIn[k].err}</p>}
+              </>
+            ) : (
+              <button type="button" onClick={() => setLinkOpen(true)} className="self-start text-[13px] text-white/55 underline">Not in your wallet? Paste a card link</button>
+            )}
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  })() : null;
+
   const hiddenInputs = (
     <>
       <input ref={promoInput} type="file" accept="image/*" className="hidden" onChange={onPromoFile} />
@@ -916,6 +956,7 @@ export default function NewEventWeb({ side = "manager" }) {
   return (
     <>
       {hiddenInputs}
+      {walletModal}
       <IntakeKeyWeb
         fill // the whole desktop width, like the booking webs (job 433)
         startOpen
