@@ -79,7 +79,7 @@ export const MANAGER_PART_LABELS = {
 // Venue parts that can come along from the venue template (the schedule is
 // the Date & times circle; deal, link setup, replies and the rest stay in the
 // template).
-export const VENUE_FILE_PARTS = ["address", "load_in", "wifi_power", "house_gear", "hospitality", "documents"];
+export const VENUE_FILE_PARTS = ["address", "load_in", "house_gear", "hospitality", "documents"];
 export const venuePartLabel = (k) => VENUE_PARTS.find((p) => p.key === k)?.label || k;
 
 export const emptyForm = () => ({

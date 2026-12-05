@@ -15,7 +15,7 @@ export const COMPANY_TEMPLATE_ROLES = ["venue", "manager"];
 
 // Which workspace tabs a template shows / carries.
 export const TEMPLATE_TABS = {
-  venue: ["address", "load_in", "schedule", "wifi_power", "house_gear", "hospitality", "deal", "event_link", "link_email", "replies", "task_presets", "advance", "documents"],
+  venue: ["address", "load_in", "schedule", "house_gear", "hospitality", "deal", "event_link", "link_email", "replies", "task_presets", "advance", "documents"],
   manager: ["contact", "advance", "travel", "guests", "merch", "documents"],
 };
 
@@ -48,7 +48,6 @@ export const VENUE_PARTS = [
   { key: "address", label: "Venue & address" },
   { key: "load_in", label: "Load-in & parking" },
   { key: "schedule", label: "Schedule & curfew" },
-  { key: "wifi_power", label: "Wi-Fi & power" },
   { key: "house_gear", label: "House gear" },
   { key: "hospitality", label: "Hospitality" },
   { key: "deal", label: "Deal terms" },
@@ -63,9 +62,9 @@ export const VENUE_PART_FIELDS = {
   address: { gig: ["venue", "city", "state"], section: ["address", "capacity", "age_policy", "photo_url"] },
   load_in: { section: ["load_in_location", "parking", "load_in_notes"] },
   schedule: { section: ["schedule", "hard_curfew", "load_out_by"] },
-  wifi_power: { gig: ["wifi_network", "wifi_password", "power_notes"] },
-  house_gear: { gig: ["console"], section: ["pa", "backline", "mics_monitors"] },
-  hospitality: { section: ["green_room", "meals", "drink_tickets", "hospitality_notes"] },
+  // Wi-Fi is in Hospitality and power in House gear (job 544).
+  house_gear: { gig: ["console", "power_notes"], section: ["house_gear", "pa", "backline", "mics_monitors"] },
+  hospitality: { gig: ["wifi_network", "wifi_password"], section: ["green_room", "meals", "drink_tickets", "hospitality_notes"] },
   // The deal is private, so it never goes into the event's venue_info: the
   // template keeps it in section.tpl_deal and loading saves it as the
   // event's draft deal (RoleWorkspace).

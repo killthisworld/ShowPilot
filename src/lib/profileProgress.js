@@ -22,9 +22,8 @@ export function profilePageStates(role, gig) {
       ["address", stateOf([gig.venue, gig.city, vi.address])],
       ["load_in", stateOf([vi.load_in_location, vi.parking])],
       ["schedule", schedule.length === 0 ? "empty" : schedule.some((r) => /curfew/i.test(r.label || "")) ? "done" : "partial"],
-      ["wifi_power", stateOf([gig.wifi_network, gig.wifi_password, gig.power_notes])],
-      ["house_gear", stateOf([gig.console, vi.pa, vi.backline])],
-      ["hospitality", stateOf([vi.green_room, vi.meals, vi.drink_tickets])],
+      ["house_gear", stateOf([gig.console, vi.pa, vi.mics_monitors])],
+      ["hospitality", stateOf([gig.wifi_network, vi.green_room, vi.meals, vi.drink_tickets])],
     ];
   } else if (role === "manager") {
     const checklist = mi.checklist || [];

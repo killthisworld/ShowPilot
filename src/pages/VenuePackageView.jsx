@@ -22,7 +22,7 @@ const LABELS = {
   load_in_location: "Load-in", parking: "Parking", load_in_notes: "Load-in notes",
   schedule: "Schedule", hard_curfew: "Curfew", load_out_by: "Load out by",
   wifi_network: "Wi-Fi", wifi_password: "Wi-Fi password", power_notes: "Power",
-  console: "Console", pa: "PA", backline: "Backline", mics_monitors: "Mics & monitors",
+  console: "Console", house_gear: "", pa: "PA", backline: "Backline", mics_monitors: "Mics & monitors",
   green_room: "Green room", meals: "Meals", drink_tickets: "Drink tickets", hospitality_notes: "Hospitality notes",
   venue_documents: "Documents", documents: "Documents",
 };

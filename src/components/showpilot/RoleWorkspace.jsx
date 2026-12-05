@@ -17,6 +17,7 @@ import { DealTemplateFields, LinkSetupTemplateFields, LinkEmailTemplateFields, E
 import { scheduleAdvance, fetchEventAdvance } from "@/lib/eventAdvance";
 import { artistFromTemplate } from "@/lib/showTemplates";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
+import HouseGear, { houseGearOf, gearLines, gearText } from "@/components/showpilot/HouseGear";
 import DocumentsUploader from "@/components/showpilot/DocumentsUploader";
 import { SECTION_OF } from "@/lib/eventRoles";
 import ProfileWeb from "@/components/showpilot/ProfileWeb";
@@ -434,34 +435,30 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
         ),
       },
       {
-        key: "wifi_power", label: "Wi-Fi & power",
-        summary: [gig.wifi_network, gig.power_notes].filter(Boolean).join(" · ") || "Network, password, circuits",
-        state: stateOf(countFilled([gig.wifi_network, gig.wifi_password, gig.power_notes]), 3),
-        render: () => (
-          <>
-            <Grid><In label="Wi-Fi network" value={gig.wifi_network} onChange={(v) => p.update("wifi_network", v)} disabled={off} /><In label="Wi-Fi password" value={gig.wifi_password} onChange={(v) => p.update("wifi_password", v)} disabled={off} /></Grid>
-            <Area label="Power" value={gig.power_notes} onChange={(v) => p.update("power_notes", v)} disabled={off} placeholder="2 × 20A stage left, shore power for the bus" />
-          </>
-        ),
-      },
-      {
         key: "house_gear", label: "House gear",
-        summary: [gig.console, vi.pa].filter(Boolean).join(" · ") || "Console, PA, backline",
-        state: stateOf(countFilled([gig.console, vi.pa, vi.backline]), 3),
+        // Counts and switches, read at a glance by the engineer and the band
+        // (job 544). Power lives here now; Wi-Fi moved to Hospitality.
+        summary: (() => { const l = gearLines(houseGearOf(gig.venue_info || {}, gig), gig); return [gig.console, l.pa, l.mics].filter(Boolean).join(" · ") || "Console, PA, mics, backline, lights"; })(),
+        state: (() => { const l = gearLines(houseGearOf(gig.venue_info || {}, gig), gig); return stateOf(countFilled([gig.console || l.console, l.pa, l.mons, l.mics]), 4); })(),
         render: () => (
-          <>
-            <Grid><In label="Console" value={gig.console} onChange={(v) => p.update("console", v)} disabled={off} placeholder="Yamaha CL5" /><In label="PA" value={vi.pa} onChange={(v) => setVi("pa", v)} disabled={off} placeholder="L-Acoustics Kara, 2 subs a side" /></Grid>
-            <Area label="Backline" value={vi.backline} onChange={(v) => setVi("backline", v)} disabled={off} placeholder="House drum kit (shells only), bass amp" />
-            <Area label="Mics, monitors and lighting" value={vi.mics_monitors} onChange={(v) => setVi("mics_monitors", v)} disabled={off} placeholder="6 wedges on 4 mixes, 12 SM58s, house LD on request" />
-          </>
+          <HouseGear
+            gig={gig}
+            vi={gig.venue_info || {}}
+            editable={!off}
+            color={color}
+            onSave={(hg) => p.update("venue_info", { ...(gig.venue_info || {}), house_gear: hg, ...gearText(hg, gig) })}
+            onConsole={(v) => p.update("console", v)}
+            onPower={(v) => p.update("power_notes", v)}
+          />
         ),
       },
       {
         key: "hospitality", label: "Hospitality",
-        summary: [vi.green_room, vi.meals, hasCatering(vi) && "catering menu"].filter(Boolean).join(" · ") || "Green room, meals, drink tickets",
-        state: stateOf(countFilled([vi.green_room, vi.meals, vi.drink_tickets]), 3),
+        summary: [gig.wifi_network && "Wi-Fi", vi.green_room, vi.meals, hasCatering(vi) && "catering menu"].filter(Boolean).join(" · ") || "Green room, meals, drink tickets",
+        state: stateOf(countFilled([gig.wifi_network, vi.green_room, vi.meals, vi.drink_tickets]), 4),
         render: () => (
           <>
+            <Grid><In label="Wi-Fi network" value={gig.wifi_network} onChange={(v) => p.update("wifi_network", v)} disabled={off} /><In label="Wi-Fi password" value={gig.wifi_password} onChange={(v) => p.update("wifi_password", v)} disabled={off} /></Grid>
             <In label="Green room" value={vi.green_room} onChange={(v) => setVi("green_room", v)} disabled={off} placeholder="Upstairs, one room, shower" />
             <Grid><In label="Meals" value={vi.meals} onChange={(v) => setVi("meals", v)} disabled={off} placeholder="Dinner buyout $15 per person" /><In label="Drink tickets" value={vi.drink_tickets} onChange={(v) => setVi("drink_tickets", v)} disabled={off} placeholder="2 per member" /></Grid>
             {/* The day's catering menu, a link and / or a PDF (job 487). Not in templates: it's this day's. */}

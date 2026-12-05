@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import HouseGear from "@/components/showpilot/HouseGear";
 import FxNotesWindow, { ActNotesButton } from "@/components/showpilot/FxNotesWindow";
 import { useEventTracks, ActTracksButton, ActTracksSheet } from "@/components/showpilot/ActTracks";
 import { StagePlotView, StagePlotCard, ActStagePlotButton, useMyStageColors, instrumentsOf } from "@/components/showpilot/StagePlotView";
@@ -1614,9 +1615,9 @@ export default function SharedGig() {
             <Field label="WiFi Network" value={gig.wifi_network} onChange={(v) => update("wifi_network", v)} editable={canEditSection("venue")} placeholder="Network name" />
             <Field label="WiFi Password" value={gig.wifi_password} onChange={(v) => update("wifi_password", v)} editable={canEditSection("venue")} placeholder="Password" />
           </div>}
-          {!isLightingViewer && <Field label="Console" value={gig.console} onChange={(v) => update("console", v)} editable={canEditSection("venue")} placeholder="e.g. Yamaha CL5" />}
+          {!isLightingViewer && !(gig.venue_info?.house_gear && !canEditSection("venue")) && <Field label="Console" value={gig.console} onChange={(v) => update("console", v)} editable={canEditSection("venue")} placeholder="e.g. Yamaha CL5" />}
           {/* The LD (job 433): no venue provides (WiFi, console) or power notes. */}
-          {!isLightingViewer && <div>
+          {!isLightingViewer && !(gig.venue_info?.house_gear && !canEditSection("venue")) && <div>
             <Label className="text-white/50 text-xs">Power Notes</Label>
             {canEditSection("venue") ? (
               <Textarea value={gig.power_notes || ""} onChange={(e) => update("power_notes", e.target.value)} className="mt-1 bg-[#111] border-[#222] text-white text-sm min-h-[60px]" placeholder="Power availability, circuits, etc." />
@@ -1624,6 +1625,8 @@ export default function SharedGig() {
               <p className="mt-1 text-white/70 text-sm">{gig.power_notes || <span className="text-white/25">Not filled in yet</span>}</p>
             )}
           </div>}
+          {/* The venue's House gear at a glance (job 544). */}
+          {gig.venue_info?.house_gear && <HouseGear gig={gig} vi={gig.venue_info} editable={false} color={SECTION_COLORS.venue} />}
           <DocumentsUploader documents={gig.venue_documents} onChange={(docs) => update("venue_documents", docs)} uploadPathPrefix={`gig_docs/${gig.id}/venue`} editable={canEditSection("venue") && !guest} />
           {!techView && (
           <RequirementsList
