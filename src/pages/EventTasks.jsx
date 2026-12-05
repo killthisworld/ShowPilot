@@ -131,7 +131,8 @@ export default function EventTasks() {
               <Plus className="w-4 h-4" /> Add task
             </button>
           )}
-          <Link to={`/gig/web?token=${token}`} className="h-9 lg:h-10 px-3.5 rounded-[10px] flex items-center text-[14px] font-semibold bg-[#1a1a1a] border border-[#333] text-white/85 hover:text-white">Open web</Link>
+          {/* On a computer only: on a phone Back already returns to the event (job 551). */}
+          <Link to={`/gig/web?token=${token}`} className="hidden lg:flex h-10 px-3.5 rounded-[10px] items-center text-[14px] font-semibold bg-[#1a1a1a] border border-[#333] text-white/85 hover:text-white">Open web</Link>
         </div>
       </div>
 

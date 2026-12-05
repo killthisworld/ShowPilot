@@ -16,7 +16,7 @@ import MerchSheet from "@/components/showpilot/MerchSheet";
 import LineupEditor from "@/components/showpilot/LineupEditor";
 import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import { usePreferences } from "@/hooks/usePreferences";
-import { feedRows, canWorkSection } from "@/lib/eventFeed";
+import { canWorkSection } from "@/lib/eventFeed";
 import { roleStatus } from "@/lib/inviteGroups";
 import { eventTypeColor, eventTypeLabel } from "@/lib/eventTypes";
 import { HOLDERS, WEB_ROLES, WEB_LABELS } from "@/lib/eventRoles";
@@ -42,8 +42,8 @@ const has = (v) => v != null && String(v).trim() !== "";
 // The company phone's event Overview (job 73): what the Calendar opens when
 // you tap an event. One read-only page with what you'd want on the go - the
 // photo, when and where, the run of show, the lineup, who's on each profile,
-// contacts, and what's still open - plus the fan page ticket. No event web
-// on a phone (that's the desktop's job); open items get done on Needs me.
+// contacts - plus the fan page ticket (no Still open list: job 551; open
+// items are on Needs me). No event web on a phone (that's the desktop's job).
 // The owner and the Artist / MGMT side can edit the lineup from here.
 // Leaving the overview for a page (tasks, DJ Tools, the event web) remembers
 // which event and how far down it was, so Back lands on the same spot (job 336).
@@ -121,7 +121,6 @@ export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved
     if (!loading && restoreTop && rootRef.current) rootRef.current.scrollTop = restoreTop;
   }, [loading, restoreTop]);
   const openTasks = (gig.tasks || []).filter((t) => t.status !== "done").length;
-  const rows = loading ? [] : feedRows(gig, perms, user?.id || null);
   const facts = [
     ["Doors", (vi.schedule || []).find((r) => /door/i.test(r.label || ""))?.time],
     ["Capacity", vi.capacity],
@@ -323,38 +322,6 @@ export default function EventOverviewSheet({ gig: base, gigs, onClose, onRemoved
               </section>
             )}
 
-            <section>
-              {label("STILL OPEN", rows.length ? `${rows.length} OPEN` : "")}
-              {rows.length === 0 ? (
-                <p className={`${box} m-0 px-3 py-3 text-[14px] text-white/45 flex items-center gap-2`}><Check className="w-4 h-4" style={{ color: G }} /> Nothing waiting on anyone.</p>
-              ) : (
-                <>
-                  <div className={`${box} divide-y divide-[#1f1f1f] overflow-hidden`}>
-                    {rows.map((r) => {
-                      const pill = r.kind === "conflict" ? ["CONFLICT", { background: AMBER, color: "#0d0d0d" }]
-                        : r.kind === "request" ? ["REQUEST", { background: "#fff", color: "#0d0d0d" }]
-                        : r.kind === "task" ? ["TASK", { background: "#3b2a12", color: "#FF9A3D", border: `1px solid ${AMBER}66` }]
-                        : r.kind === "pending" ? ["PENDING", { background: AMBER, color: "#0d0d0d" }]
-                        : ["INVITE", { background: "#2a2a2a", color: "#ddd" }];
-                      const isInvite = r.kind === "invite" || r.kind === "pending";
-                      const text = r.kind === "task" ? r.task.title : r.kind === "invite" ? `${r.label || WEB_LABELS[r.role]} has nobody yet` : r.kind === "pending" ? `${r.label || WEB_LABELS[r.role]} invite sent` : `${r.req.name}${r.req.value ? ` · ${r.req.value}` : ""}`;
-                      const sec = r.kind === "pending" ? `${r.label || WEB_LABELS[r.role]} · waiting to accept` : isInvite ? (r.group ? r.group.open.map((m) => WEB_LABELS[m.role]).join(" · ") : WEB_LABELS[r.role]) : SECTION_LABEL[r.section] || r.section;
-                      const c = r.kind === "pending" ? AMBER : ROLE_COLOR[isInvite ? r.role : r.section] || "#9A9A9A";
-                      return (
-                        <div key={r.id} className="flex items-center gap-3 px-3 py-2.5">
-                          <span className="shrink-0 w-[76px] text-center text-[10px] font-bold tracking-[0.1em] py-[4px] rounded" style={{ fontFamily: SCENE_MONO, ...pill[1] }}>{pill[0]}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[15px] text-white leading-snug">{text}</span>
-                            <span className="block text-[10.5px] tracking-[0.08em] mt-0.5" style={{ fontFamily: SCENE_MONO, color: c }}>{String(sec).toUpperCase()}</span>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className="m-0 mt-2 text-[12px] text-white/40">Check these off on Needs me.</p>
-                </>
-              )}
-            </section>
 
             {user && perms && (
               <RemoveEvent gig={gig} isOwner={!!perms.is_owner} title={title} onDone={() => { onRemoved?.(gig); onClose(); }} />
