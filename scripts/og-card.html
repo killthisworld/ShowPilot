@@ -17,8 +17,8 @@
   .brand { position: absolute; inset: 0; }
   .words { position: absolute; display: flex; flex-direction: column; align-items: stretch; }
   .line { white-space: nowrap; }
-  .icon { position: absolute; width: 345px; height: 345px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
-  .name { margin-top: 0; font-family: "Barlow Condensed"; font-weight: 700; font-size: 132px; line-height: 1; letter-spacing: 6px; color: #fff; }
+  .icon { position: absolute; width: 410px; height: 410px; filter: drop-shadow(0 0 22px rgba(140,255,61,0.6)); }
+  .name { margin-top: 0; font-family: "Barlow Condensed"; font-weight: 700; font-size: 152px; line-height: 1; letter-spacing: 7px; color: #fff; }
   .name b { color: #8CFF3D; font-weight: 700; }
   .rule { height: 2px; margin: 16px 0 18px; background: linear-gradient(90deg, #8CFF3D 0%, rgba(140,255,61,0.55) 45%, rgba(140,255,61,0) 100%); box-shadow: 0 0 10px rgba(140,255,61,0.45); }
   .line { font-family: "Orbitron"; font-weight: 500; font-size: 22px; letter-spacing: 4.5px; text-transform: uppercase; color: rgba(255,255,255,0.82); }
@@ -101,7 +101,7 @@
       // the type until it fits, then spread the letters to fill the width.
       const name = document.querySelector(".name"), line = document.querySelector(".line");
       const r = document.createRange(); r.selectNodeContents(name);
-      const want = r.getBoundingClientRect().width - 6; // the letters of SHOWPILOT, less the 6px after the last one
+      const want = r.getBoundingClientRect().width - 7; // the letters of SHOWPILOT, less the 7px after the last one
       document.querySelector(".words").style.width = want + "px";
       // Size the type so the letters plus roomy spacing (about a fifth of the
       // type size) fill exactly the name's width.
@@ -109,7 +109,7 @@
       const n = line.textContent.length, S0 = 20;
       line.style.fontSize = S0 + "px"; line.style.letterSpacing = "0px";
       const w0 = textW(line);
-      const size = want / (w0 / S0 + 0.2 * (n - 1));
+      const size = want / (w0 / S0 + 0.06 * (n - 1));
       line.style.fontSize = size + "px";
       const ls = (want - textW(line)) / (n - 1);
       line.style.letterSpacing = ls + "px";
@@ -120,7 +120,7 @@
       // the same gap left of the icon, between icon and name, and right of
       // the name. The words are centred top to bottom too.
       const words = document.querySelector(".words"), icon = document.getElementById("icon");
-      const k = 345 / 512;
+      const k = 410 / 512;
       const gW = (box.x1 - box.x0) * k, gH = (box.y1 - box.y0) * k;
       const m = (1200 - gW - want) / 3;
       words.style.left = (2 * m + gW) + "px";
