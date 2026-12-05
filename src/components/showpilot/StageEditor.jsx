@@ -383,14 +383,21 @@ function MemberLine({ member, insts, busColors, lighting = false }) {
   const sings = memberSings(member, insts);
   const bus = lighting ? "" : member.bus_type; // an LD's stage: no monitors
   const arrow = <span className="text-white/30">→</span>;
+  // +48V beside what they play (Jay, Dec 5), like the mic for vocals.
+  const p48 = !lighting && played.some((x) => x.phantom_power);
+  const vox48 = !lighting && sings && insts.some((x) => isVocalInput(x) && x.phantom_power); // a condenser vocal mic
+  const tag = (on) => on && <span className="text-[10.5px] font-bold leading-none px-1.5 py-[3px] rounded-[5px] border" style={{ fontFamily: SCENE_MONO, color: "#FBBF24", borderColor: "#FBBF2466", background: "#FBBF2414" }} aria-label="Phantom power">+48V</span>;
+  const tag48 = tag(p48);
   return (
     <div className="flex items-center gap-2 flex-wrap text-[14px]">
       <span className="text-white font-semibold">{member.name || <span className="text-white/25 italic">Name</span>}</span>
       {(played.length > 0 || sings) && arrow}
-      {played.length > 1 ? <span className="text-white/65">Multi Track</span> : (
+      {played.length > 1 ? <span className="text-white/65 flex items-center gap-1.5">Multi Track{tag48}</span> : (
         <span className="text-white/65 flex items-center gap-1">
           {played[0]?.name}
+          {tag48}
           {sings && <Mic className="w-4 h-4 text-white/65" aria-label="Sings" />}
+          {tag(vox48)}
         </span>
       )}
       {bus && <>{arrow}<span className="font-bold" style={{ color: (busColors || BUS_DEFAULT)[bus] || "#fff" }}>{bus}</span></>}
