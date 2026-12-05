@@ -27,7 +27,7 @@ import CardBookingBack, { waveStyles, waveStyleKey, HorizonSwatch, SPACE_PAGE_BG
 import { useActs } from "@/lib/acts";
 import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
-import { siteOrigin } from "@/lib/siteUrl";
+import { shortenUrl, copyLater } from "@/lib/shortLink";
 
 const SOUNDWAVE_TEMPLATES = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -74,6 +74,36 @@ const formatPhoneNumber = (value) => {
 // `embedded`: rendered inside the company phone's Me page (Profile |
 // Cockpit, job 73): always the phone layout, no page wrapper or bottom bar
 // of its own (the Me page has them).
+
+// A saved Fellow Pilot as a mini version of their real ID card: their card
+// colour or picture, their photo, name and job title in their own text colour.
+function PilotBanner({ p, onOpen }) {
+  const text = p.card_text_color || "#FFFFFF";
+  const shadow = "0 1px 3px rgba(0,0,0,0.85), 0 0 10px rgba(0,0,0,0.45)";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title="View card"
+      className="relative w-full text-left rounded-lg overflow-hidden border border-white/10 flex items-center gap-3 px-3.5 py-4 min-h-[88px]"
+      style={{
+        backgroundColor: p.card_bg_color || "#111111",
+        backgroundImage: p.card_bg_image_url ? `url(${p.card_bg_image_url})` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
+      <span className="w-14 h-14 rounded-full bg-white/10 border-2 flex items-center justify-center overflow-hidden shrink-0" style={{ borderColor: text }}>
+        {p.profile_photo_url ? <img src={p.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <User className="w-6 h-6" style={{ color: text }} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-lg tracking-wide truncate" style={{ color: text, textShadow: shadow }}>{p.display_name || "Pilot"}</span>
+        {p.job_title && <span className="block text-sm font-medium tracking-wide truncate" style={{ color: text, textShadow: shadow }}>{p.job_title}</span>}
+      </span>
+    </button>
+  );
+}
+
 export default function Cockpit({ embedded = false } = {}) {
   const { preferences, reload } = usePreferences();
   // "My Pilot" is the engineer/lighting framing; other profile types get a
@@ -689,8 +719,7 @@ export default function Cockpit({ embedded = false } = {}) {
 
   const copyShareLink = () => {
     if (!draft?.card_share_token) return;
-    const url = `${siteOrigin()}/pilot/${draft.card_share_token}`;
-    navigator.clipboard.writeText(url).catch(() => {});
+    copyLater(shortenUrl(`/pilot/${draft.card_share_token}`));
     setShareCopied(true);
     setShowShareMenu(false);
     setTimeout(() => setShareCopied(false), 1500);
@@ -698,7 +727,7 @@ export default function Cockpit({ embedded = false } = {}) {
 
   const shareViaSheet = async () => {
     if (!draft?.card_share_token) return;
-    const url = `${siteOrigin()}/pilot/${draft.card_share_token}`;
+    const url = await shortenUrl(`/pilot/${draft.card_share_token}`);
     setShowShareMenu(false);
     if (navigator.share) {
       try {
@@ -1458,23 +1487,19 @@ export default function Cockpit({ embedded = false } = {}) {
       </div>
     );
     const pilotTile = (p) => (
-      <div key={p.id} className="bg-[#1a1a1a] rounded-lg border border-[#262626] p-3.5 flex items-center gap-3 min-w-0">
-        <button type="button" onClick={() => openViewingCard(p)} className="w-12 h-12 rounded-full bg-[#222] flex items-center justify-center overflow-hidden shrink-0 border-2" style={{ borderColor: p.card_text_color || "#8CFF3D" }} title="View card">
-          {p.profile_photo_url ? <img src={p.profile_photo_url} alt="" className="w-full h-full object-cover" /> : <User className="w-5 h-5 text-white/30" />}
-        </button>
-        <button type="button" onClick={() => openViewingCard(p)} className="flex-1 min-w-0 text-left">
-          <p className="text-white font-semibold text-base truncate">{p.display_name || "Pilot"}</p>
-          {p.job_title && <p className="text-white/45 text-sm truncate">{p.job_title}</p>}
-        </button>
-        <button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.25)" }} title={p.starred ? "Unstar" : "Star"}>
-          <Star className="w-4 h-4" fill={p.starred ? "#8CFF3D" : "none"} />
-        </button>
-        <button onClick={() => openViewingCard(p)} className="p-1.5 text-white/25 hover:text-[#8CFF3D] shrink-0" title="View card">
-          <Eye className="w-4 h-4" />
-        </button>
-        <button onClick={() => removeFellowPilot(p.id)} className="p-1.5 text-white/25 hover:text-red-400 shrink-0" title="Remove">
-          <Trash2 className="w-4 h-4" />
-        </button>
+      <div key={p.id} className="bg-[#1a1a1a] rounded-lg border border-[#262626] p-2.5 min-w-0">
+        <PilotBanner p={p} onOpen={() => openViewingCard(p)} />
+        <div className="flex items-center justify-end gap-1 pt-1.5">
+          <button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.25)" }} title={p.starred ? "Unstar" : "Star"}>
+            <Star className="w-4 h-4" fill={p.starred ? "#8CFF3D" : "none"} />
+          </button>
+          <button onClick={() => openViewingCard(p)} className="p-1.5 text-white/25 hover:text-[#8CFF3D] shrink-0" title="View card">
+            <Eye className="w-4 h-4" />
+          </button>
+          <button onClick={() => removeFellowPilot(p.id)} className="p-1.5 text-white/25 hover:text-red-400 shrink-0" title="Remove">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     );
 
@@ -1995,19 +2020,10 @@ export default function Cockpit({ embedded = false } = {}) {
               ) : (
                 <div className="space-y-3">
                   {openedWalletPilots.map((p) => (
-                    <div key={p.id} className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-4 flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-[#222] flex items-center justify-center overflow-hidden shrink-0 border-2" style={{ borderColor: p.card_text_color || "#8CFF3D" }}>
-                        {p.profile_photo_url ? (
-                          <img src={p.profile_photo_url} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <User className="w-5 h-5 text-white/30" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-white font-semibold text-sm truncate">{p.display_name || "Pilot"}</p>
-                        {p.job_title && <p className="text-white/40 text-xs truncate">{p.job_title}</p>}
-                      </div>
-                      <button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.2)" }}>
+                    <div key={p.id} className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-3">
+<PilotBanner p={p} onOpen={() => openViewingCard(p)} />
+<div className="flex items-center justify-end gap-1 pt-1.5">
+<button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.2)" }}>
                         <Star className="w-4 h-4" fill={p.starred ? "#8CFF3D" : "none"} />
                       </button>
                       <button onClick={() => openViewingCard(p)} className="p-1.5 text-white/20 hover:text-[#8CFF3D] shrink-0">
@@ -2016,6 +2032,7 @@ export default function Cockpit({ embedded = false } = {}) {
                       <button onClick={() => removeFellowPilot(p.id)} className="p-1.5 text-white/20 hover:text-red-400 shrink-0">
                         <Trash2 className="w-4 h-4" />
                       </button>
+</div>
                     </div>
                   ))}
                 </div>
@@ -2074,19 +2091,10 @@ export default function Cockpit({ embedded = false } = {}) {
                 ) : (
                   <div className="space-y-3">
                     {starredPilots.map((p) => (
-                      <div key={p.id} className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-4 flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-[#222] flex items-center justify-center overflow-hidden shrink-0 border-2" style={{ borderColor: p.card_text_color || "#8CFF3D" }}>
-                          {p.profile_photo_url ? (
-                            <img src={p.profile_photo_url} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <User className="w-5 h-5 text-white/30" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white font-semibold text-sm truncate">{p.display_name || "Pilot"}</p>
-                          {p.job_title && <p className="text-white/40 text-xs truncate">{p.job_title}</p>}
-                        </div>
-                        <button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.2)" }}>
+                      <div key={p.id} className="bg-[#111111] rounded-xl border border-[#1f1f1f] p-3">
+<PilotBanner p={p} onOpen={() => openViewingCard(p)} />
+<div className="flex items-center justify-end gap-1 pt-1.5">
+<button onClick={() => toggleStarPilot(p)} className="p-1.5 shrink-0" style={{ color: p.starred ? "#8CFF3D" : "rgba(255,255,255,0.2)" }}>
                           <Star className="w-4 h-4" fill={p.starred ? "#8CFF3D" : "none"} />
                         </button>
                         <button onClick={() => { setViewingCard(p); setViewingCardBack(false); }} className="p-1.5 text-white/20 hover:text-[#8CFF3D] shrink-0">
@@ -2095,6 +2103,7 @@ export default function Cockpit({ embedded = false } = {}) {
                         <button onClick={() => removeFellowPilot(p.id)} className="p-1.5 text-white/20 hover:text-red-400 shrink-0">
                           <Trash2 className="w-4 h-4" />
                         </button>
+</div>
                       </div>
                     ))}
                   </div>

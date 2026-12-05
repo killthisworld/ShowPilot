@@ -68,6 +68,7 @@ import MePage from "@/pages/MePage";
 import Admin from '@/pages/Admin';
 import Focus from '@/pages/Focus';
 import Reports from '@/pages/Reports';
+import ShortLink from '@/pages/ShortLink';
 import DjTools from '@/pages/DjTools';
 import DjGigs from '@/pages/DjGigs';
 import DjProfile from '@/pages/DjProfile';
@@ -152,6 +153,7 @@ const AuthenticatedApp = () => {
       <Route path="/r/:token" element={<DjRequestChat />} />
       <Route path="/dj/set/:token" element={<DjSetUpload />} />
       <Route path="/s/:code" element={<DjShortLink />} />
+      <Route path="/l/:code" element={<ShortLink />} />
       <Route path="/pilot/:token" element={<PilotCardView />} />
       <Route path="/pilot/:token/history" element={<PilotWorkHistory />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>

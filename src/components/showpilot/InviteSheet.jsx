@@ -8,7 +8,7 @@ import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { shareLink } from "@/lib/share";
 import useIsDesktop from "@/hooks/useIsDesktop";
 import { isProfileOpen } from "@/lib/hiddenProfiles";
-import { siteOrigin } from "@/lib/siteUrl";
+import { shortFor, shortenUrl, useShortLinks } from "@/lib/shortLink";
 
 const G = "#8CFF3D";
 
@@ -30,7 +30,8 @@ const ROLE_HOME_SECTION = {
   manager: "manager", band: "manager", engineer: "engineer", lighting: "engineer",
 };
 
-const inviteUrl = (token) => `${siteOrigin()}/gig/shared?invite=${token}`;
+const invitePath = (token) => `/gig/shared?invite=${token}`;
+const inviteUrl = (token) => shortFor(invitePath(token));
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
 function Label({ children, className = "" }) {
@@ -50,6 +51,7 @@ function Label({ children, className = "" }) {
 export default function InviteSheet({ showId, trigger, elevated = false, preselect = null, onChanged = null }) {
   const { toast } = useToast();
   const desktop = useIsDesktop();
+  useShortLinks();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState([]);
   const [labels, setLabels] = useState({});
@@ -143,7 +145,7 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
       setSelected([]); setLabels({}); setGranted({});
       onChanged?.();
       // One link: put it straight on the clipboard so it's ready to paste.
-      if (made.length === 1 && (await copy(inviteUrl(made[0].invite_token), made[0].id))) {
+      if (made.length === 1 && (await copy(await shortenUrl(invitePath(made[0].invite_token)), made[0].id))) {
         toast({ title: "Invite link copied", description: `${roleOf(made[0].invited_role).label}${made[0].label ? ` · ${made[0].label}` : ""}: paste it to send.` });
       }
     } catch (e) {
@@ -174,7 +176,8 @@ export default function InviteSheet({ showId, trigger, elevated = false, presele
 
   const freshInvites = (invites || []).filter((i) => fresh.includes(i.id));
   const copyAllNew = async () => {
-    const text = freshInvites.map((i) => `${roleOf(i.invited_role).label}${i.label ? ` (${i.label})` : ""}: ${inviteUrl(i.invite_token)}`).join("\n");
+    const lines = await Promise.all(freshInvites.map(async (i) => `${roleOf(i.invited_role).label}${i.label ? ` (${i.label})` : ""}: ${await shortenUrl(invitePath(i.invite_token))}`));
+    const text = lines.join("\n");
     try { await navigator.clipboard.writeText(text); setCopied("all"); setTimeout(() => setCopied(null), 1600); } catch { /* ignore */ }
   };
 

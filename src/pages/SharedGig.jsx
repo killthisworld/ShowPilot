@@ -41,7 +41,7 @@ import PinnedBoard from "@/components/showpilot/PinnedBoard";
 import EventInviteView from "@/pages/EventInviteView";
 import { setGuestKey, guestKeyFor } from "@/lib/guestKey";
 import InviteKeyGate from "@/components/showpilot/InviteKeyGate";
-import { siteOrigin } from "@/lib/siteUrl";
+import { shortenUrl } from "@/lib/shortLink";
 
 export const ROLE_COLORS = {
   Headliner: { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-400/40" },
@@ -96,7 +96,7 @@ export function useGigInvite({ gigId, user }) {
         .select()
         .single();
       if (error) throw error;
-      setInviteUrl(`${siteOrigin()}/gig/shared?invite=${data.invite_token}`);
+      setInviteUrl(await shortenUrl(`/gig/shared?invite=${data.invite_token}`));
     } catch (e) {
       console.error(e);
     }

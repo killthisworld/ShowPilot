@@ -8,6 +8,7 @@ import NightSky from "@/components/showpilot/NightSky";
 import { useToast } from "@/components/ui/use-toast";
 import { usePreferences } from "@/hooks/usePreferences";
 import { DJ_COLOR, DESK_HEADER, DESK_MAIN } from "@/lib/djTools";
+import { shortenUrl } from "@/lib/shortLink";
 import { ensureKitLink, fetchMyExtras, isAudioFile, kitUrl, loadKit, platformOf, removeKitTracks, saveKit, setKitFlags, TRACK_ACCEPT, uploadKitClip, uploadKitImage } from "@/lib/djKit";
 import DjClipPicker from "@/components/showpilot/DjClipPicker";
 import { CLIP_SECONDS } from "@/lib/audioClip";
@@ -78,9 +79,10 @@ export default function DjProfile() {
     try {
       const link = await ensureKitLink(kitState.userId, kitState.template.id, kitState.link);
       setKitState((s) => ({ ...s, link }));
-      const how = await shareLink(kitUrl(link.token), kitState.template.name);
+      const kitLink = await shortenUrl(`/kit/${link.token}`);
+      const how = await shareLink(kitLink, kitState.template.name);
       if (how === "copied") toast({ title: "Press kit link copied", description: "Paste it in a message or email." });
-      else if (!how && !navigator.share) toast({ title: "Here's your link", description: kitUrl(link.token) });
+      else if (!how && !navigator.share) toast({ title: "Here's your link", description: kitLink });
     } catch (e) {
       console.error(e);
       toast({ title: e?.message || "Couldn't make the link", variant: "destructive" });

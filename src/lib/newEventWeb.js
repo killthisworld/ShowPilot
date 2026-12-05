@@ -28,7 +28,7 @@ import { applyTemplate, MANAGER_PART_FIELDS, VENUE_PART_FIELDS, VENUE_PARTS, gig
 import { artistFromTemplate } from "@/lib/showTemplates";
 import { modeOf } from "@/lib/templatePage";
 import { fileRecord } from "@/lib/eventBusiness";
-import { siteOrigin } from "@/lib/siteUrl";
+import { shortenUrl } from "@/lib/shortLink";
 
 export const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
@@ -216,7 +216,7 @@ export async function uploadStagePlot(userId, file) {
   return { url: supabase.storage.from("stage-plots").getPublicUrl(path).data.publicUrl, name: file.name, type: file.type || "" };
 }
 
-const inviteUrl = (token) => `${siteOrigin()}/gig/shared?invite=${token}`;
+const invitePath = (token) => `/gig/shared?invite=${token}`;
 
 // Make the event. Returns { show, invites: [{ id, label, role, url, phone, email }], warnings }.
 // The event row is made first; acts, the template, invites and paperwork
@@ -384,7 +384,7 @@ export async function createEventFromWeb(userId, sources, f, side = "manager") {
       show_id: show.id, invited_role: a.role, label: a.label, created_by: userId, granted_sections: [],
     }))).select("id, invite_token, invited_role, label");
     if (e) { console.error(e); warnings.push("The invite links didn't make. Use Invite on the event."); }
-    else invites = (made || []).map((m, i) => ({ id: m.id, label: m.label, role: m.invited_role, url: inviteUrl(m.invite_token), phone: asks[i]?.p?.contact_phone || asks[i]?.phone || "", email: asks[i]?.p?.contact_email || asks[i]?.email || "" }));
+    else invites = await Promise.all((made || []).map(async (m, i) => ({ id: m.id, label: m.label, role: m.invited_role, url: await shortenUrl(invitePath(m.invite_token)), phone: asks[i]?.p?.contact_phone || asks[i]?.phone || "", email: asks[i]?.p?.contact_email || asks[i]?.email || "" })));
   }
 
   // Paperwork, filed for the owner, the venue side and the manager side.

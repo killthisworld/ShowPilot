@@ -51,6 +51,7 @@ import { accountTypeOf } from "@/lib/accountTypeStyle";
 import EventLinksSheet from "@/components/showpilot/EventLinksSheet";
 import ActLightingChip from "@/components/showpilot/ActLightingChip";
 import { siteOrigin } from "@/lib/siteUrl";
+import { shortenUrl, copyLater } from "@/lib/shortLink";
 
 
 
@@ -625,7 +626,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
 
   const handleShareGig = async () => {
     if (!show.share_token) return;
-    const url = `${siteOrigin()}/gig/web?token=${show.share_token}`;
+    const url = await shortenUrl(`/gig/web?token=${show.share_token}`);
     if (navigator.share) {
       try {
         await navigator.share({ title: show.event_name || show.band_name || "Gig details", url });
@@ -854,8 +855,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
       token = data.share_token;
       update("share_token", token);
     }
-    const url = `${siteOrigin()}/shared/${id}?token=${token}`;
-    navigator.clipboard.writeText(url);
+    copyLater(shortenUrl(`/shared/${id}?token=${token}`));
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 1000);
   };
