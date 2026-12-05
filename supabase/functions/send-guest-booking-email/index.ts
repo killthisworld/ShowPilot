@@ -13,7 +13,16 @@
 // Secrets: RESEND_API_KEY, EVENT_EMAIL_FROM (falls back to FAN_EMAIL_FROM),
 // APP_URL (see _shared/fanEventEmail.ts siteUrl).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { esc, siteUrl } from "../_shared/fanEventEmail.ts";
+
+// The same two helpers as _shared/fanEventEmail.ts, kept here so this function
+// deploys on its own.
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const DEFAULT_SITE = "https://showpilot.space";
+function siteUrl(): string {
+  const fromEnv = (Deno.env.get("APP_URL") || "").trim().replace(/\/+$/, "");
+  return /^https?:\/\/[^\s/]+$/i.test(fromEnv) ? fromEnv : DEFAULT_SITE;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
