@@ -1108,7 +1108,11 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
       )}
       {/* Tasks moved out of the main space: the TASKS button in the header and the
           Tasks feature on each profile's web open the event's task page. */}
-      {(solo ? order.filter((r) => r === selectedRole) : shown).map((role) => (
+      {(solo ? order.filter((r) => r === selectedRole) : shown).map((role) => {
+        // On a computer (solo) the role itself is shown, so Artist and Lighting
+        // match as themselves; on a phone they sit in the joined dropdowns.
+        const on = solo ? selectedRole === role : pick(selectedRole) === role;
+        return (
         <RoleWorkspace
           key={role}
           layout="pages"
@@ -1116,10 +1120,10 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
           combined={!solo}
           role={role}
           p={byRole[role]}
-          webSlot={pick(selectedRole) === role ? webSlot : null}
-          headSlot={pick(selectedRole) === role ? headSlot : null}
+          webSlot={on ? webSlot : null}
+          headSlot={on ? headSlot : null}
           wide={wide}
-          selected={pick(selectedRole) === role}
+          selected={on}
           defaultOpen={solo || (!collapseAll && mine.some((r) => pick(r) === role))}
           focus={focus && pick(focus.role) === role ? focus : null}
           leaving={leaving}
@@ -1131,7 +1135,8 @@ function EventSections({ token, onChanged, selectedRole, selectRole, webSlot, he
           onActMembers={(i, list) => { pm.setActMembers(i, list); pe.setActMembers(i, list); }}
           onInvite={showInvite && !pv.guest && byRole[role].editable ? () => invite.openInvite(inviteKeyOf(role), SECTION_LABELS[role]) : null}
         />
-      ))}
+        );
+      })}
       {/* Guest bar at the very bottom (Jay, Dec 4). */}
       {pv.guest && (
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-white/70 rounded-xl px-3 py-2.5" style={{ background: "rgba(140,255,61,0.08)", border: "1px solid rgba(140,255,61,0.35)" }}>
