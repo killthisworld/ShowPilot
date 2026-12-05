@@ -11,7 +11,8 @@ const G = "#8CFF3D";
 const RED = "#F05252";
 const mono = { fontFamily: SCENE_MONO };
 // Channel colors, like a console's scribble strips (job 563).
-const STRIP_COLORS = ["#EF4444", "#F97316", "#FACC15", "#8CFF3D", "#22D3EE", "#60A5FA", "#A78BFA", "#F472B6", "#F5F5F5", "#3F3F46"];
+// (Jay, Dec 5: no in-between blue; a truer blue, purple, pink and yellow.)
+const STRIP_COLORS = ["#EF4444", "#F97316", "#FFE600", "#8CFF3D", "#2563EB", "#7C3AED", "#EC4899", "#F5F5F5", "#3F3F46"];
 // "Mic" / "DI" alone says nothing an engineer would type: a channel starts
 // empty, his to fill in (job 563).
 const generic = (m) => /^(mic|di)$/i.test(String(m || "").trim());
@@ -35,7 +36,9 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
   useEffect(() => {
     if (!ready || loadedFor.current === actName) return;
     loadedFor.current = actName;
-    setR(saved);
+    // Older routings came with "Mic" / "DI" in every channel: clear them once
+    // (job 563); anything typed after that is kept as typed.
+    setR(saved && !saved.mics_cleared ? { ...saved, mics_cleared: true, rows: (saved.rows || []).map((x) => (generic(x.mic) ? { ...x, mic: "" } : x)) } : saved);
     setView(saved ? "mine" : "theirs");
   }, [ready, actName, saved]);
 
@@ -51,8 +54,19 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
     }, 600);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  // The Save key beside the console (Jay, Dec 5): saves the list now and says so.
+  const [saving, setSaving] = useState("idle"); // idle | saving | saved | error
+  const saveNow = async () => {
+    if (!r) return;
+    clearTimeout(timer.current);
+    setSaving("saving");
+    const e = await saveInputRouting(actName, r);
+    setErr(e || "");
+    setSaving(e ? "error" : "saved");
+    setTimeout(() => setSaving("idle"), 2000);
+  };
 
-  const blankMics = (n) => ({ ...n, rows: n.rows.map((x) => (generic(x.mic) ? { ...x, mic: "" } : x)) });
+  const blankMics = (n) => ({ ...n, mics_cleared: true, rows: n.rows.map((x) => (generic(x.mic) ? { ...x, mic: "" } : x)) });
   const start = () => { const n = blankMics(routingFrom(theirs, lastConsole)); put(n); setView("mine"); };
   const startOver = () => { const n = blankMics(routingFrom(theirs, r?.console || lastConsole)); put({ ...n, buses: r?.buses || {} }); };
   const setRow = (id, patch) => put({ ...r, rows: r.rows.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
@@ -134,11 +148,17 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
         </>
       ) : r && (
         <>
-          <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-[12px] border border-[#262626] bg-[#141414]">
-            <img src="/pdf/console.jpg" alt="Console" className="w-[54px] h-[26px] object-contain shrink-0" />
-            <input value={r.console || ""} onChange={(e) => put({ ...r, console: e.target.value.slice(0, 60) })} placeholder="Which console (e.g. Midas M32)" aria-label="Console used"
-              className="flex-1 min-w-0 h-10 bg-transparent text-white text-[15px] font-semibold placeholder:text-white/30 focus:outline-none" />
-          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex items-center gap-2 min-h-[48px] px-2.5 rounded-[12px] border border-[#262626] bg-[#141414] min-w-0">
+              <img src="/pdf/console.jpg" alt="Console" className="w-[44px] h-[22px] object-contain shrink-0" />
+              <input value={r.console || ""} onChange={(e) => put({ ...r, console: e.target.value.slice(0, 60) })} placeholder="Console" aria-label="Console used"
+                className="flex-1 min-w-0 h-10 bg-transparent text-white text-[16px] sm:text-[15px] font-semibold placeholder:text-white/30 focus:outline-none" />
+            </label>
+            <button type="button" onClick={saveNow} disabled={saving === "saving"} className="min-h-[48px] rounded-[12px] font-bold text-[15px] flex items-center justify-center gap-1.5 disabled:opacity-60"
+              style={saving === "error" ? { border: "1px solid #f87171", color: "#f87171" } : saving === "saved" ? { border: `1px solid ${G}`, color: G, background: G + "14" } : { background: G, color: "#0d0d0d" }}>
+              {saving === "saved" ? <><Check className="w-4 h-4" />Saved</> : saving === "saving" ? "Saving…" : saving === "error" ? "Try again" : "Save"}
+            </button>
+          </div>
           {added.length > 0 && (
             <div className="flex items-start gap-2.5 rounded-[12px] border px-3 py-2.5" style={{ borderColor: "#5a4614", background: "#1f1405" }} role="status">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "#fbbf24" }} />
@@ -161,7 +181,7 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
               const col = x.color || (mineRow ? "#3F3F46" : colorOf(x.member));
               const ink = inkOn(col);
               const soft = ink === "#ffffff" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.14)";
-              const mic = generic(x.mic) ? "" : x.mic;
+              const mic = x.mic || "";
               return (
                 <div key={x.id} data-row>
                   <SwipeRemove onRemove={() => removeRow(x.id)} label={`channel ${i + 1}`} actionLabel="Delete">
@@ -180,12 +200,33 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
                     </div>
                   </SwipeRemove>
                   {paint === x.id && (
-                    <div className="flex flex-wrap items-center gap-2 px-2 py-2" role="group" aria-label={`Channel ${i + 1} color`}>
+                    <div className="flex flex-wrap items-center gap-1 px-1 py-2" role="group" aria-label={`Channel ${i + 1} color`}>
+                      {/* Same as their stage color: a circle like the others, first (Jay, Dec 5). */}
+                      {(() => {
+                        const stage = mineRow ? "#3F3F46" : colorOf(x.member);
+                        const on = !x.color;
+                        return (
+                          <button type="button" onClick={() => { setRow(x.id, { color: undefined }); setPaint(null); }} aria-label="Same as stage color" aria-pressed={on} title="Same as stage color"
+                            className="w-[26px] h-[26px] rounded-full border-2 flex items-center justify-center mr-1" style={{ background: stage, borderColor: on ? "#fff" : "transparent" }}>
+                            <span className="text-[7.5px] font-bold leading-none" style={{ ...mono, color: inkOn(stage) }}>STG</span>
+                          </button>
+                        );
+                      })()}
                       {STRIP_COLORS.map((c) => (
-                        <button key={c} type="button" onClick={() => { setRow(x.id, { color: c }); setPaint(null); }} aria-label={`Color ${c}`} aria-pressed={col === c}
-                          className="w-8 h-8 rounded-full border-2" style={{ background: c, borderColor: col === c ? "#fff" : "transparent" }} />
+                        <button key={c} type="button" onClick={() => { setRow(x.id, { color: c }); setPaint(null); }} aria-label={`Color ${c}`} aria-pressed={x.color === c}
+                          className="w-[26px] h-[26px] rounded-full border-2" style={{ background: c, borderColor: x.color === c ? "#fff" : "transparent" }} />
                       ))}
-                      {x.color && <button type="button" onClick={() => { setRow(x.id, { color: undefined }); setPaint(null); }} className="text-[12.5px] text-white/60 underline underline-offset-2 ml-1">Their stage color</button>}
+                      {/* Any color: the rainbow circle opens a color picker; once picked it shows that color. */}
+                      {(() => {
+                        const custom = x.color && !STRIP_COLORS.includes(x.color) ? x.color : null;
+                        return (
+                          <label className="relative w-[26px] h-[26px] rounded-full border-2 cursor-pointer overflow-hidden" title="Pick any color" aria-label="Pick any color"
+                            style={{ borderColor: custom ? "#fff" : "transparent", background: custom || "conic-gradient(#ef4444, #f97316, #ffe600, #8cff3d, #22d3ee, #2563eb, #7c3aed, #ec4899, #ef4444)" }}>
+                            {!custom && <span className="absolute inset-[7px] rounded-full bg-[#0d0d0d]" aria-hidden="true" />}
+                            <input type="color" value={custom || col} onChange={(e) => setRow(x.id, { color: e.target.value.toUpperCase() })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pick any color" />
+                          </label>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
