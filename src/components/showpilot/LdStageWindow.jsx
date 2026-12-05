@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useBackClose } from "@/lib/useBackClose";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import { SCENE_MONO } from "@/lib/sceneStyle";
@@ -32,6 +33,7 @@ const KEY = { background: "#262626", borderColor: "#333", color: "#d6d6d6" };
 // A stage cue's look, on its lights (none picked = all), as the editor plays it.
 const stageCueLook = (c) => ({ ...lookFromKeys(c.keys || {}, c.color, c.bpm), only: c.lights && c.lights.length ? c.lights : null, fadeIn: Number(c.fadeIn) || 0, motion: c.motion || "", speed: Number(c.speed) || 1 });
 export default function LdStageWindow({ acts = [], start = 0, rig, onClose }) {
+  useBackClose(onClose); // back closes it (job 562)
   const [cur, setCur] = useState(start);
   const [step, setStep] = useState(-1);
   const [play, startPlay, stopPlay, plays] = useCuePlayer(); // job 389: a tapped cue plays through once; job 421: several together

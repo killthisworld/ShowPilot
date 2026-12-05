@@ -4,7 +4,9 @@
 // since the desktop web has no SHOW tab yet. Shows without a share token
 // (shouldn't happen; the column has a default) fall back to the editor.
 export function techShowPath(show, { desktop = false } = {}) {
-  if (show.is_owned === false) return `/gig/web?token=${show.share_token}`;
+  // Someone else's event on a phone opens the tech page straight away, not
+  // the web first and then a jump to it (job 562).
+  if (show.is_owned === false) return !desktop && show.share_token ? `/gig/shared?token=${show.share_token}` : `/gig/web?token=${show.share_token}`;
   if (!desktop && show.share_token) return `/gig/web?token=${show.share_token}`;
   return `/show/${show.id}`;
 }

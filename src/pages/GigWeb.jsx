@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { isDateTbd, realDate, dateText } from "@/lib/dateRequest";
 import OnCallStrip from "@/components/showpilot/OnCallStrip";
 import { eventTitle } from "@/lib/eventTitle";
@@ -161,7 +161,7 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const token = tokenProp || params.get("token");
   const goBackInApp = useGoBack("/");
   const goBack = () => (onClose ? onClose() : goBackInApp());
-  const { preferences } = usePreferences();
+  const { preferences, loading: prefsLoading } = usePreferences();
   const isDesktop = useIsDesktop();
   const isTechProductionAccount = TECHNICAL_PRODUCTION_TYPES.includes(accountTypeOf(preferences) || "engineer");
 
@@ -284,15 +284,19 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   }, [token]);
   // Tech phones (audio / lighting) have no web. An event you were invited to
   // is the shared event page's dropdowns; your own event is the show page.
-  const techPhone = !tokenProp && isTechProductionAccount && !isDesktop;
+  // Job 562: only once the account type is known (it reads as a tech account
+  // while it loads), so other phones aren't sent to the tech page by mistake.
+  const techPhone = !tokenProp && !prefsLoading && isTechProductionAccount && !isDesktop;
+  const toTechPage = techPhone && permissions && !permissions.is_owner && !!token;
   useEffect(() => {
-    if (techPhone && permissions && !permissions.is_owner && token) navigate(`/gig/shared?token=${token}`, { replace: true });
-  }, [techPhone, permissions, token]);
-  useEffect(() => {
-    if (landedRef.current || !permissions) return;
+    if (toTechPage) navigate(`/gig/shared?token=${token}`, { replace: true });
+  }, [toTechPage, token]);
+  // Landing tab before the first paint, so it doesn't flash the other one.
+  useLayoutEffect(() => {
+    if (landedRef.current || !permissions || prefsLoading) return;
     landedRef.current = true;
     if (!tokenProp && !params.get("tab") && isTechProductionAccount && permissions.is_owner) setActiveTab("tasks");
-  }, [permissions]);
+  }, [permissions, prefsLoading]);
   // A role workspace opened in its own window posts back after it saves.
   useEffect(() => {
     const onMsg = (e) => {
@@ -459,7 +463,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
     }
   };
 
-  if (loading) {
+  // Hold the spinner until we know which page this is (job 562): no flash of
+  // the web before the tech page, or of one layout before another.
+  if (loading || (!tokenProp && prefsLoading) || toTechPage) {
     return (
       <div className="min-h-screen bg-[#0d0d0d] flex items-center justify-center">
         <div className="w-6 h-6 border-2 border-[#8CFF3D]/30 border-t-[#8CFF3D] rounded-full animate-spin" />

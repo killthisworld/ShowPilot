@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { useBackClose } from "@/lib/useBackClose";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight, Plus, TriangleAlert, X } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -310,6 +311,7 @@ function Section({ title, right, children, color }) {
 }
 // A small window: a sheet from the bottom on a phone, centred on a computer.
 function Sheet({ title, onClose, children }) {
+  useBackClose(onClose); // back closes the window, not the page (job 562)
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/60" onClick={onClose} role="dialog" aria-label={title}>
       <div className="w-full sm:max-w-[460px] max-h-[85dvh] overflow-y-auto bg-[#181818] border border-[#333] rounded-t-2xl sm:rounded-2xl p-4 pb-[max(16px,env(safe-area-inset-bottom))] flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>

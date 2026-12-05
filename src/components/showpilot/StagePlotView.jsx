@@ -1,4 +1,5 @@
 import { SendPlotToLdButton } from "@/components/showpilot/StagePlotShare";
+import { useBackClose } from "@/lib/useBackClose";
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronsDown, Loader2, X } from "lucide-react";
@@ -194,6 +195,7 @@ function PersonCard({ m, i, colors, onClose }) {
 // show (job 400): the audio engineer's own event; event (job 440): what the
 // event is when it isn't his. Either way a "Share with LD" key.
 export function StagePlotView({ acts = [], start = 0, onClose, token = null, onActs = null, onEditMembers = null, startEditing = false, onOpenNotes = null, busColors = null, onBusSettings = null, rig = null, lighting = false, show = null, event = null }) {
+  useBackClose(onClose); // back closes it, back to the page under it (job 562)
   const colors = useMyStageColors();
   const rigN = rigHasItems(rig) ? normalizeRig(rig) : null;
   const [show3d, setShow3d] = useState(false);
