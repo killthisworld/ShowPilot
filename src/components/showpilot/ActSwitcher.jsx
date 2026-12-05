@@ -55,7 +55,7 @@ export default function ActSwitcher({ className = "", compact = false }) {
   const venuesOk = type === "venue" && v.multi;
   if (!actsOk && !venuesOk) return null;
   const isVenue = venuesOk;
-  const color = isVenue ? ACCOUNT_TYPE_STYLES.venue?.color || "#60A5FA" : ACCOUNT_TYPE_STYLES.band?.color || "#F87171";
+  const color = isVenue ? ACCOUNT_TYPE_STYLES.venue?.color || "#60A5FA" : "#F472B6"; // acts: the Roster pink (job 550)
   const list = isVenue
     ? v.venues.map((x) => ({ key: x.id, name: x.name, logo: x.logo, banner: x.banner }))
     : acts.map((a) => ({ key: a.name, name: a.name, logo: a.photo_url, banner: a.banner_url }));

@@ -13,7 +13,8 @@ export default function Roster() {
   const navigate = useNavigate();
   const { preferences } = usePreferences();
   const isVenue = accountTypeOf(preferences) === "venue";
-  const color = getAccountTypeStyle(isVenue ? "venue" : "band").color;
+  // Acts: pink (job 550), venues: the venue blue.
+  const color = isVenue ? getAccountTypeStyle("venue").color : "#F472B6";
   return (
     <div className="min-h-screen bg-[#0d0d0d] text-white pb-32 lg:pb-10" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
       <div className="max-w-lg mx-auto lg:max-w-6xl px-5 lg:px-8">
@@ -21,9 +22,6 @@ export default function Roster() {
           <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="w-11 h-11 -ml-2 flex items-center justify-center"><ArrowLeft className="w-[22px] h-[22px]" /></button>
         </div>
         {preferences && <RosterWeb kind={isVenue ? "venue" : "act"} color={color} full />}
-        {preferences && !isVenue && (
-          <p className="mt-6 text-[14px] text-white/50">Add or change acts in My Templates.</p>
-        )}
       </div>
       <BandBottomTabs />
     </div>

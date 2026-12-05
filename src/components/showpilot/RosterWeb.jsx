@@ -155,20 +155,10 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
 
   const loaded = isVenue ? v.loaded && v.venue : actRows !== null;
   if (!loaded) return null;
-  // A manager / artist with one act: the plain layout, no roster (one act vs
-  // many), just a way to add another (job 521). Adding the second one is
-  // what brings the Roster in.
-  if (!isVenue && items.length < 2) {
-    if (!full) return null; // Me: "Add another act" lives in My Templates (job 523)
-    return (
-      <button type="button" onClick={() => navigate("/my-templates?act=new")}
-        className={`${full ? "w-full" : "mx-5 lg:mx-0 mt-4 w-[calc(100%-2.5rem)] lg:w-full"} min-h-[52px] px-4 rounded-[14px] border-[1.5px] border-dashed flex items-center justify-center gap-2 text-[14.5px] font-semibold`}
-        style={{ borderColor: color + "77", color, ...SANS }}>
-        <Plus className="w-4 h-4" />{items.length ? "Add another act" : "Add your act"}
-        {items.length > 0 && <span className="font-normal text-white/50">· +${EXTRA_ACT_PRICE}/mo</span>}
-      </button>
-    );
-  }
+  // A manager / artist with one act (job 550): the Roster page shows the
+  // same web as venues, with adding an act right there. Me keeps the plain
+  // one-act layout (one act vs many).
+  if (!isVenue && items.length < 2 && !full) return null;
 
   const viewingKey = isVenue ? v.current : (items.find((it) => norm(it.name) === norm(actsNow.current))?.key || "");
   const current = items.find((it) => it.key === sel) || items.find((it) => it.key === viewingKey) || items[0] || null;
@@ -235,22 +225,40 @@ export default function RosterWeb({ kind = "venue", color = "#60A5FA", full = fa
     );
   };
 
-  const addPanel = isVenue && <AddVenue color={color} first={items.length === 0} onDone={(id) => { setAdding(false); if (id) setSel(id); }} />;
+  const addPanel = isVenue
+    ? <AddVenue color={color} first={items.length === 0} onDone={(id) => { setAdding(false); if (id) setSel(id); }} />
+    : <AddActButton color={color} first={items.length === 0} onClick={() => navigate("/my-templates?act=new")} />;
 
   return (
     <section className={full ? "" : "mx-5 lg:mx-0 mt-4"} aria-label="Roster" style={SANS}>
       <div className="flex items-baseline gap-3 mb-3">
         <h2 className="m-0 text-[28px] leading-none font-bold tracking-[0.03em] text-white" style={{ fontFamily: SCENE_FONT }}>ROSTER</h2>
-        <span className="text-[10.5px] tracking-[0.12em] text-white/55" style={MONO}>{items.length} {isVenue ? (items.length === 1 ? "VENUE" : "VENUES") : "ACTS"}{many ? " · TAP A CIRCLE" : ""}</span>
+        <span className="text-[10.5px] tracking-[0.12em] text-white/55" style={MONO}>{items.length} {isVenue ? (items.length === 1 ? "VENUE" : "VENUES") : (items.length === 1 ? "ACT" : "ACTS")}{many ? " · TAP A CIRCLE" : ""}</span>
       </div>
       {/* Phone: the web, its card under it. Computer: side by side. */}
       <div className={`grid gap-4 ${full ? "lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"} lg:items-start`}>
         <Web items={items} selKey={current?.key} viewingKey={viewingKey} adding={adding} color={color} isVenue={isVenue}
           onPick={(k) => { setAdding(false); setSel(k); setDetails(false); }}
           onAdd={() => (isVenue ? setAdding(true) : navigate("/my-templates?act=new"))} />
-        <div>{adding || !items.length ? addPanel : current ? panel(current) : null}</div>
+        <div className="flex flex-col gap-3">
+          {!isVenue && items.length > 0 && addPanel}
+          {adding || !items.length ? addPanel : current ? panel(current) : null}
+        </div>
       </div>
     </section>
+  );
+}
+
+// Adding an act (job 550): a big dashed button on the Roster; the act's
+// details are filled in on its My Templates page.
+function AddActButton({ color, first, onClick }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="w-full min-h-[54px] px-4 rounded-[14px] border-[1.5px] border-dashed flex items-center justify-center gap-2 text-[15px] font-bold"
+      style={{ borderColor: color + "99", color, background: color + "0d", ...SANS }}>
+      <Plus className="w-[18px] h-[18px]" />{first ? "Add your act" : "Add another act"}
+      {!first && <span className="font-normal text-white/50">· +${EXTRA_ACT_PRICE}/mo</span>}
+    </button>
   );
 }
 

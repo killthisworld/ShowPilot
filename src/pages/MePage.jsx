@@ -67,7 +67,7 @@ export default function MePage() {
           account and settings the right. */}
       <div className="max-w-lg mx-auto lg:max-w-6xl lg:px-8 lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] lg:gap-8 lg:items-start">
         <div>
-          {type === "venue" ? <div className="hidden lg:block"><RosterWeb kind="venue" color={accent} /></div> : touring ? <RosterWeb kind="act" color={accent} /> : null}
+          {type === "venue" ? <div className="hidden lg:block"><RosterWeb kind="venue" color={accent} /></div> : touring ? <RosterWeb kind="act" color="#F472B6" /> : null}
           <HomeScreenCard accent={accent} /><AlertsCard accent={accent} />
         </div>
         <div>{preferences && <BandSettingsDrawer page preferences={preferences} onPreferencesUpdate={reload} extraTabs={extraTabs} initialTab={asked === "party" || asked === "cockpit" ? asked : "account"} onTab={onTab} />}</div>
