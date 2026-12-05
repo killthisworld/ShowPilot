@@ -173,6 +173,10 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   const [permissions, setPermissions] = useState(null);
   const [myIcon, setMyIcon] = useState(null); // this person's own icon for the gig, if any
   const [loading, setLoading] = useState(true);
+  // Open every event at the top (job 553): coming from a scrolled Calendar
+  // or list, the page kept that scroll and opened partly scrolled.
+  useEffect(() => { window.scrollTo(0, 0); }, [token]);
+  useEffect(() => { if (!loading) window.scrollTo(0, 0); }, [loading]);
   const [notFound, setNotFound] = useState(false);
   // A pilot-card visit opened from the Rooms tab passes back a role= and
   // tab=rooms so its own back button returns to the exact room the
@@ -574,7 +578,9 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
   // Phone Overview: the owner's event details and Invite; for someone
   // invited, only when there's something in it (pinned sheets, their own
   // icon). No Set up for <type> box on a phone, for anyone (Jay, Dec 4).
-  const phoneOverview = !!permissions?.is_owner || readPins(gig).length > 0 || (!!user && !permissions?.is_owner);
+  // Only when there's something in it (job 553): the event's details for its
+  // creator, or pinned sheets. (Your own gig icon isn't on phones, job 548.)
+  const phoneOverview = !!permissions?.is_owner || readPins(gig).length > 0;
 
   const actionButtons = (() => {
     // Each action is an icon with a word under it, so none of them
@@ -1003,14 +1009,13 @@ export default function GigWeb({ token: tokenProp, onClose, onGigChanged } = {})
           </div>
         ) : (
           <div className="mb-4 flex flex-col gap-3">
-            {/* The event's circle is the quick summary (job 539): the counts
-                that sat under the header, plus when and where. */}
+            {/* Where and when, on one line behind a location pin (Jay, Dec 4).
+                No Roles confirmed / Open tasks / Gig ready box on a phone
+                (job 553): the dropdowns come first. */}
             {!selectedRole && (
-              <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl p-3 flex flex-col gap-2.5">
-                <StatusStrip cells={stripCells} />
-                {/* Where and when on one line, behind a location pin (Jay, Dec 4). */}
+              <div className="bg-[#111111] border border-[#1f1f1f] rounded-2xl px-3 py-2.5">
                 {(dateLabel || gig.venue || gig.location) && (
-                  <p className="flex items-center gap-2 px-1 text-[14px] text-white/85 min-w-0">
+                  <p className="m-0 flex items-center gap-2 px-1 text-[14px] text-white/85 min-w-0">
                     <MapPin className="w-4 h-4 shrink-0 text-white/45" aria-hidden />
                     <span className="min-w-0 truncate">{[gig.venue, gig.location, dateLabel].filter(Boolean).join(" · ")}</span>
                   </p>
