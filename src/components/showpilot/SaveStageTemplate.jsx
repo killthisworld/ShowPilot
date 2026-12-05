@@ -65,15 +65,27 @@ export function useResumeStageSave(act, onDone) {
 export default function SaveStageTemplateButton({ act, className = "", primary = false, iconOnly = false }) {
   const [state, setState] = useState("idle"); // idle | saving | saved | updated | limit | error
   const [askAuth, setAskAuth] = useState(false);
+  // The icon on its own (job 563) asks first, in words, so nobody saves a
+  // template without knowing it; then a short note says what happened.
+  const [confirm, setConfirm] = useState(false);
+  const [toast, setToast] = useState("");
   const save = async () => {
     setState("saving");
-    try { setState(await saveStageTemplate(act)); } catch (e) { console.error(e); setState("error"); }
+    let out = "error";
+    try { out = await saveStageTemplate(act); } catch (e) { console.error(e); }
+    setState(out);
+    if (iconOnly) {
+      setToast(out === "saved" ? "Saved to My Templates" : out === "updated" ? "Updated in My Templates" : out === "limit" ? "Your act templates are full" : "Couldn't save. Try again");
+      setTimeout(() => setToast(""), 2600);
+    }
   };
   const onClick = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (user) { save(); return; }
-    setAskAuth(true);
+    if (!user) { setAskAuth(true); return; }
+    if (iconOnly) { setConfirm(true); return; }
+    save();
   };
+  const actLabel = (act?.band_name || "").trim() || "this act";
   const goAuth = (to) => {
     try { localStorage.setItem(PENDING, JSON.stringify({ path: here(), at: Date.now() })); } catch {}
     try { sessionStorage.setItem("post_auth_redirect", here()); } catch {}
@@ -99,6 +111,29 @@ export default function SaveStageTemplateButton({ act, className = "", primary =
         {state === "saving" ? <Loader2 className="w-4 h-4 animate-spin" /> : done ? <Check className="w-4 h-4" /> : <BookmarkPlus className="w-4 h-4" />}
         {label}
       </button>
+      )}
+      {confirm && createPortal(
+        <div className="fixed inset-0 z-[90] bg-black/70 flex items-end sm:items-center justify-center p-4" onClick={() => setConfirm(false)}>
+          <div className="w-full max-w-[400px] rounded-2xl border border-[#2a2a2a] bg-[#111] p-5 flex flex-col gap-3" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Save template">
+            <div className="flex items-center gap-2.5">
+              <BookmarkPlus className="w-5 h-5 shrink-0" style={{ color: G }} />
+              <p className="text-white text-[17px] font-semibold leading-snug">Save template?</p>
+            </div>
+            <p className="text-white/60 text-[14px] leading-snug -mt-1">Saves {actLabel}'s stage (who stands where, their inputs and monitors) to My Templates, so it's ready the next time they play. Saving again updates it.</p>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              <button type="button" onClick={() => setConfirm(false)} className="min-h-[48px] rounded-xl border border-[#333] text-white font-semibold text-[15px]">No</button>
+              <button type="button" onClick={() => { setConfirm(false); save(); }} className="min-h-[48px] rounded-xl font-semibold text-[15px]" style={{ background: G, color: "#0d0d0d" }}>Yes, save</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {toast && createPortal(
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-[max(24px,env(safe-area-inset-bottom))] z-[95] rounded-full px-4 py-2.5 text-[14px] font-semibold whitespace-nowrap flex items-center gap-2 shadow-lg" role="status"
+          style={{ background: "#111", border: `1px solid ${toast.startsWith("Couldn't") || toast.includes("full") ? "#f87171" : G}`, color: toast.startsWith("Couldn't") || toast.includes("full") ? "#f87171" : G }}>
+          {toast.startsWith("Couldn't") || toast.includes("full") ? null : <Check className="w-4 h-4" />}{toast}
+        </div>,
+        document.body
       )}
       {askAuth && createPortal(
         <div className="fixed inset-0 z-[90] bg-black/70 flex items-end sm:items-center justify-center p-4" onClick={() => setAskAuth(false)}>
