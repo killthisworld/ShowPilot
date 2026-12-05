@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, AlertTriangle, Check } from "lucide-react";
+import { Plus, AlertTriangle, Check, ChevronUp, ChevronDown } from "lucide-react";
 import { SwipeRemove } from "@/components/showpilot/StageEditor";
 import { inkOn, positionColor, STAGE_POSITIONS } from "@/lib/stagePositions";
 import { useCustomPositions } from "@/lib/customPositions";
@@ -100,6 +100,20 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
     return [...STAGE_POSITIONS.map((p) => ({ label: p.label, color: positionColor(p.key, colors) })), ...(custom || []).map((p) => ({ label: p.label, color: p.color }))]
       .filter((p) => p.color && !seen.has(p.color.toUpperCase()) && seen.add(p.color.toUpperCase()));
   }, [colors, custom]);
+  // Up / down in the color bar (job 567): the selected channels move one
+  // place together, keeping their shape; at the top or bottom they stay.
+  const movePicked = (dir) => {
+    const rows = [...r.rows];
+    const sel = (x) => picked.includes(x.id);
+    const idx = rows.map((x, i) => (sel(x) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) return;
+    if (dir < 0 && idx[0] === 0) return;
+    if (dir > 0 && idx[idx.length - 1] === rows.length - 1) return;
+    const strip = ({ ch, ...x }) => x; // moved channels take their new place's number
+    const order = dir < 0 ? idx : [...idx].reverse();
+    order.forEach((i) => { const j = i + dir; const a = rows[i], b = rows[j]; rows[j] = strip(a); rows[i] = strip(b); });
+    put({ ...r, rows });
+  };
   const paintPicked = (c) => { put({ ...r, rows: r.rows.map((x) => (picked.includes(x.id) ? { ...x, color: c } : x)) }); setPicked([]); };
   // Hold a channel's number (job 566): a dotted outline appears and the
   // channel can be dragged to a new place; tapping it again, or anywhere
@@ -265,6 +279,17 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
             <div className="fixed inset-x-0 bottom-0 z-[85] bg-[#141414] border-t border-[#2a2a2a] px-3 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] flex flex-col gap-2.5" style={{ boxShadow: "0 -12px 30px rgba(0,0,0,0.6)" }} role="group" aria-label="Color for the selected channels">
               <div className="flex items-center gap-2 max-w-[640px] mx-auto w-full">
                 <span className="text-[13.5px] font-semibold" style={{ color: G }}>{picked.length} channel{picked.length === 1 ? "" : "s"} selected</span>
+                {(() => {
+                  const idx = r.rows.map((x, i) => (picked.includes(x.id) ? i : -1)).filter((i) => i >= 0);
+                  const atTop = idx[0] === 0, atEnd = idx[idx.length - 1] === r.rows.length - 1;
+                  const arrow = "w-10 h-9 rounded-lg border border-[#333] flex items-center justify-center text-white disabled:opacity-30";
+                  return (
+                    <span className="flex gap-1.5 ml-1">
+                      <button type="button" onClick={() => movePicked(-1)} disabled={atTop} aria-label="Move up" className={arrow}><ChevronUp className="w-5 h-5" /></button>
+                      <button type="button" onClick={() => movePicked(1)} disabled={atEnd} aria-label="Move down" className={arrow}><ChevronDown className="w-5 h-5" /></button>
+                    </span>
+                  );
+                })()}
                 <button type="button" onClick={() => setPicked([])} className="ml-auto min-h-[34px] px-3 rounded-lg border border-[#333] text-[13px] text-white/70">Clear</button>
               </div>
               <div className="flex flex-wrap gap-x-2 gap-y-2 max-w-[640px] mx-auto w-full">
