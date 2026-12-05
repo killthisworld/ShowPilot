@@ -128,11 +128,15 @@ export default function Cockpit({ embedded = false } = {}) {
   // Tech profiles (audio / lighting) use the tech rail; everyone else the
   // company rail. Both get the one-screen desktop layout (job 74).
   const isBandSide = !NON_RAIL_TYPES.includes(accountTypeOf(preferences) || "engineer");
-  const [activeTab, setActiveTab] = useState(() => {
+  // The Logbook is for techs (job 546): a venue's or act's card back is a
+  // booking link now (job 532), so their Cockpit is My card + Fellow Pilots.
+  const tabs = isBandSide ? TABS.filter((t) => t.id !== "logbook") : TABS;
+  const [activeTabRaw, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab");
     return tab === "logbook" || tab === "fellow" ? tab : "pilot";
   });
+  const activeTab = isBandSide && activeTabRaw === "logbook" ? "pilot" : activeTabRaw;
   const [draft, setDraft] = useState(null);
   const [user, setUser] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -1471,7 +1475,7 @@ export default function Cockpit({ embedded = false } = {}) {
   // three tabs across the top, each laid out in side-by-side panels instead
   // of one long scroll. Phones keep the layout below.
   if (isDesktop && !embedded) {
-    const tabColor = (TABS.find((t) => t.id === activeTab) || TABS[0]).color;
+    const tabColor = (tabs.find((t) => t.id === activeTab) || tabs[0]).color;
     const board = { backgroundColor: "#0f0f0f", backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1.3px)", backgroundSize: "22px 22px", boxShadow: "inset 0 0 60px rgba(0,0,0,0.6)" };
     const panel = "min-h-0 flex flex-col bg-[#151515] border border-[#262626] rounded-md";
     const panelShadow = { boxShadow: "0 16px 36px rgba(0,0,0,0.6)" };
@@ -1521,7 +1525,7 @@ export default function Cockpit({ embedded = false } = {}) {
         <div className="flex items-center gap-4 px-6 h-[84px] border-b border-[#1a1a1a] shrink-0">
           <h1 className="text-white font-bold text-3xl tracking-wide shrink-0">Cockpit</h1>
           <div className="flex items-center gap-2 ml-3">
-            {TABS.map((t) => {
+            {tabs.map((t) => {
               const on = activeTab === t.id;
               return (
                 <button
@@ -1932,7 +1936,7 @@ export default function Cockpit({ embedded = false } = {}) {
       {!embedded && <ActSwitcher className="px-4 pt-[max(12px,env(safe-area-inset-top))] max-w-lg mx-auto" />}
       <div className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-lg border-b border-[#1a1a1a]">
         <div className="flex gap-1.5 px-4 pt-4 pb-3 max-w-lg mx-auto">
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const on = activeTab === t.id;
             return (
               <button

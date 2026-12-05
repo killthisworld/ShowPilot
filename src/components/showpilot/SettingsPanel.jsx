@@ -233,7 +233,7 @@ export default function SettingsPanel({
     <div className="p-5" style={{ fontFamily: SCENE_FONT }}>
       <h2 className="text-[10px] tracking-[0.2em] text-white/40 mb-3" style={{ fontFamily: SCENE_MONO }}>SETTINGS</h2>
 
-      <div role="tablist" aria-label="Settings sections" className={`grid ${tabs.length > 2 ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 mb-4 rounded-xl bg-[#161616] border border-[#262626]`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div role="tablist" aria-label="Settings sections" className={`grid ${tabs.length > 3 ? "grid-cols-4" : tabs.length > 2 ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 mb-4 rounded-xl bg-[#161616] border border-[#262626]`} style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
         {tabs.map(([id, text]) => (
           <button
             key={id}

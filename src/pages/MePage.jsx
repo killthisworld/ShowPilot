@@ -9,6 +9,8 @@ import { SCENE_FONT } from "@/lib/sceneStyle";
 import PartyPanel from "@/components/showpilot/PartyPanel";
 import HomeScreenCard from "@/components/showpilot/HomeScreenCard";
 import RosterWeb from "@/components/showpilot/RosterWeb";
+import Experience from "@/pages/Experience";
+import useIsDesktop from "@/hooks/useIsDesktop";
 
 // The company "Me" page (phone tab and computer rail): your Roster and your
 // own account and settings.
@@ -18,8 +20,9 @@ import RosterWeb from "@/components/showpilot/RosterWeb";
 //   Settings - Account | Customize, plus Party for artist / manager accounts
 //              (job 523, was a Profile | Party switch at the top): the people
 //              you tour with, who get the day sheet. /me?section=party opens it.
-// The Cockpit is its own tab and follows the venue / act you're viewing
-// (job 518); /me?section=cockpit still lands there.
+// The Cockpit follows the venue / act you're viewing (job 518). On a computer
+// it's in the left rail (/me?section=cockpit lands there); on a phone it's a
+// Settings tab too (job 546): My card and Fellow Pilots, no Logbook.
 const TOURING = new Set(["band", "manager"]);
 
 export default function MePage() {
@@ -30,16 +33,20 @@ export default function MePage() {
   const asked = params.get("section");
   const style = getAccountTypeStyle(accountTypeOf(preferences));
   const accent = style.color;
+  const isDesktop = useIsDesktop();
 
-  // Old links to Me > Cockpit go to the Cockpit tab (job 518).
-  if (asked === "cockpit") {
+  // Old links to Me > Cockpit go to the Cockpit page on a computer (job 518).
+  if (asked === "cockpit" && isDesktop) {
     const tab = params.get("tab");
     return <Navigate to={`/experience${tab ? `?tab=${encodeURIComponent(tab)}` : ""}`} replace />;
   }
 
-  // Settings' Party tab keeps ?section=party in the address, so it reopens there.
-  const onTab = (id) => setParams(id === "party" ? { section: "party" } : {}, { replace: true });
-  const partyTab = touring ? [{ id: "party", label: "Party", content: <PartyPanel accent={accent} /> }] : undefined;
+  // Settings' Party and Cockpit tabs keep ?section= in the address, so they reopen there.
+  const onTab = (id) => setParams(id === "party" || id === "cockpit" ? { section: id } : {}, { replace: true });
+  const extraTabs = [
+    ...(touring ? [{ id: "party", label: "Party", content: <PartyPanel accent={accent} /> }] : []),
+    ...(!isDesktop ? [{ id: "cockpit", label: "Cockpit", content: <div className="pb-2"><Experience embedded /></div> }] : []),
+  ];
 
   return (
     // A computer (job 428): wider, the profile's cards beside its settings.
@@ -63,7 +70,7 @@ export default function MePage() {
           {type === "venue" ? <div className="hidden lg:block"><RosterWeb kind="venue" color={accent} /></div> : touring ? <RosterWeb kind="act" color={accent} /> : null}
           <HomeScreenCard accent={accent} /><AlertsCard accent={accent} />
         </div>
-        <div>{preferences && <BandSettingsDrawer page preferences={preferences} onPreferencesUpdate={reload} extraTabs={partyTab} initialTab={asked === "party" ? "party" : "account"} onTab={onTab} />}</div>
+        <div>{preferences && <BandSettingsDrawer page preferences={preferences} onPreferencesUpdate={reload} extraTabs={extraTabs} initialTab={asked === "party" || asked === "cockpit" ? asked : "account"} onTab={onTab} />}</div>
       </div>
       <BandBottomTabs />
     </div>
