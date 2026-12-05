@@ -10,6 +10,7 @@ import { loadNamed, saveNamed } from "@/lib/namedTemplates";
 import { TemplateChooser, SaveAsTemplate } from "@/components/showpilot/TemplateChooser";
 
 import { eventSnapshot, eventTemplateLine } from "@/lib/eventTemplate";
+import { supabase } from "@/api/supabaseClient";
 import { ACCOUNT_TYPE_STYLES } from "@/lib/accountTypeStyle";
 import { useGoBack } from "@/lib/navHistory";
 import { usePreferences } from "@/hooks/usePreferences";
@@ -111,6 +112,8 @@ export default function NewEventWeb({ side = "manager" }) {
   const [error, setError] = useState("");
   const [pilotQuery, setPilotQuery] = useState("");
   const [newAct, setNewAct] = useState("");
+  // A digital card pasted by link, per crew spot (sound / lights): { text, busy, err }.
+  const [cardIn, setCardIn] = useState({});
   const [copied, setCopied] = useState("");
   // Event templates (job 434): { items } once looked up; choosing shows the
   // pick-a-template screen first; fromTpl is the name of the one in use.
@@ -358,6 +361,37 @@ export default function NewEventWeb({ side = "manager" }) {
     const clear = (kk) => { const pk = `${kk === "sound" ? "sound" : "lights"}Pilot`; return venueSide ? (mode === "venue" ? {} : { [pk]: "" }) : (mode === "ours" ? {} : { [pk]: "" }); };
     setCrew(crewSame ? { sound: mode, lights: mode, ...clear("sound"), ...clear("lights") } : { [k]: mode, ...clear(k) });
   };
+  // Add a digital business card to the wallet by its link (the /pilot/<token>
+  // link a tech shares), then attach it to this spot.
+  const addCard = async (k, pk) => {
+    const st = cardIn[k] || {};
+    const raw = (st.text || "").trim();
+    if (!raw || !user) return;
+    const setSt = (patch) => setCardIn((cur) => ({ ...cur, [k]: { ...(cur[k] || {}), ...patch } }));
+    setSt({ busy: true, err: "" });
+    try {
+      const m = raw.match(/\/pilot\/([a-zA-Z0-9-]+)/);
+      const token = m ? m[1] : raw;
+      const have = sources.pilots.find((p) => p.card_share_token === token);
+      if (have) { setCrew({ [pk]: have.id }); setSt({ busy: false, text: "" }); return; }
+      const { data: rows, error: ce } = await supabase.rpc("get_pilot_card_by_token", { p_token: token });
+      if (ce || !rows || !rows.length) { setSt({ busy: false, err: "Couldn't find a digital card at that link." }); return; }
+      const card = rows[0];
+      const { data, error } = await supabase.from("fellow_pilots").insert({
+        owner_id: user.id, pilot_user_id: card.user_id, display_name: card.display_name, job_title: card.job_title,
+        contact_email: card.contact_email, contact_phone: card.contact_phone, profile_photo_url: card.profile_photo_url,
+        card_bg_color: card.card_bg_color, card_bg_image_url: card.card_bg_image_url, card_text_color: card.card_text_color,
+        soundwave_template: card.soundwave_template, card_share_token: token, custom_link_url: card.custom_link_url,
+      }).select().single();
+      if (error) throw error;
+      setSrc((cur) => ({ ...cur, pilots: [...(cur?.pilots || []), data] }));
+      setCrew({ [pk]: data.id });
+      setSt({ busy: false, text: "" });
+    } catch (e) {
+      console.error(e);
+      setSt({ busy: false, err: "That card didn't save. Check the link and try again." });
+    }
+  };
   const bringing = venueSide ? "venue" : "ours";
   const crewCols = (crewSame ? [["sound", "SOUND & LIGHTS", "soundPilot", "engineer / LD"]] : [["sound", "SOUND", "soundPilot", "engineer"], ["lights", "LIGHTS", "lightsPilot", "LD"]]);
   const crewBody = () => (
@@ -376,16 +410,23 @@ export default function NewEventWeb({ side = "manager" }) {
           </div>
           {f.crew[k] === bringing ? (
             <div className="flex flex-col gap-2">
-              {sources.pilots.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <span className={lab + " mb-0"}>FROM YOUR WALLET</span>
+              <div className="flex flex-col gap-1.5">
+                <span className={lab + " mb-0"}>DIGITAL BUSINESS CARD</span>
+                {sources.pilots.length > 0 && (
                   <div className="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto">
                     {sources.pilots.slice(0, 30).map((p) => (
                       <PilotRow key={p.id} p={p} color={GREEN} on={f.crew[pk] === p.id} onClick={() => setCrew({ [pk]: f.crew[pk] === p.id ? "" : p.id })} />
                     ))}
                   </div>
+                )}
+                <div className="flex gap-2">
+                  <input value={cardIn[k]?.text || ""} onChange={(e) => setCardIn((cur) => ({ ...cur, [k]: { ...(cur[k] || {}), text: e.target.value, err: "" } }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCard(k, pk); } }}
+                    placeholder={sources.pilots.length ? "Or paste a card link to add one" : "Paste their digital card link"} aria-label="Digital card link" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={inputCls} />
+                  <button type="button" onClick={() => addCard(k, pk)} disabled={!(cardIn[k]?.text || "").trim() || cardIn[k]?.busy} className="shrink-0 min-h-[46px] px-4 rounded-lg text-[14px] font-bold disabled:opacity-40" style={{ background: GREEN, color: "#0d0d0d" }}>{cardIn[k]?.busy ? "Adding..." : "Add card"}</button>
                 </div>
-              )}
+                {cardIn[k]?.err && <p className="m-0 text-[12.5px] text-red-300">{cardIn[k].err}</p>}
+                {!sources.pilots.length && <p className={note}>It's saved to your wallet, so you can pick it any time.</p>}
+              </div>
               {!f.crew[pk] && (() => {
                 const tk = `${k}Tech`;
                 const t = f.crew[tk] || {};
