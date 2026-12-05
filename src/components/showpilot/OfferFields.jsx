@@ -46,7 +46,7 @@ export const offerProfileDone = (d = {}) => { const p = section(d, "profile"); r
 const webHref = (v) => { const s = String(v || "").trim(); return !s ? "" : /^https?:\/\//i.test(s) ? s : `https://${s}`; };
 const igHref = (v) => { const s = String(v || "").trim().replace(/^@/, ""); return !s ? "" : /^https?:\/\//i.test(s) ? s : `https://instagram.com/${s}`; };
 
-export function OfferProfileBody({ data, setData, uploadFile, card }) {
+export function OfferProfileBody({ data, setData, uploadFile, card, withCapacity = false }) {
   const p = offerProfile(data);
   const set = setIn(data, setData, "profile");
   const ref = useRef(null);
@@ -77,12 +77,76 @@ export function OfferProfileBody({ data, setData, uploadFile, card }) {
       </div>
       <Field k="name" text="VENUE NAME" placeholder="The Echo" value={p.name} set={set} />
       <Field k="where" text="ADDRESS OR CITY" placeholder="1822 Sunset Blvd, Los Angeles" value={p.where} set={set} />
+      {withCapacity && <Field k="capacity" text="CAPACITY" placeholder="300" value={p.capacity} set={set} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field k="website" text="WEBSITE" placeholder="theecho.com" value={p.website} set={set} />
         <Field k="instagram" text="INSTAGRAM" placeholder="@theecho" value={p.instagram} set={set} />
       </div>
       <Field k="about" text="ABOUT THE ROOM" placeholder="What kind of shows you book, the crowd, what makes the room good to play." value={p.about} set={set} area />
       <DigitalCardRow {...card} color={BLUE} heading="YOUR DIGITAL CARD (GOES WITH THE OFFER)" />
+    </div>
+  );
+}
+
+// "BAR / CLUB · 300 CAP": the venue's type and capacity (job 545: capacity
+// moved here from the Room circle).
+export const venueLine = (p = {}) => [p.venue_type, has(p.capacity) ? `${String(p.capacity).replace(/\D/g, "") || p.capacity} CAP` : ""].filter(Boolean).join(" · ").toUpperCase();
+
+// The venue in the centre, filled from the venue's own template (Jay, Dec 4):
+// one short card, a row to pick the venue when the account runs several,
+// and "Change for this offer only" for the fields. An account that isn't a
+// venue fills the fields in (no template to pull from).
+export function OfferVenueCard({ data, setData, uploadFile, card, venues = [], venueId = "", onPickVenue, isVenue = true }) {
+  const p = offerProfile(data);
+  const [editing, setEditing] = useState(false);
+  if (!isVenue) {
+    return (
+      <div className="flex flex-col gap-3">
+        <span className="text-[13.5px] text-white/65 leading-snug">Which venue is this offer from? It goes in the middle of the offer the act opens.</span>
+        <OfferProfileBody data={data} setData={setData} uploadFile={uploadFile} card={card} withCapacity />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {venues.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <span className={label + " mb-0"}>WHICH VENUE</span>
+          <div className="flex flex-wrap gap-2">
+            {venues.map((v) => (
+              <button key={v.id} type="button" aria-pressed={v.id === venueId} onClick={() => { setEditing(false); onPickVenue?.(v.id); }}
+                className="min-h-[44px] px-4 rounded-full border text-[14px] font-semibold" style={chipStyle(v.id === venueId)}>{v.name}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="rounded-[18px] border border-[#1f2b3d] bg-[#0f1520] p-4 flex flex-col gap-3.5">
+        <div className="flex items-center gap-3.5">
+          <span className="w-[72px] h-[72px] rounded-full overflow-hidden shrink-0 border-[2.5px] bg-[#0b1220] flex items-center justify-center" style={{ borderColor: BLUE }}>
+            {p.photo_url ? <img src={p.photo_url} alt="" className="w-full h-full object-cover" /> : <ImagePlus className="w-6 h-6 text-white/40" />}
+          </span>
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-[20px] font-bold leading-tight break-words">{p.name || "Your venue"}</span>
+            {has(p.where) && <span className="text-[13.5px] text-white/70">{p.where}</span>}
+            {venueLine(p) && <span className="text-[11px] tracking-[0.12em] text-[#93C5FD]" style={MONO}>{venueLine(p)}</span>}
+          </div>
+        </div>
+        {(has(p.website) || has(p.instagram)) && (
+          <div className="flex flex-wrap gap-2">
+            {has(p.website) && <a href={webHref(p.website)} target="_blank" rel="noreferrer" className="min-h-[38px] px-3 rounded-[10px] border border-[#2a3a52] inline-flex items-center gap-1.5 text-[13px]" style={{ color: BLUE }}><Globe className="w-3.5 h-3.5" />{String(p.website).replace(/^https?:\/\//i, "").replace(/\/$/, "")}</a>}
+            {has(p.instagram) && <a href={igHref(p.instagram)} target="_blank" rel="noreferrer" className="min-h-[38px] px-3 rounded-[10px] border border-[#2a3a52] inline-flex items-center gap-1.5 text-[13px]" style={{ color: BLUE }}><AtSign className="w-3.5 h-3.5" />{String(p.instagram).replace(/^@/, "")}</a>}
+          </div>
+        )}
+        {has(p.about) && <p className="m-0 text-[13.5px] leading-relaxed text-white/75 whitespace-pre-wrap">{p.about}</p>}
+      </div>
+      {editing ? (
+        <OfferProfileBody data={data} setData={setData} uploadFile={uploadFile} card={card} withCapacity />
+      ) : (
+        <div className="flex flex-col gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="min-h-[48px] rounded-[12px] border border-[#2a2a2a] text-[14.5px] font-semibold">Change for this offer only</button>
+          <span className="text-center text-[12.5px] text-white/55">Edit the venue itself in My Templates. Your digital card goes with the offer.</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -104,6 +168,7 @@ export function OfferProfileRead({ pkg }) {
         {photo && <img src={photo} alt="" className="w-[120px] h-[120px] rounded-full object-cover border-2" style={{ borderColor: BLUE }} />}
         <div className="text-[22px] font-bold leading-tight">{name}</div>
         {has(p.where) && <div className="text-[14px] text-white/65 flex items-center gap-1.5"><MapPin className="w-4 h-4 shrink-0" />{p.where}</div>}
+        {venueLine(p) && <div className="text-[11.5px] tracking-[0.12em] text-[#93C5FD]" style={MONO}>{venueLine(p)}</div>}
       </div>
       {has(p.about) && <p className="m-0 text-[15px] leading-relaxed whitespace-pre-wrap text-white/85">{p.about}</p>}
       {(has(p.website) || has(p.instagram)) && (
@@ -202,32 +267,106 @@ export function OfferRoomBody({ data, setData }) {
 export const offerRoomDone = (d = {}) => Object.values(section(d, "room")).some(has);
 
 // ---------- Hospitality and lodging ----------
+// Taps instead of typing (Jay, Dec 4). The values stay words, so the act's
+// read view and older offers work as before: meals "Dinner" / "None" /
+// "Buyout $40"; drinks "2 drink tickets each"; guests "2 comps per member";
+// green room "Yes" / "No"; lodging "None" / "Provided" / "At a rate"; note.
+const firstNum = (v) => { const m = String(v || "").match(/\d+/); return m ? Number(m[0]) : null; };
+function Choice({ options, value, onPick }) {
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map((o) => {
+        const on = String(value || "").toLowerCase().startsWith(o.toLowerCase());
+        return <button key={o} type="button" aria-pressed={on} onClick={() => onPick(on ? "" : o)} className="min-h-[46px] rounded-[12px] border text-[14px] font-semibold" style={chipStyle(on)}>{o}</button>;
+      })}
+    </div>
+  );
+}
+function YesNo({ text, value, onPick }) {
+  const v = String(value || "").trim().toLowerCase();
+  return (
+    <div className="flex items-center justify-between gap-3 min-h-[52px] border-b border-[#1f1f1f]">
+      <span className="text-[15px] font-semibold">{text}</span>
+      <div className="flex gap-1.5">
+        {["Yes", "No"].map((o) => {
+          const on = v === o.toLowerCase() || (o === "Yes" && v && v !== "no" && v !== "none");
+          return <button key={o} type="button" aria-pressed={on} onClick={() => onPick(on ? "" : o)} className="min-h-[44px] px-4 rounded-full border text-[14px] font-semibold" style={chipStyle(on)}>{o}</button>;
+        })}
+      </div>
+    </div>
+  );
+}
+function Stepper({ text, value, unit, onSet }) {
+  const n = firstNum(value) ?? 0;
+  const put = (x) => onSet(x <= 0 ? "" : `${x} ${unit}`);
+  return (
+    <div className="flex items-center justify-between gap-3 min-h-[52px] border-b border-[#1f1f1f]">
+      <span className="text-[15px] font-semibold">{text}</span>
+      <div className="flex items-center gap-1">
+        <button type="button" aria-label={`Fewer: ${text}`} onClick={() => put(n - 1)} className="w-11 h-11 rounded-full border border-[#333] text-[20px]">−</button>
+        <span className="w-9 text-center text-[18px] font-bold tabular-nums">{n}</span>
+        <button type="button" aria-label={`More: ${text}`} onClick={() => put(n + 1)} className="w-11 h-11 rounded-full border border-[#333] text-[20px]">+</button>
+      </div>
+    </div>
+  );
+}
 export function OfferHospBody({ data, setData }) {
   const h = section(data, "hosp");
   const set = setIn(data, setData, "hosp");
+  const buyout = /^buyout/i.test(h.meals || "");
+  const known = !h.meals || /^(none|dinner|buyout)/i.test(h.meals);
   return (
-    <div className="flex flex-col gap-3">
-      <Field k="meals" text="MEALS" placeholder="Dinner for 5, or a buyout" value={h.meals} set={set} />
-      <Field k="drinks" text="DRINKS" placeholder="2 drink tickets each, water" value={h.drinks} set={set} />
-      <Field k="green_room" text="GREEN ROOM" placeholder="Private, lockable" value={h.green_room} set={set} />
-      <Field k="guests" text="GUEST LIST" placeholder="2 comps per member" value={h.guests} set={set} />
-      <Field k="lodging" text="LODGING" placeholder="Hotel provided, or at a rate, or none" value={h.lodging} set={set} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <span className={label + " mb-0"}>MEALS</span>
+        <Choice options={["None", "Dinner", "Buyout"]} value={h.meals} onPick={(v) => set("meals", v)} />
+        {buyout && <input value={(h.meals || "").replace(/^buyout\s*/i, "")} onChange={(e) => set("meals", `Buyout ${e.target.value}`.trim())} placeholder="$ per person" inputMode="decimal" className={inputCls} />}
+        {!known && <span className="text-[12.5px] text-white/55">From your template: “{h.meals}”</span>}
+      </div>
+      <div className="flex flex-col">
+        <Stepper text="Drink tickets each" value={h.drinks} unit="drink tickets each" onSet={(v) => set("drinks", v)} />
+        <Stepper text="Guest list, per member" value={h.guests} unit="comps per member" onSet={(v) => set("guests", v)} />
+        <YesNo text="Green room" value={h.green_room} onPick={(v) => set("green_room", v)} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className={label + " mb-0"}>LODGING</span>
+        <Choice options={["None", "Provided", "At a rate"]} value={h.lodging} onPick={(v) => set("lodging", v)} />
+      </div>
+      <Field k="note" text="ANYTHING ELSE (OPTIONAL)" placeholder="Vegan options on request" value={h.note} set={set} />
     </div>
   );
 }
 export const offerHospDone = (d = {}) => Object.values(section(d, "hosp")).some(has);
 
 // ---------- Load-in and logistics ----------
-export function OfferLogiBody({ data, setData }) {
+// Taps where they fit (Jay, Dec 4): soundcheck and curfew are times, the merch
+// table yes / no (the cut is in The deal), the day-of contact "me" by default.
+export function OfferLogiBody({ data, setData, me = null }) {
   const l = section(data, "logi");
   const set = setIn(data, setData, "logi");
+  const mine = me ? [me.name, me.phone].filter(has).join(" · ") : "";
+  const isMe = !!mine && l.contact === mine;
+  const [other, setOther] = useState(!isMe && has(l.contact));
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="flex flex-col"><span className={label}>SOUNDCHECK</span><TimeSelect value={l.soundcheck || ""} onChange={(v) => set("soundcheck", v)} color={BLUE} label="Soundcheck" /></label>
+        <label className="flex flex-col"><span className={label}>CURFEW</span><TimeSelect value={l.curfew || ""} onChange={(v) => set("curfew", v)} color={BLUE} label="Curfew" /></label>
+      </div>
+      <span className="-mt-2 text-[12px] text-white/50">Load-in and set times are on each date.</span>
       <Field k="load_in" text="LOAD-IN DOOR AND PARKING" placeholder="Back alley, 3 spots" value={l.load_in} set={set} />
-      <Field k="soundcheck" text="SOUNDCHECK" placeholder="By set order, from 5:30 PM" value={l.soundcheck} set={set} />
-      <Field k="curfew" text="CURFEW" placeholder="12:00 AM hard stop" value={l.curfew} set={set} />
-      <Field k="merch" text="MERCH TABLE" placeholder="Provided, you sell" value={l.merch} set={set} />
-      <Field k="contact" text="CONTACT ON THE DAY" placeholder="Name and phone" value={l.contact} set={set} />
+      <YesNo text="Merch table" value={l.merch} onPick={(v) => set("merch", v)} />
+      <div className="flex flex-col gap-2">
+        <span className={label + " mb-0"}>CONTACT ON THE DAY</span>
+        {mine && (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={isMe} onClick={() => { setOther(false); set("contact", isMe ? "" : mine); }} className="min-h-[46px] rounded-[12px] border text-[14px] font-semibold" style={chipStyle(isMe)}>Me</button>
+            <button type="button" aria-pressed={other} onClick={() => { setOther(true); if (isMe) set("contact", ""); }} className="min-h-[46px] rounded-[12px] border text-[14px] font-semibold" style={chipStyle(other)}>Someone else</button>
+          </div>
+        )}
+        {isMe && <span className="text-[13px] text-white/70">{mine}</span>}
+        {(!mine || other) && <input value={l.contact || ""} onChange={(e) => set("contact", e.target.value)} placeholder="Name and phone" className={inputCls} />}
+      </div>
     </div>
   );
 }
@@ -369,7 +508,7 @@ export function offerReadCircles(pkg) {
     { key: "hosp", label: "Hospitality and lodging", short: "Hospitality", icon: <Utensils />, done: offerHospDone(data), body: () => (
       <div className="flex flex-col">
         <Row k="Meals" v={hosp.meals} /><Row k="Drinks" v={hosp.drinks} /><Row k="Green room" v={hosp.green_room} />
-        <Row k="Guest list" v={hosp.guests} /><Row k="Lodging" v={hosp.lodging} />
+        <Row k="Guest list" v={hosp.guests} /><Row k="Lodging" v={hosp.lodging} /><Row k="Also" v={hosp.note} />
       </div>) },
     { key: "logi", label: "Load-in and logistics", short: "Logistics", icon: <Truck />, done: offerLogiDone(data), body: () => (
       <div className="flex flex-col">

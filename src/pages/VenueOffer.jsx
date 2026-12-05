@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Send, MessageSquare, Mail, Copy, Check, CalendarDays, DollarSign, Speaker, Utensils, Truck, Paperclip } from "lucide-react";
+import { Send, MessageSquare, Mail, Copy, Check, CalendarDays, DollarSign, Utensils, Truck, Paperclip } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { saveOffer, sendPackage, counterPackage, loadPackage, packageUrl, OFFER_BLUE } from "@/lib/bookingPackage";
@@ -11,9 +11,10 @@ import { loadNamed, saveNamed } from "@/lib/namedTemplates";
 import { TemplateChooser, SaveAsTemplate } from "@/components/showpilot/TemplateChooser";
 import OfferDates from "@/components/showpilot/OfferDates";
 import {
-  OfferDatesBody, offerDatesDone, OfferDealBody, offerDealDone, OfferRoomBody, offerRoomDone, OfferHospBody, offerHospDone,
-  OfferLogiBody, offerLogiDone, OfferFilesBody, offerFilesDone, counterHas, counterLine, OfferProfileBody, offerProfileDone, offerProfile,
+  OfferDatesBody, offerDatesDone, OfferDealBody, offerDealDone, OfferHospBody, offerHospDone,
+  OfferLogiBody, offerLogiDone, OfferFilesBody, offerFilesDone, counterHas, counterLine, OfferVenueCard, offerProfileDone, offerProfile,
 } from "@/components/showpilot/OfferFields";
+import { loadVenueRows, venueTypeLabel } from "@/lib/venues";
 import { useGoBack } from "@/lib/navHistory";
 
 // A venue sends first (job 348): it builds an offer as a web. Anyone can
@@ -36,11 +37,29 @@ function fromVenueTemplate(tpl) {
   const vi = g.venue_info && typeof g.venue_info === "object" ? g.venue_info : {};
   const out = { room: {}, hosp: {}, logi: {}, profile: {} };
   const put = (sec, k, v) => { if (has(v) && typeof v !== "object") out[sec][k] = String(v); };
-  put("room", "capacity", g.capacity || s.capacity); put("room", "pa", s.pa); put("room", "backline", s.backline);
+  // No Room circle since Jay, Dec 4: capacity is on the venue in the centre.
+  put("profile", "capacity", g.capacity || s.capacity);
   put("hosp", "meals", s.meals); put("hosp", "drinks", s.drink_tickets); put("hosp", "green_room", s.green_room);
   put("profile", "name", g.venue); put("profile", "where", g.city); put("profile", "website", vi.website); put("profile", "photo_url", vi.photo_url);
   put("logi", "load_in", [s.load_in_location, s.parking].filter(has).join(", ")); put("logi", "curfew", s.hard_curfew);
   return out;
+}
+
+// A venue's own template, as the centre of the offer (Jay, Dec 4): name,
+// address, type and capacity, picture, website. Only what's there.
+function profileFromVenue(row) {
+  const d = row?.data || {}, g = d.gig || {}, s = d.section || {}, vi = g.venue_info && typeof g.venue_info === "object" ? g.venue_info : {};
+  const look = d.page?.look || {};
+  const where = has(s.address) ? s.address : [g.city || d.city, g.state || d.state].filter(has).join(", ");
+  return pick({
+    venue_id: row?.id || "",
+    name: g.venue || row?.name || "",
+    where,
+    venue_type: venueTypeLabel(d) || "",
+    capacity: d.capacity || s.capacity || g.capacity || "",
+    photo_url: look.logo_url || d.venue_photo_url || s.photo_url || vi.photo_url || "",
+    website: vi.website || d.card?.custom_link_url || "",
+  });
 }
 
 const SendToAct = ({ to, setTo, formatPhone, actName, setActName }) => {
@@ -75,6 +94,9 @@ export default function VenueOffer() {
   const [wants, setWants] = useState({ dates: [] });
   const [to, setTo] = useState({ name: "", email: "", phone: "" });
   const [me, setMe] = useState(null);
+  // The account's venues (venue accounts only), for the centre (Jay, Dec 4).
+  const [venues, setVenues] = useState([]);
+  const isVenue = me?.account_type === "venue";
   const [loading, setLoading] = useState(true);
   // The offer template (job 429): new dates start from its times.
   const [tplTimes, setTplTimes] = useState(null);
@@ -122,9 +144,16 @@ export default function VenueOffer() {
     if (!user) return undefined;
     let gone = false;
     (async () => {
-      const { data: prefs } = await supabase.from("user_preferences").select("display_name, profile_photo_url, account_type, card_share_token").eq("user_id", user.id).maybeSingle();
+      const { data: prefs } = await supabase.from("user_preferences").select("display_name, profile_photo_url, account_type, card_share_token, contact_phone").eq("user_id", user.id).maybeSingle();
       if (gone) return;
       setMe(prefs || {});
+      const vRows = prefs?.account_type === "venue" ? await loadVenueRows(user.id).catch(() => []) : [];
+      if (gone) return;
+      setVenues(vRows);
+      // The venue in the centre: the one picked in the app, else the first.
+      let picked = "";
+      try { picked = localStorage.getItem("sp-current-venue") || ""; } catch { /* ignore */ }
+      const venueRow = vRows.find((r) => r.id === picked) || vRows[0] || null;
       if (routeId) {
         try {
           const r = await loadPackage(routeId);
@@ -145,7 +174,9 @@ export default function VenueOffer() {
         try {
           const { row: house, items } = await loadNamed(user.id, "venue", "offer");
           const t = fromVenueTemplate(house?.data);
-          const base = { name: prefs?.display_name || "", photo_url: prefs?.profile_photo_url || "" };
+          // A venue account starts from its venue; anyone else names the
+          // venue (their own name and picture aren't the venue's).
+          const base = venueRow ? profileFromVenue(venueRow) : {};
           if (!gone) setTplStart({ items, t, base });
           // From My Templates (job 437): ?tpl=<id> starts from that one, ?tpl=fresh from none.
           const want = new URLSearchParams(window.location.search).get("tpl") || "";
@@ -162,14 +193,16 @@ export default function VenueOffer() {
 
   // A fresh offer: what the venue template has (room, hospitality, the venue).
   const fillFresh = (t, base) => {
-    setData({ profile: { ...base, ...pick(t.profile) }, deal: {}, room: { ...t.room }, hosp: { ...t.hosp }, logi: { ...t.logi } });
+    setData({ profile: { ...pick(t.profile), ...base }, deal: {}, room: {}, hosp: { ...t.hosp }, logi: { ...t.logi } });
     setTplTimes(null);
     setFromTpl("");
   };
   // From the offer template: everything but the dates and who it goes to.
   const fillFromTemplate = (offer, { t, base }) => {
     const o = offer.data || {};
-    setData({ deal: {}, ...o, profile: { ...base, ...pick(t.profile), ...pick(o.profile) }, room: { ...t.room, ...(o.room || {}) }, hosp: { ...t.hosp, ...(o.hosp || {}) }, logi: { ...t.logi, ...(o.logi || {}) } });
+    // Room isn't asked any more (Jay, Dec 4); an older template's capacity moves to the venue.
+    const cap = o.room?.capacity || t.room?.capacity;
+    setData({ deal: {}, ...o, profile: { ...pick(t.profile), ...pick(o.profile), ...base, ...(cap && !base.capacity ? { capacity: cap } : {}) }, room: {}, hosp: { ...t.hosp, ...(o.hosp || {}) }, logi: { ...t.logi, ...(o.logi || {}) } });
     setTplTimes(offer.times || null);
     setFromTpl(offer.name || "");
   };
@@ -210,15 +243,14 @@ export default function VenueOffer() {
   const toDone = sendToActDone(to, actName);
   const canSend = offerDatesDone(wants) && toDone;
   const profile = offerProfile(data);
-  const venueName = profile.name || me?.display_name || "Your venue";
+  const venueName = profile.name || (isVenue ? me?.display_name : "") || "The venue";
   const actLabel = actName || to.name || "the act";
 
   const circles = [
     { key: "dates", label: "Dates", short: "Dates", hint: "The nights you're offering, with times", required: true, icon: <CalendarDays />, done: offerDatesDone(wants), body: () => <OfferDatesBody wants={wants} setWants={setWantsD} defaults={tplTimes} /> },
     { key: "deal", label: "The deal", short: "The deal", hint: "Guarantee, door, tickets, ages, merch", required: false, icon: <DollarSign />, done: offerDealDone(data), body: () => <OfferDealBody data={data} setData={setDataD} /> },
-    { key: "room", label: "Room and production", short: "Room", hint: "Capacity, stage, house sound and lights, backline", required: false, icon: <Speaker />, done: offerRoomDone(data), body: () => <OfferRoomBody data={data} setData={setDataD} /> },
     { key: "hosp", label: "Hospitality and lodging", short: "Hospitality", hint: "Meals, drinks, green room, guest list, lodging", required: false, icon: <Utensils />, done: offerHospDone(data), body: () => <OfferHospBody data={data} setData={setDataD} /> },
-    { key: "logi", label: "Load-in and logistics", short: "Logistics", hint: "Load-in, soundcheck, curfew, merch table", required: false, icon: <Truck />, done: offerLogiDone(data), body: () => <OfferLogiBody data={data} setData={setDataD} /> },
+    { key: "logi", label: "Load-in and logistics", short: "Logistics", hint: "Load-in, soundcheck, curfew, merch table", required: false, icon: <Truck />, done: offerLogiDone(data), body: () => <OfferLogiBody data={data} setData={setDataD} me={me ? { name: me.display_name || "", phone: me.contact_phone || "" } : null} /> },
     { key: "files", label: "Documents", short: "Documents", hint: "Agreements and anything they should know first", required: false, icon: <Paperclip />, done: offerFilesDone(data), body: () => <OfferFilesBody data={data} setData={setDataD} uploadFile={uploadFile} /> },
   ];
 
@@ -376,10 +408,14 @@ export default function VenueOffer() {
       actName={actName || to.name}
       center={{
         // The venue in the middle (job 385): its profile and digital card.
-        name: venueName, photo: profile.photo_url || me?.profile_photo_url || "", label: "Venue",
+        // The venue, from its template (Jay, Dec 4): never the signed-in
+        // account's own picture unless it is the venue.
+        name: venueName, photo: profile.photo_url || (isVenue ? me?.profile_photo_url : "") || "", label: "Venue",
         pane: {
-          label: "Your venue", hint: "Your picture, where you are, about the room, your digital card", required: false, done: offerProfileDone(data),
-          body: () => <OfferProfileBody data={data} setData={setDataD} uploadFile={uploadFile}
+          label: isVenue ? "Your venue" : "The venue", hint: isVenue ? "From your venue template" : "Which venue this offer is from", required: false, done: offerProfileDone(data),
+          body: () => <OfferVenueCard data={data} setData={setDataD} uploadFile={uploadFile} isVenue={isVenue}
+            venues={venues.map((r) => ({ id: r.id, name: String(r.name || "").trim() || "Venue" }))} venueId={profile.venue_id || ""}
+            onPickVenue={(id) => { const r = venues.find((x) => x.id === id); if (r) setDataD({ ...data, profile: { ...offerProfile(data), ...profileFromVenue(r) } }); }}
             card={{ token: me?.card_share_token || "", name: me?.display_name || "", photo: me?.profile_photo_url || "", line: "Open your digital card" }} />,
         },
         openLabel: "your venue",
