@@ -32,6 +32,7 @@ import { venueFromTemplate, artistFromTemplate } from "@/lib/showTemplates";
 import DocumentsUploader from "@/components/showpilot/DocumentsUploader";
 import { usePreferences } from "@/hooks/usePreferences";
 import useIsDesktop from "@/hooks/useIsDesktop";
+import useGigAutoSave, { gigChanged, venueUpdates } from "@/hooks/useGigAutoSave";
 import EventBanner from "@/components/showpilot/EventBanner";
 import { fetchMyIcons } from "@/lib/eventIcons";
 import { TasksButton } from "@/components/showpilot/TasksPopup";
@@ -1257,10 +1258,7 @@ export default function SharedGig() {
     setSaving(true);
     setSaveFailed(false);
     try {
-      if (permissions?.is_owner) {
-        const { error } = await supabase.rpc("update_shared_gig", { p_token: resolvedToken, p_updates: gig });
-        if (error) throw error;
-      }
+      if ((await auto.flush()) === false) throw new Error("Couldn't save");
       await markLinkedAndAccepted();
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -1270,6 +1268,49 @@ export default function SharedGig() {
     }
     setSaving(false);
   };
+
+  // Every edit saves by itself, and the page keeps up with the other device
+  // (cross-device audit, 2026-12-06): Update / Save just save now.
+  const EVENT_FIELDS = ["event_name", "band_name", "venue", "date", "city", "state", "event_type", "event_subtype", "event_type_meta"];
+  const sameJ = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const mayLineup = canEdit && (!!permissions?.is_owner || canEditSection("manager"));
+  const parts = (a, b) => ({
+    event: !!permissions?.is_owner && EVENT_FIELDS.some((k) => !sameJ(a?.[k], b?.[k])),
+    venue: canEditSection("venue") && gigChanged.venue(a, b),
+    manager: canEditSection("manager") && gigChanged.manager(a, b),
+    bands: mayLineup && gigChanged.bands(a, b),
+    engineer: canEditEngineerSection() && gigChanged.engineer(a, b),
+  });
+  const auto = useGigAutoSave({
+    value: gig,
+    setValue: setGig,
+    fetchFresh: async () => {
+      if (!resolvedToken) return null;
+      const { data, error } = await supabase.rpc("get_shared_gig", { p_token: resolvedToken });
+      if (error || !data) return null;
+      return { ...data, bands: (data.bands || []).map((b, i) => ({ ...b, sort_order: i })) };
+    },
+    dirtyOf: (a, b) => Object.values(parts(a, b)).some(Boolean),
+    save: async (before, now) => {
+      const d = parts(before, now);
+      const jobs = [];
+      if (d.event || d.bands) {
+        const up = {};
+        if (d.event) { EVENT_FIELDS.forEach((k) => { up[k] = now[k]; }); if (now._base) up._base = now._base; }
+        if (d.bands) { up.bands = now.bands || []; up._bands_loaded = now._bands_loaded; }
+        jobs.push(rpc("update_shared_gig", { p_token: resolvedToken, p_updates: up }));
+      }
+      if (d.venue) jobs.push(rpc("update_gig_section", { p_token: resolvedToken, p_section: "venue", p_updates: venueUpdates(now) }));
+      if (d.manager) jobs.push(rpc("update_gig_section", { p_token: resolvedToken, p_section: "manager", p_updates: now.manager_info || {} }));
+      if (d.engineer) jobs.push(rpc("update_gig_section", { p_token: resolvedToken, p_section: myEngineerRole(), p_updates: now.engineer_info || {} }));
+      if (!jobs.length) return;
+      const res = await Promise.all(jobs);
+      const bad = res.find((r) => r.error);
+      if (bad) { saveFailedToast(bad.error); throw bad.error; }
+      await markLinkedAndAccepted();
+    },
+    enabled: !loading && !!gig && canEdit,
+  });
 
   if (loading || checkingAuth) {
     return (

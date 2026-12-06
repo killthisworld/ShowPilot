@@ -33,6 +33,7 @@ import jsPDF from "jspdf";
 import ColorPicker from "@/components/showpilot/ColorPicker";
 import CollapsibleSection from "@/components/showpilot/CollapsibleSection";
 import useIsDesktop from "@/hooks/useIsDesktop";
+import { rebase } from "@/hooks/useGigAutoSave";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import StatusBadge from "@/components/showpilot/StatusBadge";
 import SaveArtistTemplateButton from "@/components/showpilot/SaveArtistTemplate";
@@ -102,6 +103,28 @@ function sharedFieldsOf(show, bands) {
   };
 }
 const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// The show and its acts as this page edits them.
+function shapeLoaded(row, bandRows) {
+  const [parsedCity, parsedState] = (row.location || "").split(",").map((s) => s.trim());
+  // venue_photo_url: the venue's photo (kept in venue_info.photo_url, shared with the venue's section).
+  const loadedShow = { ...row, city: parsedCity || "", state: parsedState || "", venue_photo_url: row.venue_info?.photo_url || "", show_notes: row.engineer_info?.show_notes || "" };
+  // A show from before acts had their own rows: its one act is the show's own fields.
+  const loadedBands = bandRows && bandRows.length > 0 ? bandRows : [{
+    role: "N/A",
+    sort_order: 0,
+    band_name: row.band_name || "",
+    genre_tag: row.genre_tag || "",
+    genre_tags: row.genre_tags || [],
+    genre_color: row.genre_color || "",
+    stage_plot_url: row.stage_plot_url || "",
+    stage_plot_files: row.stage_plot_files || [],
+    band_members: row.band_members || [],
+    artist_fx_notes: row.artist_fx_notes || [],
+    general_notes: row.general_notes || "",
+  }];
+  return { loadedShow, loadedBands };
+}
 
 // embeddedId: render inside another screen (the SHOW tab of the show's web,
 // job 72) instead of as its own page: no page header or back button, a
@@ -354,23 +377,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
           const dbUpdatedAt = Math.max(showUpdatedAt, bandsUpdatedAt);
           const draftIsStale = hadDraft && dbUpdatedAt > draftSavedAtRef.current;
 
-          const [parsedCity, parsedState] = (showRes.data.location || "").split(",").map((s) => s.trim());
-          // venue_photo_url: the venue's photo (kept in venue_info.photo_url, shared with the venue's section).
-          const loadedShow = { ...showRes.data, city: parsedCity || "", state: parsedState || "", venue_photo_url: showRes.data.venue_info?.photo_url || "", show_notes: showRes.data.engineer_info?.show_notes || "" };
-          // A show from before acts had their own rows: its one act is the show's own fields.
-          const loadedBands = bandsRes.data && bandsRes.data.length > 0 ? bandsRes.data : [{
-            role: "N/A",
-            sort_order: 0,
-            band_name: showRes.data.band_name || "",
-            genre_tag: showRes.data.genre_tag || "",
-            genre_tags: showRes.data.genre_tags || [],
-            genre_color: showRes.data.genre_color || "",
-            stage_plot_url: showRes.data.stage_plot_url || "",
-            stage_plot_files: showRes.data.stage_plot_files || [],
-            band_members: showRes.data.band_members || [],
-            artist_fx_notes: showRes.data.artist_fx_notes || [],
-            general_notes: showRes.data.general_notes || "",
-          }];
+          const { loadedShow, loadedBands } = shapeLoaded(showRes.data, bandsRes.data);
           baseRef.current = { show: loadedShow, bands: loadedBands };
 
           if (hadDraft && !draftIsStale) {
@@ -561,20 +568,59 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     return null;
   };
 
-  const handleSave = async () => {
+  // Every edit to a saved show saves by itself, and the page keeps up with
+  // the other device (cross-device audit, 2026-12-06). SAVE saves now.
+  const showRef = useRef(show); showRef.current = show;
+  const bandsRef = useRef(bands); bandsRef.current = bands;
+  const savingRef = useRef(null);
+  const saveAgain = useRef(false);
+  const isDirtyNow = () => !isNew && loadedOnce.current && !!baseRef.current
+    && !(sameValue(showRef.current, baseRef.current.show) && sameValue(bandsRef.current, baseRef.current.bands));
+  const handleSave = async (opts) => {
+    const quiet = opts?.quiet === true;
+    if (savingRef.current) { saveAgain.current = true; return savingRef.current; }
+    const run = saveShowNow(quiet);
+    savingRef.current = run;
+    const ok = await run;
+    savingRef.current = null;
+    if (saveAgain.current) { saveAgain.current = false; if (ok && isDirtyNow()) return handleSave({ quiet: true }); }
+    // No signal at the venue: try again in a bit.
+    if (ok === false && quiet) setTimeout(() => { if (isDirtyNow()) handleSave({ quiet: true }); }, 8000);
+    return ok;
+  };
+  const saveShowNow = async (quiet) => {
+    const mineShow = showRef.current;
+    const mineBands = bandsRef.current;
+    let show = mineShow;
+    let bands = mineBands;
     if (!show.date) {
-      showPill("A date is required");
-      return;
+      if (!quiet) showPill("A date is required");
+      return null;
     }
     setSaving(true);
+    let ok = true;
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not logged in");
 
+      // Only what changed on this page since it loaded (job 569), put onto
+      // the latest copy field by field, so another device's newer edits to
+      // the same show stay (cross-device audit).
+      let base = !isNew && baseRef.current;
+      if (base) {
+        const [fs, fb] = await Promise.all([
+          supabase.from("shows").select("*").eq("id", id).single(),
+          supabase.from("show_bands").select("*").eq("show_id", id).order("sort_order", { ascending: true }),
+        ]);
+        if (!fs.error && fs.data && !fb.error) {
+          const { loadedShow, loadedBands } = shapeLoaded(fs.data, fb.data);
+          show = rebase(loadedShow, base.show, mineShow);
+          bands = rebase(loadedBands, base.bands, mineBands);
+          base = { show: loadedShow, bands: loadedBands };
+        }
+      }
       const sharedPayload = sharedFieldsOf(show, bands);
       if (show.share_token) sharedPayload.share_token = show.share_token;
-      // Only what changed on this page since it loaded (job 569).
-      const base = !isNew && baseRef.current;
       if (base) {
         const was = sharedFieldsOf(base.show, base.bands);
         if (base.show.share_token) was.share_token = base.show.share_token;
@@ -647,7 +693,18 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
           updatedBands[i] = createdBand;
         }
       }
-      setBands(updatedBands);
+      // Keep anything typed while it saved; new acts just get their ids.
+      if (bandsRef.current === mineBands || sameValue(bandsRef.current, mineBands)) {
+        bandsRef.current = updatedBands;
+        setBands(updatedBands);
+      } else {
+        setBands((prev) => prev.map((b, i) => (!b.id && updatedBands[i]?.id && !mineBands[i]?.id ? { ...b, id: updatedBands[i].id } : b)));
+      }
+      // What the other device saved shows here too, unless something was typed meanwhile.
+      if (showRef.current === mineShow || sameValue(showRef.current, mineShow)) {
+        showRef.current = show;
+        setShow(show);
+      }
       baseRef.current = { show: { ...show }, bands: updatedBands };
 
       clearPersistedState(`${draftKey}_show`);
@@ -660,15 +717,62 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         if (isTechProductionAccount && createdToken && !isDesktopNow()) navigate(`/gig/web?token=${createdToken}`, { replace: true });
         else navigate(`/show/${showId}`, { replace: true, state: location.state });
       } else {
-        showPill("Saved ✓");
+        if (!quiet) showPill("Saved ✓");
         onSaved?.();
       }
     } catch (e) {
       console.error(e);
-      showPill("Error saving");
+      ok = false;
+      showPill(quiet ? "Couldn't save. Trying again…" : "Error saving");
     }
     setSaving(false);
+    return ok;
   };
+
+  // The latest copy from the server, when nothing here is waiting to save.
+  const catchUp = async () => {
+    if (isNew || !loadedOnce.current || savingRef.current || isDirtyNow()) return;
+    const [showRes, bandsRes] = await Promise.all([
+      supabase.from("shows").select("*").eq("id", id).single(),
+      supabase.from("show_bands").select("*").eq("show_id", id).order("sort_order", { ascending: true }),
+    ]);
+    if (showRes.error || !showRes.data || bandsRes.error) return;
+    if (savingRef.current || isDirtyNow()) return; // typed meanwhile: that saves first
+    const { loadedShow, loadedBands } = shapeLoaded(showRes.data, bandsRes.data);
+    if (sameValue(loadedShow, baseRef.current?.show) && sameValue(loadedBands, baseRef.current?.bands)) return;
+    baseRef.current = { show: loadedShow, bands: loadedBands };
+    showRef.current = loadedShow; bandsRef.current = loadedBands;
+    setShow(loadedShow);
+    setBands(loadedBands);
+  };
+  const autoTimer = useRef(null);
+  useEffect(() => {
+    if (!isDirtyNow()) return undefined;
+    clearTimeout(autoTimer.current);
+    autoTimer.current = setTimeout(() => { handleSave({ quiet: true }); }, 1200);
+    return undefined;
+  }, [show, bands]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const flush = () => { clearTimeout(autoTimer.current); if (isDirtyNow()) handleSave({ quiet: true }); };
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); else catchUp(); };
+    const onFocus = () => { catchUp(); };
+    const onUnload = (e) => { if (!isDirtyNow() && !savingRef.current) return undefined; flush(); e.preventDefault(); e.returnValue = ""; return ""; };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", flush);
+    window.addEventListener("beforeunload", onUnload);
+    const t = setInterval(() => { if (document.visibilityState === "visible") catchUp(); }, 60000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", flush);
+      window.removeEventListener("beforeunload", onUnload);
+      clearInterval(t);
+      flush(); // leaving for another screen in the app saves too
+    };
+  }, [id, isNew]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleShareGig = async () => {
     if (!show.share_token) return;

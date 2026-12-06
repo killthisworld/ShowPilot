@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import useGigAutoSave, { gigChanged, venueUpdates } from "@/hooks/useGigAutoSave";
 import SameAsAudioCheck from "@/components/showpilot/SameAsAudioCheck";
 import { eventTitle } from "@/lib/eventTitle";
 import { useNavigate } from "react-router-dom";
@@ -45,6 +46,10 @@ function photoOnly(role, value) {
   return { [k]: value[k] };
 }
 
+// share_token: get_shared_gig leaves it out; Create PDFs' Day-of package
+// needs it (job 320).
+const shapeGig = (data, token) => ({ ...data, share_token: token, bands: (data.bands || []).map((b, i) => ({ ...b, sort_order: i })) });
+
 export function useRoleProfile({ role, token, onChanged }) {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -52,8 +57,8 @@ export function useRoleProfile({ role, token, onChanged }) {
   const [permissions, setPermissions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savingNow, setSaving] = useState(false);
+  const [savedNow, setSaved] = useState(false);
   const [expandedBands, setExpandedBands] = useState(new Set());
   const { preferences } = usePreferences();
 
@@ -77,7 +82,7 @@ export function useRoleProfile({ role, token, onChanged }) {
         if (gigRes.error || !gigRes.data) { setNotFound(true); setLoading(false); return; }
         // share_token: get_shared_gig leaves it out; Create PDFs' Day-of
         // package needs it (job 320).
-        setGig({ ...gigRes.data, share_token: token, bands: (gigRes.data.bands || []).map((b, i) => ({ ...b, sort_order: i })) });
+        setGig(shapeGig(gigRes.data, token));
         setPermissions(permsRes.data || { is_owner: false, my_roles: [], claimed_roles: [], invited_roles: [], granted_sections: [] });
       } catch (e) {
         console.error(e);
@@ -147,51 +152,48 @@ export function useRoleProfile({ role, token, onChanged }) {
     if (error) console.error(error);
   };
 
-  const saveSection = async (sectionKey, data) => {
-    setSaving(true);
-    try {
-      const { error } = await supabase.rpc("update_gig_section", { p_token: token, p_section: sectionKey, p_updates: data });
-      if (error) throw error;
-      await markLinkedAndAccepted();
-      setSaved(true);
-      onChanged?.();
-      setTimeout(() => setSaved(false), 2000);
-    } catch (e) {
-      console.error(e);
-    }
-    setSaving(false);
-  };
-
-  const handleSave = async () => {
-    if (role === "venue") {
-      await saveSection("venue", {
-        venue: gig.venue, city: gig.city, state: gig.state,
-        wifi_network: gig.wifi_network, wifi_password: gig.wifi_password,
-        console: gig.console, power_notes: gig.power_notes, venue_checklist: gig.venue_checklist,
-        venue_documents: gig.venue_documents, venue_info: gig.venue_info || {},
-        // What this page loaded (job 569): only the fields changed here get saved.
-        ...(gig._base ? { _base: gig._base } : {}),
-      });
+  // What this profile saves (only its own section, only what changed).
+  const saveRole = async (before, now) => {
+    const jobs = [];
+    if (role === "venue" && gigChanged.venue(before, now)) {
+      jobs.push(supabase.rpc("update_gig_section", { p_token: token, p_section: "venue", p_updates: venueUpdates(now) }));
     } else if (role === "manager") {
-      setSaving(true);
-      try {
-        const [sectionRes, bandsRes] = await Promise.all([
-          supabase.rpc("update_gig_section", { p_token: token, p_section: "manager", p_updates: gig.manager_info || {} }),
-          supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands: gig.bands || [], _bands_loaded: gig._bands_loaded } }),
-        ]);
-        if (sectionRes.error) throw sectionRes.error;
-        if (bandsRes.error) throw bandsRes.error;
-        await markLinkedAndAccepted();
-        setSaved(true);
-        onChanged?.();
-        setTimeout(() => setSaved(false), 2000);
-      } catch (e) {
-        console.error(e);
-      }
-      setSaving(false);
-    } else if (role === "engineer") {
-      await saveSection(myEngineerRole(), gig.engineer_info || {});
+      if (gigChanged.manager(before, now)) jobs.push(supabase.rpc("update_gig_section", { p_token: token, p_section: "manager", p_updates: now.manager_info || {} }));
+      if (gigChanged.bands(before, now)) jobs.push(supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands: now.bands || [], _bands_loaded: now._bands_loaded } }));
+    } else if (role === "engineer" && gigChanged.engineer(before, now)) {
+      jobs.push(supabase.rpc("update_gig_section", { p_token: token, p_section: myEngineerRole(), p_updates: now.engineer_info || {} }));
     }
+    if (!jobs.length) return;
+    const res = await Promise.all(jobs);
+    const bad = res.find((r) => r.error);
+    if (bad) throw bad.error;
+    await markLinkedAndAccepted();
+    onChanged?.();
+  };
+  const roleDirty = (a, b) => (role === "venue" ? gigChanged.venue(a, b)
+    : role === "manager" ? gigChanged.manager(a, b) || gigChanged.bands(a, b)
+    : role === "engineer" ? gigChanged.engineer(a, b) : false);
+  // Every edit saves by itself and the page keeps up with the other device
+  // (cross-device audit): SAVE just saves now.
+  const auto = useGigAutoSave({
+    value: gig,
+    setValue: setGig,
+    fetchFresh: async () => {
+      const { data, error } = await supabase.rpc("get_shared_gig", { p_token: token });
+      if (error || !data) return null;
+      return shapeGig(data, token);
+    },
+    save: saveRole,
+    dirtyOf: roleDirty,
+    enabled: !loading && !!gig && !!editable,
+  });
+  const saving = savingNow || auto.saving;
+  const saved = savedNow || auto.saved;
+  const handleSave = async () => {
+    setSaving(true);
+    const ok = await auto.flush();
+    setSaving(false);
+    if (ok !== false) { setSaved(true); setTimeout(() => setSaved(false), 2000); }
   };
 
   const addRequirement = async (section, name, value) => {
