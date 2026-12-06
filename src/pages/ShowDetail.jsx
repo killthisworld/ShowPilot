@@ -164,7 +164,10 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     // can later tell whether the database has changed more recently than
     // this draft (e.g. saved from another device) and treat it as stale.
     try {
-      hadDraftRef.current = !!localStorage.getItem(`${draftKey}_show`);
+      // Only real, unsaved edits made on this phone count as a draft (job 569).
+      // Just opening the event used to leave a copy that then hid the saved
+      // event (Reggae Night, Dec 5): the copy looked newer than the server.
+      hadDraftRef.current = !!localStorage.getItem(`${draftKey}_show`) && localStorage.getItem(`${draftKey}_edited`) === "1";
       draftSavedAtRef.current = parseInt(localStorage.getItem(`${draftKey}_saved_at`) || "0", 10);
     } catch {
       hadDraftRef.current = false;
@@ -215,10 +218,24 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     setOrderDraft(null);
   }, [activeBandIndex]);
 
+  // What this page loaded from the database (job 569). Saving sends only the
+  // fields changed here, so a page left open since earlier can't put its old
+  // copy of the stage, lineup or "done" back over someone else's newer one.
+  const baseRef = useRef(null);
+  // A change on this page after the event loaded is an unsaved edit: mark it,
+  // with its time. Loading the event (or keeping an edit) marks nothing.
+  const loadedOnce = useRef(false);
   useEffect(() => {
-    if (isNew) return;
-    try { localStorage.setItem(`${draftKey}_saved_at`, Date.now().toString()); } catch {}
-  }, [show, bands, isNew, draftKey]);
+    if (isNew || !loadedOnce.current || !baseRef.current) return;
+    const same = sameValue(show, baseRef.current.show) && sameValue(bands, baseRef.current.bands);
+    try {
+      if (same) localStorage.removeItem(`${draftKey}_edited`);
+      else {
+        localStorage.setItem(`${draftKey}_edited`, "1");
+        localStorage.setItem(`${draftKey}_saved_at`, Date.now().toString());
+      }
+    } catch {}
+  }, [show, bands, isNew, draftKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // If someone starts a brand-new event and navigates away without ever
   // successfully saving it, clear that draft on unmount so the next time
@@ -309,10 +326,6 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
 
   const [submitterCard, setSubmitterCard] = useState(null);
 
-  // What this page loaded from the database (job 569). Saving sends only the
-  // fields changed here, so a page left open since earlier can't put its old
-  // copy of the stage, lineup or "done" back over someone else's newer one.
-  const baseRef = useRef(null);
 
   useEffect(() => {
     if (!isNew) {
@@ -365,13 +378,16 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
             // newer has been saved to the database since — keep the local
             // draft instead of overwriting it with the DB copy.
             setRestoredDraft(true);
+            setTimeout(() => { loadedOnce.current = true; }, 0);
             return;
           }
+          try { localStorage.removeItem(`${draftKey}_edited`); } catch {}
           // Either there was no draft, or the database has been updated
           // more recently than the draft (e.g. saved from another device) —
           // load fresh data below instead of the stale local draft.
           setShow(loadedShow);
           setBands(loadedBands);
+          setTimeout(() => { loadedOnce.current = true; }, 0);
         })
         .finally(() => setLoading(false));
     }
@@ -636,7 +652,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
 
       clearPersistedState(`${draftKey}_show`);
       clearPersistedState(`${draftKey}_bands`);
-      try { localStorage.removeItem(`${draftKey}_saved_at`); } catch {}
+      try { localStorage.removeItem(`${draftKey}_saved_at`); localStorage.removeItem(`${draftKey}_edited`); } catch {}
 
       if (isNew) {
         showPill("Show created ✓");
