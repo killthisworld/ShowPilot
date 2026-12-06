@@ -1,5 +1,6 @@
 // Look shared by the routing / scene-select home that the audio and
 import { eventTitle } from "@/lib/eventTitle";
+import { isLiveOrUpcoming } from "@/lib/showDay";
 // lighting profiles use (Home.jsx): console-style status banks, a scene
 // list, and cue pads.
 export const SCENE_FONT = "'Barlow Condensed', 'Inter', sans-serif";
@@ -28,6 +29,9 @@ export const SCENE_BANKS = [
 // WORKED. (Past events get done automatically each night, job 131.)
 export function sceneStatus(show) {
   if (!show.done) return "not_started";
+  // Tonight's (and any coming) event stays NEW even once it's checked done,
+  // so it never drops off the list you're looking at mid-show (job 570).
+  if (isLiveOrUpcoming(show.date)) return "not_started";
   return show.status === "in_progress" ? "in_progress" : "complete";
 }
 

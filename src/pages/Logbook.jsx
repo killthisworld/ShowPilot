@@ -428,6 +428,16 @@ export default function Logbook() {
         color={selectedShow ? (selectedShow.is_linked ? "#F472B6" : hashColor(selectedShow.venue || selectedShow.band_name || "show")) : null}
         onClose={() => setSelectedShow(null)}
       >
+        {/* The whole event is always one tap away, done or not (job 570). */}
+        {selectedShow?.share_token && (
+          <button
+            onClick={() => navigate(`/gig/web?token=${selectedShow.share_token}`)}
+            className="w-full h-11 flex items-center justify-center gap-2 text-white text-[12px] tracking-[0.1em] bg-white/10 hover:bg-white/15 border border-white/20 rounded-[10px] transition-colors mb-2"
+            style={{ fontFamily: SCENE_MONO }}
+          >
+            <ExternalLink className="w-4 h-4" /> OPEN EVENT
+          </button>
+        )}
         {selectedShow?.is_linked && (
           <button
             onClick={() => loadCollaborators(selectedShow.share_token)}

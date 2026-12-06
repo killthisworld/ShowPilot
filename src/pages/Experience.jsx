@@ -29,6 +29,7 @@ import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
 import { shortenUrl, copyLater } from "@/lib/shortLink";
 import { localISO } from "@/lib/needsMe";
+import { showDayISO } from "@/lib/showDay";
 
 const SOUNDWAVE_TEMPLATES = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -387,7 +388,7 @@ export default function Cockpit({ embedded = false } = {}) {
         const allMonths = withThisMonth(monthsOf([...mineOnly(ownedAll), ...linked]));
         setLogbookShows(doneShows);
         // Tonight's event stays with the booked ones even once it's marked done (job 569).
-        const todayLocal = localISO();
+        const todayLocal = showDayISO();
         setLogbookBookedShows([...mineOnly(ownedAll), ...linked].filter((s) => !s.done || (s.date && s.date >= todayLocal)));
         const settingsMap = {};
         (allSettingsRes.data || []).forEach((m) => { if (m.month_key !== "__cover__") settingsMap[m.month_key] = m; });
@@ -1874,7 +1875,18 @@ export default function Cockpit({ embedded = false } = {}) {
                               show={peek}
                               color={peek ? (peek.is_linked ? "#F472B6" : hashColor(peek.venue || peek.band_name || "show")) : null}
                               onClose={() => setPreviewShow(null)}
-                            />
+                            >
+                              {/* The whole event is always one tap away, done or not (job 570). */}
+                              {peek?.share_token && (
+                                <button
+                                  onClick={() => navigate(`/gig/web?token=${peek.share_token}`)}
+                                  className="w-full h-11 flex items-center justify-center gap-2 text-white text-[12px] tracking-[0.1em] bg-white/10 hover:bg-white/15 border border-white/20 rounded-[10px] transition-colors"
+                                  style={{ fontFamily: SCENE_MONO }}
+                                >
+                                  OPEN EVENT
+                                </button>
+                              )}
+                            </StarSummary>
                           </div>
                         )}
                       </div>

@@ -19,6 +19,7 @@ import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import {
   dueInfo, localISO, shortDate, vocab, SECTION_FOR_TYPE,
 } from "@/lib/needsMe";
+import { showDayISO } from "@/lib/showDay";
 
 const G = "#8CFF3D";
 const AMBER = "#FF6A00";
@@ -81,7 +82,8 @@ export default function NeedsMeHome({ preferences, gigs, gigsLoading = false }) 
   });
 
   // Today's / tonight's event(s), for the card at the top.
-  const todays = useMemo(() => (gigs || []).filter((g) => g.date === todayISO && g.share_token), [gigs, todayISO]);
+  // After midnight, last night's event is still tonight's until 6am (job 570).
+  const todays = useMemo(() => (gigs || []).filter((g) => (g.date === todayISO || g.date === showDayISO()) && g.share_token), [gigs, todayISO]);
 
   // Confirm a request, or mark a conflict sorted (status -> confirmed), or
   // flag a request as a conflict. The row leaves the feed once confirmed.

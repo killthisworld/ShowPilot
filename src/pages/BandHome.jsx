@@ -31,6 +31,7 @@ import DjChatsShell from "@/components/showpilot/DjChatsShell";
 import { isDjMode } from "@/lib/djMode";
 import { fetchMyIcons } from "@/lib/eventIcons";
 import { eventTypeColor, typeBarBackground, buildEventTypeOptions, matchesEventType, buildGenreOptions, matchesGenre, addCustomEventType, addGenreTag, ADD_NEW_VALUE } from "@/lib/eventTypes";
+import { showDayISO } from "@/lib/showDay";
 
 // The home screen for every account type except engineer/lighting (those
 // keep the card-list Home.jsx). This used to be a starfield constellation -
@@ -337,7 +338,7 @@ export default function BandHome() {
     const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     filteredGigs.forEach((g) => {
       if (!g.date) { undated.push(g); return; }
-      if (g.date < todayISO) { past.push(g); return; }
+      if (g.date < showDayISO()) { past.push(g); return; } // tonight's stays up top until 6am (job 570)
       const key = g.date.slice(0, 7);
       if (!groups[key]) groups[key] = [];
       groups[key].push(g);

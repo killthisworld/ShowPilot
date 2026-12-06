@@ -11,6 +11,7 @@ import MonthDropdown, { jumpMonthOptions, nearestMonthKey } from "@/components/s
 import useNeedsMe from "@/hooks/useNeedsMe";
 import FanPageSheet from "@/components/showpilot/FanPageSheet";
 import { FAN_RSVP_OPEN } from "@/lib/hiddenProfiles";
+import { showDayISO } from "@/lib/showDay";
 
 // Tech profiles, phone turned sideways (Settings > Customize > Console when
 // sideways): every upcoming show as a mixing-console channel strip, read top
@@ -56,7 +57,7 @@ export default function ConsoleStrips({ shows, onOpen, accent = "#8CFF3D" }) {
   // Upcoming shows (and undated ones), soonest first. Past shows live in
   // the Logbook, not on the console.
   const strips = useMemo(() => {
-    const t = todayISO();
+    const t = showDayISO(); // tonight's stays until 6am (job 570)
     const up = (shows || []).filter((s) => !s.date || s.date >= t);
     return up.sort((a, b) => (!a.date ? 1 : !b.date ? -1 : a.date.localeCompare(b.date)));
   }, [shows]);

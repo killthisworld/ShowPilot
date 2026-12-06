@@ -28,6 +28,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { getAccountTypeStyle, accountTypeOf } from "@/lib/accountTypeStyle";
 import { clearNewShowDraft } from "@/hooks/usePersistedState";
 import { buildEventTypeOptions, matchesEventType, buildGenreOptions, matchesGenre, addCustomEventType, addGenreTag, ADD_NEW_VALUE } from "@/lib/eventTypes";
+import { showDayISO } from "@/lib/showDay";
 
 export default function Home() {
   const [shows, setShows] = useState([]);
@@ -139,7 +140,8 @@ export default function Home() {
       // gets logged in the Logbook without requiring a manual checkmark.
       // The phone's own date, not UTC: after 7pm Eastern, UTC is already
       // tomorrow, which marked tonight's show done mid-gig (Dec 5).
-      const todayStr = localISO();
+      // The show day (job 570): until 6am tonight's event is still tonight's.
+      const todayStr = showDayISO();
       const toAutoMark = activeShows.filter((s) => s.date && s.date < todayStr && !s.done);
       if (toAutoMark.length > 0) {
         const idsToMark = toAutoMark.map((s) => s.id);
