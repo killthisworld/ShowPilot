@@ -4,6 +4,9 @@ import App from '@/App.jsx'
 import '@/index.css'
 // The guest key (job 528): an invite link works as a key to one event.
 import '@/lib/guestKey'
+// Reminders, Needs me and other small lists follow the account (cross-device audit).
+import { installAccountSync } from '@/lib/accountSync'
+installAccountSync()
 
 // index.html has no <title> so link previews show no title (job 526).
 if (!document.title) document.title = 'ShowPilot';
@@ -33,7 +36,9 @@ if (import.meta.env.PROD) {
       const html = await (await fetch("/", { cache: "no-store" })).text();
       const live = html.match(/<script[^>]+type="module"[^>]+src="([^"]*\/assets\/[^"]+)"/)?.[1];
       const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-      if (live && mine() && live !== mine() && !typing) window.location.reload();
+      // Not while an edit is still saving (cross-device audit).
+      const unsaved = [...(window.__spUnsaved || [])].some((f) => { try { return f(); } catch { return false; } });
+      if (live && mine() && live !== mine() && !typing && !unsaved) window.location.reload();
     } catch { /* no signal: try next time */ }
     checking = false;
   };

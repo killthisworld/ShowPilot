@@ -763,7 +763,11 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
     window.addEventListener("online", flush);
     window.addEventListener("beforeunload", onUnload);
     const t = setInterval(() => { if (document.visibilityState === "visible") catchUp(); }, 60000);
+    const unsaved = () => isDirtyNow() || !!savingRef.current;
+    window.__spUnsaved = window.__spUnsaved || new Set();
+    window.__spUnsaved.add(unsaved);
     return () => {
+      window.__spUnsaved?.delete(unsaved);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pagehide", flush);
       window.removeEventListener("focus", onFocus);

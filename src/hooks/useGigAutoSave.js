@@ -125,6 +125,10 @@ export default function useGigAutoSave({ value, setValue, fetchFresh, save, dirt
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onOnline);
     window.addEventListener("beforeunload", onUnload);
+    // The app's new-version reload waits while something here is unsaved.
+    const unsaved = () => isDirty() || !!busy.current;
+    window.__spUnsaved = window.__spUnsaved || new Set();
+    window.__spUnsaved.add(unsaved);
     const t = poll ? setInterval(() => { if (document.visibilityState === "visible") refresh(); }, poll) : null;
     return () => {
       document.removeEventListener("visibilitychange", onVis);
@@ -132,6 +136,7 @@ export default function useGigAutoSave({ value, setValue, fetchFresh, save, dirt
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("beforeunload", onUnload);
+      window.__spUnsaved?.delete(unsaved);
       if (t) clearInterval(t);
     };
   }, [flush, refresh, poll]);
