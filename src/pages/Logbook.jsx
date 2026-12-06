@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { withEventImage } from "@/lib/eventImage";
 import BottomTabs from "@/components/showpilot/BottomTabs";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -15,6 +16,7 @@ import { eventTypeColor } from "@/lib/eventTypes";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 
 export default function Logbook() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const navigate = useNavigate(); const goBack = useGoBack();
   const location = useLocation();
   // A wrap-celebration ending on BandHome lands here with the show that
@@ -101,7 +103,7 @@ export default function Logbook() {
       setLoading(false);
     };
     load();
-  }, []);
+  }, [backTick]);
 
   const monthGroups = useMemo(() => {
     const groups = {};

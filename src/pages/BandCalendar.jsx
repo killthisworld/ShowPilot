@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { eventTitle } from "@/lib/eventTitle";
 import { useNavigate } from "react-router-dom";
 import moment from "moment";
@@ -37,6 +38,7 @@ function getGigColor(g) {
 }
 
 export default function BandCalendar() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const [allGigs, setGigs] = useState([]);
@@ -98,7 +100,7 @@ export default function BandCalendar() {
       setLoading(false);
     };
     load();
-  }, []);
+  }, [backTick]);
 
   const gigsByDate = useMemo(() => {
     const map = {};

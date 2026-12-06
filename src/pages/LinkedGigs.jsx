@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { eventTitle } from "@/lib/eventTitle";
 import { useNavigate } from "react-router-dom";
 import { useGoBack } from "@/lib/navHistory";
@@ -87,6 +88,7 @@ function SwipeableGigCard({ gig, onOpen, onArchive, onRemove }) {
 }
 
 export default function LinkedGigs() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const navigate = useNavigate(); const goBack = useGoBack();
   const [gigs, setGigs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -120,7 +122,7 @@ export default function LinkedGigs() {
       setLoading(false);
     };
     load();
-  }, []);
+  }, [backTick]);
 
   const archiveGig = async (shareToken) => {
     const { data: { user } } = await supabase.auth.getUser();

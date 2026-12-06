@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { supabase } from "@/api/supabaseClient";
 import { usePreferences } from "@/hooks/usePreferences";
 import useIsDesktop from "@/hooks/useIsDesktop";
@@ -15,6 +16,7 @@ import { fetchMyIcons } from "@/lib/eventIcons";
 const SHOW_FIELDS = "id, share_token, event_name, band_name, date, venue, icon_url, event_type";
 
 export default function TechChats() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const { preferences } = usePreferences();
   const isDesktop = useIsDesktop();
   const [gigs, setGigs] = useState([]);
@@ -44,7 +46,7 @@ export default function TechChats() {
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [backTick]);
 
   // Desktop: the company desktop Chats page as is (one screen, no page
   // scroll), beside the tech rail.

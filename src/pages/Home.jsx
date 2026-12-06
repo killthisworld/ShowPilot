@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { localISO } from "@/lib/needsMe";
 import { withEventImage } from "@/lib/eventImage";
 import { fetchMyIcons } from "@/lib/eventIcons";
@@ -31,6 +32,7 @@ import { buildEventTypeOptions, matchesEventType, buildGenreOptions, matchesGenr
 import { showDayISO } from "@/lib/showDay";
 
 export default function Home() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const [shows, setShows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -207,7 +209,7 @@ export default function Home() {
 
     loadShows();
     return () => { isMounted = false; };
-  }, []);
+  }, [backTick]);
 
   const showKey = (s) => (s.is_owned === false ? s.share_token : s.id);
 

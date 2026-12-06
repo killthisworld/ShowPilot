@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import { localISO } from "@/lib/needsMe";
 import { withEventImage } from "@/lib/eventImage";
 import { eventTitle } from "@/lib/eventTitle";
@@ -38,6 +39,7 @@ function getShowAccentColor(show) {
 }
 
 export default function CalendarPage() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const [shows, setShows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(moment());
@@ -183,7 +185,7 @@ export default function CalendarPage() {
 
     loadShows();
     return () => { isMounted = false; };
-  }, []);
+  }, [backTick]);
 
   // Event types live here (the desktop console is just the coming week):
   // New / Frequent / Worked / Starred / Linked. None pressed = every show.

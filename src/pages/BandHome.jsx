@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import useReturnTick from "@/hooks/useReturnTick";
 import ActSwitcher from "@/components/showpilot/ActSwitcher";
 import { useActGigs } from "@/lib/acts";
 import { eventTitle } from "@/lib/eventTitle";
@@ -50,6 +51,7 @@ import { showDayISO } from "@/lib/showDay";
 // banner calendar (/band/calendar); ?view=events still shows the old list.
 // Desktop keeps its one-screen board.
 export default function BandHome() {
+  const backTick = useReturnTick(); // what the other device changed shows on return
   const navigate = useNavigate();
   const location = useLocation();
   const phoneView = new URLSearchParams(location.search).get("view") || "needs";
@@ -184,7 +186,7 @@ export default function BandHome() {
       }
     }
   };
-  useEffect(() => { loadGigs(); }, []);
+  useEffect(() => { loadGigs(); }, [backTick]);
 
   const openGig = (g) => {
     setWebToken(g.share_token);
