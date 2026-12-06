@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { rebase } from "@/hooks/useGigAutoSave";
+import { prefsChanges } from "@/lib/prefsChanges";
 import AlertsCard from "@/components/showpilot/AlertsCard";
 import { cropImage } from "@/lib/cropImage";
 import { useNavigate } from "react-router-dom";
@@ -32,8 +34,11 @@ export default function SettingsDrawer({ preferences, onPreferencesUpdate, avata
   const daysSinceRating = lastRatingDate ? (Date.now() - lastRatingDate.getTime()) / (1000 * 60 * 60 * 24) : 999;
   const canRate = daysSinceRating >= 7;
 
+  const seenPrefs = useRef(null);
   useEffect(() => {
-    if (preferences) setPrefs(preferences);
+    // A newer copy (saved on the other device): keep what's being edited here on top.
+    if (preferences) setPrefs((cur) => (cur && seenPrefs.current && cur !== seenPrefs.current ? rebase(preferences, seenPrefs.current, cur) : preferences));
+    seenPrefs.current = preferences;
   }, [preferences]);
 
   useEffect(() => {
@@ -45,8 +50,8 @@ export default function SettingsDrawer({ preferences, onPreferencesUpdate, avata
     try {
       if (!user) throw new Error("Not logged in");
 
-      const { id, ...rest } = prefs;
-      if (!rest.username) rest.username = null;
+      // Only what changed here (cross-device audit).
+      const rest = prefsChanges(preferences, prefs);
       const { data: updated, error } = await supabase
         .from("user_preferences")
         .upsert({ user_id: user.id, ...rest }, { onConflict: "user_id" })
@@ -110,8 +115,7 @@ export default function SettingsDrawer({ preferences, onPreferencesUpdate, avata
       if (ratingError) throw ratingError;
 
       const now = new Date().toISOString();
-      const { id, ...rest } = prefs;
-      if (!rest.username) rest.username = null;
+      const rest = prefsChanges(preferences, prefs);
       const { data: updated, error: prefsError } = await supabase
         .from("user_preferences")
         .upsert({ user_id: user.id, ...rest, last_rating_date: now }, { onConflict: "user_id" })

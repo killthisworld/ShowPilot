@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { rebase } from "@/hooks/useGigAutoSave";
+import { prefsChanges } from "@/lib/prefsChanges";
 import { cropImage } from "@/lib/cropImage";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -40,8 +42,11 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
   const daysSinceRating = lastRatingDate ? (Date.now() - lastRatingDate.getTime()) / (1000 * 60 * 60 * 24) : 999;
   const canRate = daysSinceRating >= 7;
 
+  const seenPrefs = useRef(null);
   useEffect(() => {
-    if (preferences) setPrefs(preferences);
+    // A newer copy (saved on the other device): keep what's being edited here on top.
+    if (preferences) setPrefs((cur) => (cur && seenPrefs.current && cur !== seenPrefs.current ? rebase(preferences, seenPrefs.current, cur) : preferences));
+    seenPrefs.current = preferences;
   }, [preferences]);
 
   useEffect(() => {
@@ -54,7 +59,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
       if (!user) throw new Error("Not logged in");
       const { data: updated, error } = await supabase
         .from("user_preferences")
-        .upsert({ user_id: user.id, display_name: prefs.display_name, profile_photo_url: prefs.profile_photo_url }, { onConflict: "user_id" })
+        .upsert({ user_id: user.id, ...prefsChanges(preferences, { display_name: prefs.display_name, profile_photo_url: prefs.profile_photo_url }) }, { onConflict: "user_id" })
         .select()
         .single();
       if (error) throw error;
@@ -112,7 +117,7 @@ export default function BandSettingsDrawer({ preferences, onPreferencesUpdate, a
       const now = new Date().toISOString();
       const { data: updated, error: prefsError } = await supabase
         .from("user_preferences")
-        .upsert({ user_id: user.id, display_name: prefs.display_name, profile_photo_url: prefs.profile_photo_url, last_rating_date: now }, { onConflict: "user_id" })
+        .upsert({ user_id: user.id, ...prefsChanges(preferences, { display_name: prefs.display_name, profile_photo_url: prefs.profile_photo_url }), last_rating_date: now }, { onConflict: "user_id" })
         .select()
         .single();
       if (prefsError) throw prefsError;

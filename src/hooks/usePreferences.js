@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { readPendingAccountType, clearPendingAccountType } from "@/lib/pendingAccountType";
 import { readPendingDj, clearPendingDj, rememberDj, isDjMode } from "@/lib/djMode";
@@ -23,6 +23,15 @@ const DEFAULT_MIX_BUS_PRESETS = [
   { bus_type: "IEM", color: "#EAB308" },
   { bus_type: "Monitor", color: "#F97316" },
 ];
+
+// Many screens load preferences at once: one request serves them all.
+let inflight = null;
+function fetchRow(uid) {
+  if (inflight && inflight.uid === uid && Date.now() - inflight.at < 3000) return inflight.p;
+  const p = supabase.from("user_preferences").select("*").eq("user_id", uid).maybeSingle();
+  inflight = { uid, at: Date.now(), p };
+  return p;
+}
 
 export function usePreferences() {
   const [preferences, setPreferences] = useState(null);
@@ -49,11 +58,7 @@ export function usePreferences() {
         return;
       }
 
-      const { data: existing, error: fetchError } = await supabase
-        .from("user_preferences")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data: existing, error: fetchError } = await fetchRow(user.id);
 
       if (fetchError) throw fetchError;
 
@@ -119,6 +124,20 @@ export function usePreferences() {
   };
 
   useEffect(() => { load(); }, []);
+
+  // Coming back to the app shows what was changed on the other device
+  // (cross-device audit). Editors keep their unsaved edits on top of it.
+  const lastLoad = useRef(Date.now());
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastLoad.current < 20000) return;
+      lastLoad.current = Date.now();
+      load();
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("focus", again); };
+  }, []);
 
   // Event colors saved anywhere (e.g. the drawer in the side rail) repaint
   // this screen too.

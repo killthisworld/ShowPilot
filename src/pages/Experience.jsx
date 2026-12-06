@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
+import { rebase } from "@/hooks/useGigAutoSave";
+import { prefsChanges } from "@/lib/prefsChanges";
 import { shareBanner } from "@/lib/profileBanner";
 import StatusStrip from "@/components/showpilot/StatusStrip";
 import useIsDesktop from "@/hooks/useIsDesktop";
@@ -140,6 +142,7 @@ export default function Cockpit({ embedded = false } = {}) {
   });
   const activeTab = isBandSide && activeTabRaw === "logbook" ? "pilot" : activeTabRaw;
   const [draft, setDraft] = useState(null);
+  const seenPrefs = useRef(null);
   const [user, setUser] = useState(null);
   const [saving, setSaving] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -230,7 +233,13 @@ export default function Cockpit({ embedded = false } = {}) {
 
   useEffect(() => {
     if (!preferences) return undefined;
-    if (!viewingEntityId) { setDraft(preferences); return undefined; }
+    if (!viewingEntityId) {
+      // A newer copy (saved on the other device): keep the card edits made here on top.
+      const seen = seenPrefs.current;
+      setDraft((cur) => (cur && seen && cur !== seen && !cur.entity_id ? rebase(preferences, seen, cur) : preferences));
+      seenPrefs.current = preferences;
+      return undefined;
+    }
     let off = false;
     setDraft(null);
     loadEntityCard(viewing.kind, viewingEntityId, preferences)
@@ -628,14 +637,14 @@ export default function Cockpit({ embedded = false } = {}) {
       return;
     }
     try {
-      const { id, ...rest } = draft;
-      if (!rest.username) rest.username = null;
+      // Only what changed here (cross-device audit).
+      const rest = prefsChanges(preferences, draft);
       const { error } = await supabase
         .from("user_preferences")
         .upsert({ user_id: user.id, ...rest }, { onConflict: "user_id" });
       if (error) throw error;
       // A new background is the profile's banner everywhere (job 517).
-      if ((rest.card_bg_image_url || "") !== (preferences?.card_bg_image_url || "")) {
+      if ("card_bg_image_url" in rest) {
         shareBanner(rest.card_bg_image_url || null, { from: "card" }).catch((e) => console.error(e));
       }
       await reload();
@@ -783,8 +792,7 @@ export default function Cockpit({ embedded = false } = {}) {
       if (ratingError) throw ratingError;
 
       const now = new Date().toISOString();
-      const { id, ...rest } = draft;
-      if (!rest.username) rest.username = null;
+      const rest = draft.entity_id ? {} : prefsChanges(preferences, draft);
       const { data: updated, error: prefsError } = await supabase
         .from("user_preferences")
         .upsert({ user_id: user.id, ...rest, last_rating_date: now }, { onConflict: "user_id" })
@@ -792,7 +800,7 @@ export default function Cockpit({ embedded = false } = {}) {
         .single();
       if (prefsError) throw prefsError;
 
-      setDraft(updated);
+      if (!draft.entity_id) setDraft(updated);
       setRating(0);
       setRatingComment("");
       showPill("Thanks for your feedback! ⭐");
