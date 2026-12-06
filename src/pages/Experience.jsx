@@ -28,6 +28,7 @@ import { useActs } from "@/lib/acts";
 import { belongsTo, norm } from "@/lib/roster";
 import { loadEntityCard, saveEntityCard } from "@/lib/entityCard";
 import { shortenUrl, copyLater } from "@/lib/shortLink";
+import { localISO } from "@/lib/needsMe";
 
 const SOUNDWAVE_TEMPLATES = {
   black: { bg: "#000000", wave: "#FFFFFF", label: "Black / White" },
@@ -385,7 +386,9 @@ export default function Cockpit({ embedded = false } = {}) {
         // Desktop month editor: every month with a show, done or not, plus this month.
         const allMonths = withThisMonth(monthsOf([...mineOnly(ownedAll), ...linked]));
         setLogbookShows(doneShows);
-        setLogbookBookedShows([...mineOnly(ownedAll), ...linked].filter((s) => !s.done));
+        // Tonight's event stays with the booked ones even once it's marked done (job 569).
+        const todayLocal = localISO();
+        setLogbookBookedShows([...mineOnly(ownedAll), ...linked].filter((s) => !s.done || (s.date && s.date >= todayLocal)));
         const settingsMap = {};
         (allSettingsRes.data || []).forEach((m) => { if (m.month_key !== "__cover__") settingsMap[m.month_key] = m; });
         setLogbookSettingsMap(settingsMap);
@@ -1765,7 +1768,7 @@ export default function Cockpit({ embedded = false } = {}) {
                     {showingMonth && (() => {
                       const year = Number(selectedLogbookMonth.slice(0, 4));
                       const mm = selectedLogbookMonth.slice(5, 7);
-                      const thisMonth = new Date().toISOString().slice(0, 7);
+                      const thisMonth = localISO().slice(0, 7);
                       const step = "w-8 h-8 rounded-md flex items-center justify-center text-white/60 hover:text-white hover:bg-white/5";
                       return (
                         <div className="px-4 py-2.5 shrink-0 flex items-center gap-3 border-b border-dashed border-[#2a2a2a]">

@@ -73,7 +73,7 @@ export default function Home() {
       if (localStorage.getItem(dismissedKey)) return;
 
       const startOfMonth = `${monthKey}-01`;
-      const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 10);
+      const startOfNextMonth = localISO(new Date(now.getFullYear(), now.getMonth() + 1, 1));
 
       const { data: doneShows, error: doneShowsError } = await supabase
         .from("shows")

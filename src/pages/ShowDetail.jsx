@@ -78,6 +78,31 @@ const emptyBand = (role, sortOrder) => ({
   general_notes: "",
 });
 
+// The event fields ShowDetail saves to the shows row (job 569: also used to
+// compare with what the page loaded, so only changed fields are sent).
+function sharedFieldsOf(show, bands) {
+  const headliner = bands.find((b) => b.role === "Headliner") || bands[0] || {};
+  return {
+    venue: show.venue, location: [show.city, show.state].filter(Boolean).join(", "), event_time: show.event_time,
+    wifi_network: show.wifi_network, wifi_password: show.wifi_password,
+    console: show.console, status: show.status, starred: show.starred,
+    contacts: show.contacts, power_notes: show.power_notes, date: show.date,
+    ...(show.icon_url !== undefined ? { icon_url: show.icon_url } : {}),
+    ...(show.lighting_rig ? { lighting_rig: show.lighting_rig } : {}), // the LD's 3D stage (job 383)
+    venue_checklist: show.venue_checklist, event_type: show.event_type,
+    // Subcategory + custom-type snapshot (job 481), once the event has them.
+    ...(show.event_subtype !== undefined ? { event_subtype: show.event_subtype || null } : {}),
+    ...(show.event_type_meta !== undefined ? { event_type_meta: show.event_type_meta || null } : {}),
+    frequency_scope: show.frequency_scope, done: show.done, event_name: show.event_name,
+    band_name: headliner.band_name, genre_tag: headliner.genre_tag,
+    genre_tags: headliner.genre_tags, genre_color: headliner.genre_color,
+    stage_plot_url: headliner.stage_plot_url, stage_plot_files: headliner.stage_plot_files,
+    band_members: headliner.band_members, artist_fx_notes: headliner.artist_fx_notes,
+    general_notes: headliner.general_notes,
+  };
+}
+const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
 // embeddedId: render inside another screen (the SHOW tab of the show's web,
 // job 72) instead of as its own page: no page header or back button, a
 // compact action row instead, and onSaved() after each save.
@@ -284,6 +309,11 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
 
   const [submitterCard, setSubmitterCard] = useState(null);
 
+  // What this page loaded from the database (job 569). Saving sends only the
+  // fields changed here, so a page left open since earlier can't put its old
+  // copy of the stage, lineup or "done" back over someone else's newer one.
+  const baseRef = useRef(null);
+
   useEffect(() => {
     if (!isNew) {
       const hadDraft = hadDraftRef.current;
@@ -311,6 +341,25 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
           const dbUpdatedAt = Math.max(showUpdatedAt, bandsUpdatedAt);
           const draftIsStale = hadDraft && dbUpdatedAt > draftSavedAtRef.current;
 
+          const [parsedCity, parsedState] = (showRes.data.location || "").split(",").map((s) => s.trim());
+          // venue_photo_url: the venue's photo (kept in venue_info.photo_url, shared with the venue's section).
+          const loadedShow = { ...showRes.data, city: parsedCity || "", state: parsedState || "", venue_photo_url: showRes.data.venue_info?.photo_url || "", show_notes: showRes.data.engineer_info?.show_notes || "" };
+          // A show from before acts had their own rows: its one act is the show's own fields.
+          const loadedBands = bandsRes.data && bandsRes.data.length > 0 ? bandsRes.data : [{
+            role: "N/A",
+            sort_order: 0,
+            band_name: showRes.data.band_name || "",
+            genre_tag: showRes.data.genre_tag || "",
+            genre_tags: showRes.data.genre_tags || [],
+            genre_color: showRes.data.genre_color || "",
+            stage_plot_url: showRes.data.stage_plot_url || "",
+            stage_plot_files: showRes.data.stage_plot_files || [],
+            band_members: showRes.data.band_members || [],
+            artist_fx_notes: showRes.data.artist_fx_notes || [],
+            general_notes: showRes.data.general_notes || "",
+          }];
+          baseRef.current = { show: loadedShow, bands: loadedBands };
+
           if (hadDraft && !draftIsStale) {
             // Unsaved local edits exist for this exact gig, and nothing
             // newer has been saved to the database since — keep the local
@@ -321,26 +370,8 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
           // Either there was no draft, or the database has been updated
           // more recently than the draft (e.g. saved from another device) —
           // load fresh data below instead of the stale local draft.
-          const [parsedCity, parsedState] = (showRes.data.location || "").split(",").map((s) => s.trim());
-          // venue_photo_url: the venue's photo (kept in venue_info.photo_url, shared with the venue's section).
-          setShow({ ...showRes.data, city: parsedCity || "", state: parsedState || "", venue_photo_url: showRes.data.venue_info?.photo_url || "", show_notes: showRes.data.engineer_info?.show_notes || "" });
-          if (bandsRes.data && bandsRes.data.length > 0) {
-            setBands(bandsRes.data);
-          } else {
-            setBands([{
-              role: "N/A",
-              sort_order: 0,
-              band_name: showRes.data.band_name || "",
-              genre_tag: showRes.data.genre_tag || "",
-              genre_tags: showRes.data.genre_tags || [],
-              genre_color: showRes.data.genre_color || "",
-              stage_plot_url: showRes.data.stage_plot_url || "",
-              stage_plot_files: showRes.data.stage_plot_files || [],
-              band_members: showRes.data.band_members || [],
-              artist_fx_notes: showRes.data.artist_fx_notes || [],
-              general_notes: showRes.data.general_notes || "",
-            }]);
-          }
+          setShow(loadedShow);
+          setBands(loadedBands);
         })
         .finally(() => setLoading(false));
     }
@@ -515,7 +546,6 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
   };
 
   const handleSave = async () => {
-    const headliner = bands[headlinerIndex] || bands[0];
     if (!show.date) {
       showPill("A date is required");
       return;
@@ -525,25 +555,15 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not logged in");
 
-      const sharedPayload = {
-        venue: show.venue, location: [show.city, show.state].filter(Boolean).join(", "), event_time: show.event_time,
-        wifi_network: show.wifi_network, wifi_password: show.wifi_password,
-        console: show.console, status: show.status, starred: show.starred,
-        contacts: show.contacts, power_notes: show.power_notes, date: show.date,
-        ...(show.icon_url !== undefined ? { icon_url: show.icon_url } : {}),
-        ...(show.lighting_rig ? { lighting_rig: show.lighting_rig } : {}), // the LD's 3D stage (job 383)
-        venue_checklist: show.venue_checklist, event_type: show.event_type,
-        // Subcategory + custom-type snapshot (job 481), once the event has them.
-        ...(show.event_subtype !== undefined ? { event_subtype: show.event_subtype || null } : {}),
-        ...(show.event_type_meta !== undefined ? { event_type_meta: show.event_type_meta || null } : {}),
-        frequency_scope: show.frequency_scope, done: show.done, event_name: show.event_name,
-        band_name: headliner.band_name, genre_tag: headliner.genre_tag,
-        genre_tags: headliner.genre_tags, genre_color: headliner.genre_color,
-        stage_plot_url: headliner.stage_plot_url, stage_plot_files: headliner.stage_plot_files,
-        band_members: headliner.band_members, artist_fx_notes: headliner.artist_fx_notes,
-        general_notes: headliner.general_notes,
-      };
+      const sharedPayload = sharedFieldsOf(show, bands);
       if (show.share_token) sharedPayload.share_token = show.share_token;
+      // Only what changed on this page since it loaded (job 569).
+      const base = !isNew && baseRef.current;
+      if (base) {
+        const was = sharedFieldsOf(base.show, base.bands);
+        if (base.show.share_token) was.share_token = base.show.share_token;
+        Object.keys(sharedPayload).forEach((k) => { if (sameValue(sharedPayload[k], was[k])) delete sharedPayload[k]; });
+      }
       // Venue photo: merge into the latest venue_info (the venue company edits
       // the rest of it), only when the photo actually changed.
       const photo = show.venue_photo_url || "";
@@ -580,7 +600,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         if (error) throw error;
         showId = created.id;
         createdToken = created.share_token || null;
-      } else {
+      } else if (Object.keys(sharedPayload).length) {
         const { error } = await supabase.from("shows").update(sharedPayload).eq("id", id);
         if (error) throw error;
       }
@@ -590,8 +610,17 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         const b = updatedBands[i];
         const { id: bandId, ...bandData } = b;
         if (bandId) {
-          const { error } = await supabase.from("show_bands").update(bandData).eq("id", bandId);
-          if (error) throw error;
+          // Only the act's fields changed on this page (job 569).
+          const wasBand = base ? (base.bands || []).find((x) => x.id === bandId) : null;
+          const changed = {};
+          Object.keys(bandData).forEach((k) => {
+            if (k === "updated_at" || k === "created_at") return;
+            if (!wasBand || !sameValue(bandData[k], wasBand[k])) changed[k] = bandData[k];
+          });
+          if (Object.keys(changed).length) {
+            const { error } = await supabase.from("show_bands").update(changed).eq("id", bandId);
+            if (error) throw error;
+          }
         } else {
           const { data: createdBand, error } = await supabase
             .from("show_bands")
@@ -603,6 +632,7 @@ export default function ShowDetail({ embeddedId, onSaved, actionSlot = null, bef
         }
       }
       setBands(updatedBands);
+      baseRef.current = { show: { ...show }, bands: updatedBands };
 
       clearPersistedState(`${draftKey}_show`);
       clearPersistedState(`${draftKey}_bands`);

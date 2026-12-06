@@ -1178,6 +1178,8 @@ export default function SharedGig() {
     venue: gig.venue, city: gig.city, state: gig.state,
     wifi_network: gig.wifi_network, wifi_password: gig.wifi_password,
     console: gig.console, power_notes: gig.power_notes, venue_checklist: gig.venue_checklist,
+    // What this page loaded (job 569): only the fields changed here get saved.
+    ...(gig._base ? { _base: gig._base } : {}),
   });
   // This section covers both the Manager contact fields (saved via
   // update_gig_section) and the Lineup/band members list, which lives in
@@ -1188,7 +1190,7 @@ export default function SharedGig() {
     try {
       const [sectionRes, bandsRes] = await Promise.all([
         rpc("update_gig_section", { p_token: resolvedToken, p_section: "manager", p_updates: gig.manager_info || {} }),
-        rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands: gig.bands || [] } }),
+        rpc("update_shared_gig", { p_token: resolvedToken, p_updates: { bands: gig.bands || [], _bands_loaded: gig._bands_loaded } }),
       ]);
       if (sectionRes.error) throw sectionRes.error;
       if (bandsRes.error) throw bandsRes.error;

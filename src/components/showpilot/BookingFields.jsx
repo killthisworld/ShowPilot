@@ -12,6 +12,7 @@ import FxNotesWindow, { ActNotesButton, actHasNotes } from "@/components/showpil
 import { StagePlotView, StageIcon, hasStagePlot } from "@/components/showpilot/StagePlotView";
 import CueSheetEditor from "@/components/showpilot/CueSheetEditor";
 import { cueSheetHasAny } from "@/lib/cueSheet";
+import { localISO } from "@/lib/needsMe";
 
 // The booking package's own circles (job 246): Hospitality & merch, Promo,
 // Dates wanted, and the "Send to" corner. The act circles (Artist,
@@ -643,7 +644,7 @@ export function DatesBody({ wants, setWants, noteFor = "THE VENUE", notePlacehol
 function ExactDates({ wants, setWants, noteFor }) {
   const dates = Array.isArray(wants.dates) ? wants.dates : [];
   const [pick, setPick] = useState("");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISO(); // the phone's date, not UTC (job 569)
   const setDates = (list) => setWants({ ...wants, months: [], days: [], dates: list });
   const add = () => { if (pick && pick >= today && !dates.some((d) => d.date === pick) && dates.length < 10) { setDates([...dates, { date: pick, set_time: "", load_in: "" }].sort((a, b) => a.date.localeCompare(b.date))); setPick(""); } };
   const patch = (date, p) => setDates(dates.map((d) => (d.date === date ? { ...d, ...p } : d)));

@@ -169,13 +169,15 @@ export function useRoleProfile({ role, token, onChanged }) {
         wifi_network: gig.wifi_network, wifi_password: gig.wifi_password,
         console: gig.console, power_notes: gig.power_notes, venue_checklist: gig.venue_checklist,
         venue_documents: gig.venue_documents, venue_info: gig.venue_info || {},
+        // What this page loaded (job 569): only the fields changed here get saved.
+        ...(gig._base ? { _base: gig._base } : {}),
       });
     } else if (role === "manager") {
       setSaving(true);
       try {
         const [sectionRes, bandsRes] = await Promise.all([
           supabase.rpc("update_gig_section", { p_token: token, p_section: "manager", p_updates: gig.manager_info || {} }),
-          supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands: gig.bands || [] } }),
+          supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands: gig.bands || [], _bands_loaded: gig._bands_loaded } }),
         ]);
         if (sectionRes.error) throw sectionRes.error;
         if (bandsRes.error) throw bandsRes.error;

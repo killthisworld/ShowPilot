@@ -13,6 +13,7 @@ import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
 import { accountTypeOf } from "@/lib/accountTypeStyle";
 import { useIsDesktop } from "@/components/showpilot/IntakeKeyWeb";
 import GuestRequests from "@/components/showpilot/GuestRequests";
+import { localISO } from "@/lib/needsMe";
 
 // Every booking package in one place (job 246): Incoming / Dates offered /
 // Booked. Side by side on a laptop, stacked on a phone. A venue sees what's
@@ -65,7 +66,9 @@ export default function Bookings() {
         .eq("owner_id", user.id).eq("manager_info->>made_with", "event_web").gte("date", today).order("date", { ascending: true });
       if (error) { console.error(error); return; }
       // In the Logbook already (job 361): off Bookings.
-      const list = (shows || []).filter((s) => !s.archived && !s.done);
+      // Tonight's event stays here even once it's marked done (job 569).
+      const todayLocal = localISO();
+      const list = (shows || []).filter((s) => !s.archived && (!s.done || (s.date && s.date >= todayLocal)));
       let invites = [];
       if (list.length) {
         const { data: inv } = await supabase.from("gig_invites").select("show_id, status, invited_role").in("show_id", list.map((s) => s.id)).eq("invited_role", "band");

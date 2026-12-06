@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, LayoutTemplate } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -24,6 +24,7 @@ export default function LineupEditor({ gig, accent = "#8CFF3D", onClose, onSaved
   // Each row keeps every field the act already has, plus `_k`, a key for this
   // screen only, so a set time stays with its act when the name changes.
   const [acts, setActs] = useState(null);
+  const loadedAt = useRef(null); // when the lineup was loaded (job 569)
   const [times, setTimes] = useState({});
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +40,7 @@ export default function LineupEditor({ gig, accent = "#8CFF3D", onClose, onSaved
       if (error || !data) { console.error(error); setErr("Couldn't load the lineup. Check your signal and try again."); setActs([]); return; }
       const st = data.manager_info?.set_times || {};
       const list = (data.bands || []).map((b, i) => ({ ...b, _k: `a${i}` }));
+      loadedAt.current = data._bands_loaded || null;
       setActs(list);
       setTimes(Object.fromEntries(list.map((b) => [b._k, st[b.band_name] || ""])));
     })();
@@ -77,7 +79,7 @@ export default function LineupEditor({ gig, accent = "#8CFF3D", onClose, onSaved
 
       const { data: fresh, error: readErr } = await supabase.rpc("get_shared_gig", { p_token: token });
       if (readErr || !fresh) throw readErr || new Error("Event not found");
-      const { error: bandsErr } = await supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands } });
+      const { error: bandsErr } = await supabase.rpc("update_shared_gig", { p_token: token, p_updates: { bands, _bands_loaded: loadedAt.current } });
       if (bandsErr) throw bandsErr;
       const oldTimes = fresh.manager_info?.set_times || {};
       const same = Object.keys(oldTimes).length === Object.keys(set_times).length && Object.entries(set_times).every(([k, v]) => oldTimes[k] === v);

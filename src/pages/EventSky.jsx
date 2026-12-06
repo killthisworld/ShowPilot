@@ -9,6 +9,7 @@ import NightSky from "@/components/showpilot/NightSky";
 import AfterShowFilm from "@/components/showpilot/AfterShowFilm";
 import { filmDateLine } from "@/lib/afterShowFilm";
 import useFanToken from "@/lib/useFanToken";
+import { localISO } from "@/lib/needsMe";
 
 // /e/:token/sky?k=<sky key>  (public, no login)
 //
@@ -113,7 +114,7 @@ const dayWord = (day, today) => {
   if (day === today) return "TODAY";
   const t = today ? new Date(today + "T12:00:00") : new Date();
   t.setDate(t.getDate() - 1);
-  if (day === t.toISOString().slice(0, 10)) return "YESTERDAY";
+  if (day === localISO(t)) return "YESTERDAY";
   return shortDate(day + "T12:00:00");
 };
 const preview = (m) => (m.length > 26 ? `${m.slice(0, 25).trimEnd()}…` : m);

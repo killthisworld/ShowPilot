@@ -79,7 +79,11 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     const n = cleanCount(cap);
     if (!n) { setErr("Type a number."); return; }
     setBusy(true); setErr("");
-    const jobs = [supabase.from("shows").update({ venue_info: { ...(gig.venue_info || {}), capacity: n } }).eq("id", gig.id)];
+    // The latest venue_info, changing only the capacity (job 569): never this
+    // page's older copy over what others saved since.
+    const { data: cur } = await supabase.from("shows").select("venue_info").eq("id", gig.id).maybeSingle();
+    const { _base, ...vi } = (cur?.venue_info && typeof cur.venue_info === "object") ? cur.venue_info : (gig.venue_info || {}); // eslint-disable-line no-unused-vars
+    const jobs = [supabase.from("shows").update({ venue_info: { ...vi, capacity: n } }).eq("id", gig.id)];
     if (venueRow) jobs.push(supabase.from("saved_templates").update({ data: { ...(venueRow.data || {}), capacity: n } }).eq("id", venueRow.id));
     const results = await Promise.all(jobs);
     setBusy(false);

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { eventTypeColor } from "@/lib/eventTypes";
 import { SCENE_FONT, SCENE_MONO } from "@/lib/sceneStyle";
+import { localISO } from "@/lib/needsMe";
 
 // A long event list split into one dropdown per month (job 115). Each month's
 // header takes the color of its most frequent event type, so a month of mostly
@@ -48,7 +49,7 @@ export default function MonthGroups({ shows, openAll = false, color = null, chil
       });
   }, [shows, color]);
 
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = localISO().slice(0, 7);
   const startOpen = groups.some((g) => g.key === thisMonth) ? thisMonth : groups[0]?.key;
   const [open, setOpen] = useState({}); // month key -> true/false, once toggled
   const isOpen = (key) => openAll || (key in open ? open[key] : key === startOpen);

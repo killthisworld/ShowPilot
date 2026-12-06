@@ -4,6 +4,7 @@ import TimeSelect from "@/components/showpilot/TimeSelect";
 import { DEAL_ASKS, AGES, money, DigitalCardRow } from "@/components/showpilot/BookingFields";
 import { cropImage } from "@/lib/cropImage";
 import { OFFER_BLUE } from "@/lib/bookingPackage";
+import { localISO } from "@/lib/needsMe";
 
 // A venue's offer (job 348): its circles, to fill in (VenueOffer) and to read
 // (what the act opens). Each circle has an icon for what it is.
@@ -187,7 +188,7 @@ export function OfferProfileRead({ pkg }) {
 export function OfferDatesBody({ wants, setWants, defaults = null }) {
   const dates = Array.isArray(wants.dates) ? wants.dates : [];
   const [pick, setPick] = useState("");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISO(); // the phone's date, not UTC (job 569)
   const setDates = (list) => setWants({ ...wants, dates: list });
   const add = () => {
     if (!pick || pick < today || dates.some((d) => d.date === pick) || dates.length >= 10) return;

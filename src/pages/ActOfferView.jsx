@@ -9,6 +9,7 @@ import TimeSelect from "@/components/showpilot/TimeSelect";
 import { offerReadCircles, NEEDS, counterHas, OfferProfileRead, offerProfile } from "@/components/showpilot/OfferFields";
 import { techRiderHas, promoHas } from "@/components/showpilot/BookingFields";
 import { loadActTemplates, packageFromTemplate } from "@/lib/bookingTemplate";
+import { localISO } from "@/lib/needsMe";
 
 // A venue's offer, as the act opens it (job 348). The key opens the venue's
 // web (read-only). The act ticks the dates that work (or suggests others),
@@ -53,7 +54,7 @@ function ReplyForm({ pkg, user, source, initial, busy, error, onSubmit, onBack }
   const { counter: counter0, ...reply0 } = initial?.reply || {};
   const [counter, setCounter] = useState({ guarantee: "", door_percent: "", ...(counter0 || {}) });
   const [form, setForm] = useState({ ...EMPTY, band_name: pkg.act_name || "", ...reply0 });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISO(); // the phone's date, not UTC (job 569)
   const needs = (Array.isArray(pkg.data?.needs) ? pkg.data.needs : []).map((k) => NEEDS.find(([x]) => x === k)).filter(Boolean);
 
   useEffect(() => {

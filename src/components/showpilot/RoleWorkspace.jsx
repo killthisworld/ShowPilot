@@ -260,7 +260,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
     if (k < 0) k = bands.findIndex((b) => (b.band_name || "") && b.band_name === mine?.band_name);
     if (k < 0) return "Save the lineup first, then edit this stage.";
     bands[k] = { ...bands[k], band_members: list };
-    const { error } = await supabase.rpc("update_shared_gig", { p_token: p.token, p_updates: { bands } });
+    const { error } = await supabase.rpc("update_shared_gig", { p_token: p.token, p_updates: { bands, _bands_loaded: fresh._bands_loaded } });
     if (error) { console.error(error); return "Couldn't save. Try again."; }
     syncMembers(i, list);
     return null;
@@ -1436,7 +1436,7 @@ export default function RoleWorkspace({ role, p, onClose, onOpenRole, modal = fa
                       setFxShowDraft(null);
                     }
                     if (fxActsDirty) {
-                      const { error } = await supabase.rpc("update_shared_gig", { p_token: p.token, p_updates: { bands: gig.bands || [] } });
+                      const { error } = await supabase.rpc("update_shared_gig", { p_token: p.token, p_updates: { bands: gig.bands || [], _bands_loaded: gig._bands_loaded } });
                       if (error) throw error;
                       setFxActsDirty(false);
                     }
