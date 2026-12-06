@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { rebase } from "@/hooks/useGigAutoSave";
 import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { useParams } from "react-router-dom";
 import { Check, CheckCircle, Plus, Trash2, Upload, MessageSquare, Lock, CalendarDays, X, ExternalLink } from "lucide-react";
@@ -258,6 +259,12 @@ export default function EventLink() {
   // Several questions at once for the venue (job 192).
   const [drafts, setDrafts] = useState([""]);
   const dirty = useRef(false);
+  // The answers as last read from the server: a save puts only what changed
+  // here onto the latest copy, so the same act filling it in on another
+  // device never has their newer answers put back (cross-device audit).
+  const baseAns = useRef({});
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
   const tokenRef = useRef(token);
   tokenRef.current = token;
 
@@ -271,6 +278,7 @@ export default function EventLink() {
       if (d?.response && !preview) {
         setActName(d.response.act_name || "");
         setAnswers(d.response.answers || {});
+        baseAns.current = d.response.answers || {};
         setSubmitted(!!d.response.submitted_at);
         // The key opens every time the link is opened (Oct 29); their answers are already loaded.
       }
@@ -282,7 +290,15 @@ export default function EventLink() {
     if (preview) return false;
     setStatus("saving");
     try {
-      const r = await saveResponse(code, tokenRef.current, name, ans, submit);
+      let send = ans;
+      if (tokenRef.current || info?.key) {
+        const fresh = await fetchPublicLink(code, tokenRef.current).catch(() => null);
+        const now = fresh?.response?.answers;
+        if (now && typeof now === "object") send = rebase(now, baseAns.current || {}, ans);
+      }
+      const r = await saveResponse(code, tokenRef.current, name, send, submit);
+      baseAns.current = send;
+      if (send !== ans && answersRef.current === ans) setAnswers(send);
       setToken(r.token);
       tokenRef.current = r.token;
       if (submit) setSubmitted(true);
@@ -290,7 +306,7 @@ export default function EventLink() {
       dirty.current = false;
       return true;
     } catch (e) { console.error(e); setStatus("error"); return false; }
-  }, [code, preview]);
+  }, [code, preview, info?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save a moment after the last change, once the act has typed a name.
   useEffect(() => {
@@ -298,6 +314,24 @@ export default function EventLink() {
     const t = setTimeout(() => persist(actName, answers), 900);
     return () => clearTimeout(t);
   }, [actName, answers, persist]);
+  // Coming back: the answers saved on the other device show here, unless
+  // something typed here is still waiting to save.
+  useEffect(() => {
+    if (preview) return undefined;
+    const again = () => {
+      if (document.visibilityState !== "visible" || dirty.current || !(tokenRef.current || info?.key)) return;
+      fetchPublicLink(code, tokenRef.current).then((d) => {
+        const now = d?.response?.answers;
+        if (!now || dirty.current) return;
+        baseAns.current = now;
+        setAnswers(now);
+        setSubmitted(!!d.response.submitted_at);
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("focus", again); };
+  }, [code, preview, info?.key]);
   // Leaving within the moment still saves (cross-device audit).
   useFlushOnLeave(() => (dirty.current && actName.trim() ? persist(actName, answers) : undefined));
 

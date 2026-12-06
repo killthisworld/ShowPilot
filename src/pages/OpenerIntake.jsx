@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import useIntakeDraft from "@/hooks/useIntakeDraft";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
 import { usePersistedState, clearPersistedState } from "@/hooks/usePersistedState";
 import { supabase } from "@/api/supabaseClient";
@@ -63,6 +64,8 @@ export default function OpenerIntake({ link } = {}) {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Unsent answers follow the link to any device (cross-device audit).
+  useIntakeDraft("opener", token, form, setForm, { off: submitted });
   // Sent before (job 472): the act reopened their link to change things.
   const [editing, setEditing] = useState(false);
   const [sentOff, setSentOff] = useState(false); // the send-off animation has played (job 200)

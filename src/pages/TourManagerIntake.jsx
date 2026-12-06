@@ -1,4 +1,5 @@
 import { normalizeRig, rigHasItems } from "@/lib/lightingRig";
+import useIntakeDraft from "@/hooks/useIntakeDraft";
 import { BUILT_IN_EVENT_TYPES } from "@/lib/eventTypes";
 import React, { useState, useEffect } from "react";
 import { setMemberVocals } from "@/components/showpilot/VocalsQuestion";
@@ -79,6 +80,8 @@ export default function TourManagerIntake({ link } = {}) {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Unsent answers follow the link to any device (cross-device audit).
+  useIntakeDraft("tm", token, form, setForm, { off: submitted });
   const [sentOff, setSentOff] = useState(false); // the send-off animation has played (job 200)
   // Sent before (job 472): the act reopened their link to change things.
   const [editing, setEditing] = useState(false);

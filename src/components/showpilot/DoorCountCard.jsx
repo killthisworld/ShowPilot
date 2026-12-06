@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { SCENE_FONT } from "@/lib/sceneStyle";
 import { eventTitle } from "@/lib/eventTitle";
-import { useVenues, forgetVenues } from "@/lib/venues";
+import { useVenues, forgetVenues, saveVenueDetails } from "@/lib/venues";
 import AfterTheShowSheet from "@/components/showpilot/AfterTheShowSheet";
 import KeepsakeSheet from "@/components/showpilot/KeepsakeSheet";
 import { cleanCount, peopleOf, doorCountSkipped, skipDoorCount, lateOf, stepLate, lateSkipped, skipLate } from "@/lib/keyFields";
@@ -84,7 +84,8 @@ export default function DoorCountCard({ gigs, userId, accent }) {
     const { data: cur } = await supabase.from("shows").select("venue_info").eq("id", gig.id).maybeSingle();
     const { _base, ...vi } = (cur?.venue_info && typeof cur.venue_info === "object") ? cur.venue_info : (gig.venue_info || {}); // eslint-disable-line no-unused-vars
     const jobs = [supabase.from("shows").update({ venue_info: { ...vi, capacity: n } }).eq("id", gig.id)];
-    if (venueRow) jobs.push(supabase.from("saved_templates").update({ data: { ...(venueRow.data || {}), capacity: n } }).eq("id", venueRow.id));
+    // The venue's profile: onto its latest copy (cross-device audit).
+    if (venueRow) jobs.push(saveVenueDetails(venueRow.id, { capacity: n }).then(() => ({ error: null }), (error) => ({ error })));
     const results = await Promise.all(jobs);
     setBusy(false);
     if (results.some((r) => r.error)) { console.error(results.find((r) => r.error).error); setErr("Couldn't save. Check your signal."); return; }
