@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { localISO } from "@/lib/needsMe";
 import { eventTitle } from "@/lib/eventTitle";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/api/supabaseClient";
@@ -36,7 +37,7 @@ export default function BandCockpit() {
             return data ? { ...data, share_token: link.share_token } : null;
           })
         );
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localISO(); // the phone's date, not UTC
         setPastGigs(details.filter((g) => g && g.date && g.date < today));
       }
 

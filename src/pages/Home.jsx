@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { localISO } from "@/lib/needsMe";
 import { withEventImage } from "@/lib/eventImage";
 import { fetchMyIcons } from "@/lib/eventIcons";
 import { supabase } from "@/api/supabaseClient";
@@ -136,7 +137,9 @@ export default function Home() {
 
       // Once a show's date has passed, automatically mark it Done so it
       // gets logged in the Logbook without requiring a manual checkmark.
-      const todayStr = new Date().toISOString().slice(0, 10);
+      // The phone's own date, not UTC: after 7pm Eastern, UTC is already
+      // tomorrow, which marked tonight's show done mid-gig (Dec 5).
+      const todayStr = localISO();
       const toAutoMark = activeShows.filter((s) => s.date && s.date < todayStr && !s.done);
       if (toAutoMark.length > 0) {
         const idsToMark = toAutoMark.map((s) => s.id);

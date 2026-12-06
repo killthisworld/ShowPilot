@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { localISO } from "@/lib/needsMe";
 import { withEventImage } from "@/lib/eventImage";
 import { eventTitle } from "@/lib/eventTitle";
 import IntakeEventPicker from "@/components/showpilot/IntakeEventPicker";
@@ -59,7 +60,7 @@ export default function CalendarPage() {
   const isDesktop = useIsDesktop();
 
   // Your own events you can make an intake link for: upcoming first, then past.
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localISO(); // the phone's date, not UTC
   const linkableShows = useMemo(() => {
     const own = shows.filter((s) => !s.is_linked && !s.archived);
     const up = own.filter((s) => s.date && s.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date));

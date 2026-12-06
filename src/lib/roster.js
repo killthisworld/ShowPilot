@@ -3,7 +3,7 @@ import { supabase } from "@/api/supabaseClient";
 // What the Roster web (job 514) shows for each venue or act: its events,
 // open tasks, how ready its next show is, and its offers.
 export const norm = (s) => String(s || "").trim().toLowerCase();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // the phone's date, not UTC
 const has = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== "");
 
 // Your events (owned and linked) with their lineup names, and open tasks per event.
