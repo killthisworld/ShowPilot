@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Minus, Plus, ChevronDown, Trash2 } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -64,14 +65,24 @@ export default function MerchSheet({ gig, accent = "#F87171", onClose }) {
     const next = { ...cur, [field]: Math.max(0, (cur[field] || 0) + d) };
     setCounts((c) => ({ ...c, [k]: next }));
     clearTimeout(timers.current[k]);
-    timers.current[k] = setTimeout(async () => {
-      const { error } = await supabase.from("merch_counts").upsert(
-        { show_id: gig.id, item_id: item.id, size: size || "", count_in: next.count_in, count_out: next.count_out, updated_at: new Date().toISOString() },
-        { onConflict: "owner_id,show_id,item_id,size" }
-      );
-      if (error) { console.error(error); setErr("Couldn't save a count. Check your signal."); }
-    }, 500);
+    waiting.current[k] = { item, size, next };
+    timers.current[k] = setTimeout(() => { delete waiting.current[k]; saveCount(item, size, next); }, 500);
   };
+  const saveCount = async (item, size, next) => {
+    const { error } = await supabase.from("merch_counts").upsert(
+      { show_id: gig.id, item_id: item.id, size: size || "", count_in: next.count_in, count_out: next.count_out, updated_at: new Date().toISOString() },
+      { onConflict: "owner_id,show_id,item_id,size" }
+    );
+    if (error) { console.error(error); setErr("Couldn't save a count. Check your signal."); }
+  };
+  // Counts tapped just before closing still save (cross-device audit).
+  const waiting = useRef({});
+  useFlushOnLeave(() => {
+    const all = Object.entries(waiting.current);
+    waiting.current = {};
+    all.forEach(([k]) => clearTimeout(timers.current[k]));
+    return Promise.all(all.map(([, w]) => saveCount(w.item, w.size, w.next)));
+  });
 
   const sizesOf = (item) => (item.sizes && item.sizes.length ? item.sizes : [""]);
   const soldOf = (item) => sizesOf(item).reduce((n, s) => { const c = get(item.id, s); return n + Math.max(0, c.count_in - c.count_out); }, 0);

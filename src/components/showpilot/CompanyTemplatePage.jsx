@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { shareBanner } from "@/lib/profileBanner";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, GripVertical, Camera, Check, ChevronRight, Copy, ImagePlus, Mail, MessageSquare, Palette, Plus, Send, Trash2, X } from "lucide-react";
@@ -412,6 +413,17 @@ export default function CompanyTemplatePage({ role, template, displayName, deskt
     }, 800);
     return () => clearTimeout(timer.current);
   }, [name, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving within the moment still saves (cross-device audit).
+  const latestTpl = useRef(null);
+  latestTpl.current = { name, data, template, onSave };
+  useFlushOnLeave(() => {
+    if (!pending.current) return undefined;
+    clearTimeout(timer.current);
+    pending.current = false;
+    const l = latestTpl.current;
+    if (!l.template?.id) return undefined;
+    return l.onSave(l.name.trim() || l.template.name, l.data);
+  });
 
   // Changed on another device or tab (job 441): My Templates looks again
   // every 20 s and when you come back to it; take that copy in, unless a

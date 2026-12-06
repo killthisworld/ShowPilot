@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { useNavigate } from "react-router-dom";
 import { MapPin, Music, Plus, ChevronDown, ExternalLink, Send, Inbox, ListChecks, BarChart3, IdCard } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -280,11 +281,21 @@ function VenueFields({ it }) {
   const [state, setState] = useState("");
   const t = useRef(null);
   useEffect(() => { setD(it.data); }, [it.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(t.current), []);
+  // Every field changed since the last save goes together (two quick edits
+  // used to keep only the second), and leaving saves what's waiting.
+  const waiting = useRef(null);
+  const send = async () => {
+    const p = waiting.current;
+    waiting.current = null;
+    if (!p) return;
+    try { await saveVenueDetails(it.key, p); setState("saved"); } catch (e) { console.error(e); setState("error"); }
+  };
+  useFlushOnLeave(() => { clearTimeout(t.current); return send(); });
   const patch = (p) => {
     setD((x) => ({ ...x, ...p })); setState("saving");
+    waiting.current = { ...(waiting.current || {}), ...p };
     clearTimeout(t.current);
-    t.current = setTimeout(async () => { try { await saveVenueDetails(it.key, p); setState("saved"); } catch (e) { console.error(e); setState("error"); } }, 700);
+    t.current = setTimeout(send, 700);
   };
   return (
     <div>

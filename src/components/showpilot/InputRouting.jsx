@@ -43,21 +43,38 @@ export default function InputRouting({ act, members, getInstruments, colors }) {
 
   // Each change saves on its own, a moment after the last keystroke.
   const timer = useRef(null);
+  // The last edit not yet saved: closing the stage or switching apps saves it
+  // too (cross-device audit: closing within the half second lost it).
+  const pending = useRef(null);
   const put = (next) => {
     setR(next);
+    pending.current = { actName, next };
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
+      pending.current = null;
       const e = await saveInputRouting(actName, next);
       setErr(e || "");
       if (!e) { setSavedTick(true); setTimeout(() => setSavedTick(false), 1400); }
     }, 600);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    const flush = () => {
+      clearTimeout(timer.current);
+      const p = pending.current;
+      pending.current = null;
+      if (p) saveInputRouting(p.actName, p.next).catch(() => {});
+    };
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", flush);
+    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", flush); flush(); };
+  }, []);
   // The Save key beside the console (Jay, Dec 5): saves the list now and says so.
   const [saving, setSaving] = useState("idle"); // idle | saving | saved | error
   const saveNow = async () => {
     if (!r) return;
     clearTimeout(timer.current);
+    pending.current = null;
     setSaving("saving");
     const e = await saveInputRouting(actName, r);
     setErr(e || "");

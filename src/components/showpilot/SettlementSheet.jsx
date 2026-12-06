@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Camera, Check, Download, Plus, X } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -135,10 +136,16 @@ export default function SettlementSheet({ gig, accent = "#F87171", onClose }) {
   const paid = row?.status === "paid";
 
   // Saves a moment after you stop typing.
+  const waiting = useRef(null);
+  useFlushOnLeave(() => { if (waiting.current) { clearTimeout(timer.current); const n = waiting.current; waiting.current = null; return saveFigures(n); } return undefined; });
   const save = (next) => {
     setF(next); setSaved(false); setErr("");
     clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
+    waiting.current = next;
+    timer.current = setTimeout(() => { waiting.current = null; saveFigures(next); }, 700);
+  };
+  const saveFigures = async (next) => {
+    {
       setSaving(true);
       const owed = isLineup(next) ? nightMath(next).toPay : owedFrom(t, next).total;
       const { data, error } = await supabase.rpc("save_event_settlement", { p_show: gig.id, p_figures: next, p_owed: owed });
@@ -146,7 +153,7 @@ export default function SettlementSheet({ gig, accent = "#F87171", onClose }) {
       if (error) { console.error(error); setErr(/several acts/.test(error.message || "") ? "Only the venue settles a night with several acts." : "Couldn't save. Check your signal."); return; }
       setState((s) => ({ ...s, settlement: data }));
       setSaved(true);
-    }, 700);
+    }
   };
   const change = (k, v) => save({ ...f, [k]: v });
   // Per act: always save the synced lines so the lineup's order sticks.

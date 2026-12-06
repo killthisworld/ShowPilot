@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { useParams } from "react-router-dom";
 import { Check, CheckCircle, Plus, Trash2, Upload, MessageSquare, Lock, CalendarDays, X, ExternalLink } from "lucide-react";
 import SkyKey from "@/components/showpilot/SkyKey";
@@ -297,6 +298,8 @@ export default function EventLink() {
     const t = setTimeout(() => persist(actName, answers), 900);
     return () => clearTimeout(t);
   }, [actName, answers, persist]);
+  // Leaving within the moment still saves (cross-device audit).
+  useFlushOnLeave(() => (dirty.current && actName.trim() ? persist(actName, answers) : undefined));
 
   const setAnswer = (key, val) => { dirty.current = true; setSubmitted(false); setAnswers((a) => ({ ...a, [key]: val })); };
   const asks = info?.asks || [];

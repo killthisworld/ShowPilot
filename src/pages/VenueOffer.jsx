@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import useFlushOnLeave from "@/hooks/useFlushOnLeave";
 import { useNavigate, useParams } from "react-router-dom";
 import { Send, MessageSquare, Mail, Copy, Check, CalendarDays, DollarSign, Utensils, Truck, Paperclip, Clock } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
@@ -246,6 +247,8 @@ export default function VenueOffer() {
     const t = setTimeout(() => { saveNow().catch((e) => console.error(e)); }, 1000);
     return () => clearTimeout(t);
   }, [data, wants, to, actName, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving within the second still saves (cross-device audit).
+  useFlushOnLeave(() => (!loading && user && dirty.current && !row ? saveNow() : undefined));
   const setDataD = (v) => { dirty.current = true; setData(v); };
   const setWantsD = (v) => { dirty.current = true; setWants(v); };
   const setToD = (v) => { dirty.current = true; setTo(v); };
